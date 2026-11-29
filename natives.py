@@ -1,5 +1,8 @@
 # natives.py - built-in functions shared by the AST interpreter and the VM.
-# Each engine passes in its own error class so try/catch catches these errors.
+# Each engine passes in its own error class so try/catch catches these errors,
+# plus two hooks so map/filter/reduce can call back into the running engine:
+#   call(fn, args)     runs the BranLang callable fn and returns its result
+#   is_callable(value) says whether call() can run value
 import math
 
 
@@ -19,7 +22,7 @@ def type_name(value):
     return "unknown"
 
 
-def make_builtins(Error):
+def make_builtins(Error, call, is_callable):
     def is_number(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
 
     def _len(args):
@@ -107,6 +110,26 @@ def make_builtins(Error):
         if not isinstance(sep, str): raise Error("join() separator must be a string.")
         return sep.join(str(item) for item in args[0])
 
+    # ---- higher-order (call back into the engine) -----------------------
+    def check_higher_order(name, args, usage):
+        if len(args) != len(usage): raise Error(f"{name}() takes {len(usage)} arguments: {', '.join(usage)}.")
+        if not isinstance(args[0], list): raise Error(f"First argument to {name}() must be an array, not {type_name(args[0])}.")
+        if not is_callable(args[1]): raise Error(f"Second argument to {name}() must be a function, not {type_name(args[1])}.")
+
+    def _map(args):
+        check_higher_order("map", args, ("an array", "a function"))
+        return [call(args[1], [item]) for item in list(args[0])]
+
+    def _filter(args):
+        check_higher_order("filter", args, ("an array", "a function"))
+        return [item for item in list(args[0]) if call(args[1], [item])]
+
+    def _reduce(args):
+        check_higher_order("reduce", args, ("an array", "a function", "an initial value"))
+        acc = args[2]
+        for item in list(args[0]): acc = call(args[1], [acc, item])
+        return acc
+
     return {
         "sqrt": lambda args: math.sqrt(args[0]),
         "pow": lambda args: math.pow(args[0], args[1]),
@@ -118,4 +141,5 @@ def make_builtins(Error):
         "read_file": _read_file, "write_file": _write_file,
         "str": _str, "int": _int, "float": _float, "type": _type,
         "range": _range, "sort": _sort, "reverse": _reverse, "join": _join,
+        "map": _map, "filter": _filter, "reduce": _reduce,
     }

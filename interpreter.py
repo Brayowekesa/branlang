@@ -60,7 +60,9 @@ class Interpreter:
         self._stdin_index = 0
         self._define_builtins()
     def _define_builtins(self):
-        for name, fn in make_builtins(InterpreterError).items():
+        call = lambda fn, args: fn(self, args)  # hook for map/filter/reduce
+        is_callable = lambda value: isinstance(value, Callable)
+        for name, fn in make_builtins(InterpreterError, call, is_callable).items():
             self.globals.define(name, BuiltInFunction(name, fn), is_constant=True)
     def interpret(self, tree):
         try: return self.execute_block(tree, self.globals)
@@ -190,6 +192,7 @@ class Interpreter:
             except ContinueException: i += step; continue
             except BreakException: break
             i += step
+    def visit_Lambda(self, node): return BranFunction(node, self.globals)  # fn(params) => expr
     def visit_FnDef(self, node):
         function = BranFunction(node, self.globals); self.globals.define(node.name_node.name, function)
     def _call_string_method(self, string_obj, method_name, args):

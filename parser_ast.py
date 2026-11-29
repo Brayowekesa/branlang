@@ -71,6 +71,13 @@ class SuperAccess(AST):
 class ContinueNode(AST): pass
 class Throw(AST):
     def __init__(self, expr): self.expr = expr
+class Lambda(AST):
+    # fn(params) => expression. Shaped like FnDef (body is `return expression`)
+    # so both engines can treat it as an anonymous function definition.
+    def __init__(self, token, params, expr):
+        self.name_node = VarAccess(Token(TokenType.ID, '<lambda>', token.line, token.col))
+        self.params, self.expr = params, expr
+        self.body = Block([Return(expr)])
 
 COMPOUND_OPS = {
     TokenType.PLUS_ASSIGN: TokenType.PLUS, TokenType.MINUS_ASSIGN: TokenType.MINUS,
@@ -88,6 +95,9 @@ class Parser:
             self.current_token = self.tokens[self.pos]
         else:
             self.current_token = Token(TokenType.EOF)
+
+    def peek_type(self):
+        return self.tokens[self.pos + 1].type if self.pos + 1 < len(self.tokens) else TokenType.EOF
 
     def eat(self, token_type):
         if self.current_token.type == token_type: self.advance()
@@ -129,7 +139,7 @@ class Parser:
         if token_type == TokenType.TRY: return self.try_statement()
         if token_type == TokenType.BREAK: self.eat(TokenType.BREAK); return BreakNode()
         if token_type == TokenType.CONTINUE: self.eat(TokenType.CONTINUE); return ContinueNode()
-        if token_type == TokenType.FN: return self.fn_definition()
+        if token_type == TokenType.FN and self.peek_type() != TokenType.LPAREN: return self.fn_definition()
         if token_type == TokenType.CLASS: return self.class_definition()
         if token_type == TokenType.RETURN: self.eat(TokenType.RETURN); return Return(self.expression())
         if token_type == TokenType.THROW: self.eat(TokenType.THROW); return Throw(self.expression())
@@ -202,11 +212,20 @@ class Parser:
                 raise ParserError(f"Only methods (fn ...) are allowed in the body of class '{name_node.name}'.")
         return ClassDef(name_node, superclass, body.statements)
     def fn_definition(self):
-        self.eat(TokenType.FN); name_node = VarAccess(self.current_token); self.eat(TokenType.ID); self.eat(TokenType.LPAREN); params = []
+        self.eat(TokenType.FN); name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
+        params = self.fn_params(); body = self.block(); return FnDef(name_node, params, body)
+    def fn_params(self):
+        self.eat(TokenType.LPAREN); params = []
         if self.current_token.type == TokenType.ID:
             params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)
             while self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA); params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)
-        self.eat(TokenType.RPAREN); body = self.block(); return FnDef(name_node, params, body)
+        self.eat(TokenType.RPAREN); return params
+    def lambda_expression(self):
+        token = self.current_token; self.eat(TokenType.FN)
+        params = self.fn_params()
+        if self.current_token.type != TokenType.ARROW: self.error("Expected '=>' after the parameters of an anonymous function.")
+        self.eat(TokenType.ARROW)
+        return Lambda(token, params, self.expression())
     def expression(self): return self.coalesce()
     def coalesce(self):
         node = self.assignment()
@@ -284,6 +303,7 @@ class Parser:
         return args
     def primary(self):
         token = self.current_token
+        if token.type == TokenType.FN: return self.lambda_expression()
         if token.type == TokenType.SELF: self.advance(); return SelfNode(token)
         if token.type == TokenType.SUPER:
             self.advance(); self.eat(TokenType.DOT)
