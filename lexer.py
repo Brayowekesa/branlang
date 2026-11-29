@@ -11,6 +11,7 @@ class TokenType(Enum):
     PLUS, MINUS, MUL, DIV, MOD, POW = '+', '-', '*', '/', '%', '**'
     EQ, NE, LT, GT, LTE, GTE, SHOW_SHORTHAND = '==', '!=', '<', '>', '<=', '>=', '>'
     AND, OR, ASSIGN, NULL_COALESCE = '&&', '||', '=', '??'
+    ARROW = '=>'
     PLUS_ASSIGN, MINUS_ASSIGN, MUL_ASSIGN, DIV_ASSIGN, MOD_ASSIGN, POW_ASSIGN = '+=', '-=', '*=', '/=', '%=', '**='
     TEMPLATE = 'TEMPLATE'  # a string with {expression} parts; value is a list of parts
     LPAREN, RPAREN, COLON, COMMA, NEWLINE = '(', ')', ':', ',', 'NEWLINE'
@@ -39,7 +40,7 @@ OPERATORS = [
     ('**=', TokenType.POW_ASSIGN), ('**', TokenType.POW),
     ('+=', TokenType.PLUS_ASSIGN), ('-=', TokenType.MINUS_ASSIGN), ('*=', TokenType.MUL_ASSIGN),
     ('/=', TokenType.DIV_ASSIGN), ('%=', TokenType.MOD_ASSIGN),
-    ('==', TokenType.EQ), ('!=', TokenType.NE), ('<=', TokenType.LTE), ('>=', TokenType.GTE),
+    ('==', TokenType.EQ), ('=>', TokenType.ARROW), ('!=', TokenType.NE), ('<=', TokenType.LTE), ('>=', TokenType.GTE),
     ('&&', TokenType.AND), ('||', TokenType.OR), ('??', TokenType.NULL_COALESCE),
 ]
 

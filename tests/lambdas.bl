@@ -1,0 +1,157 @@
+# Anonymous functions (fn(params) => expression) and map / filter / reduce
+
+# ---- basic lambdas ----
+mem double = fn(x) => x * 2
+show(double(4))
+mem add = fn(a, b) => a + b
+show(add(2, 3))
+mem noargs = fn() => 42
+show(noargs())
+show(double)
+show(type(double))
+show((fn(x) => x + 1)(9))
+mem pick = fn(a, b) => a ?? b
+show(pick(null, "fallback"))
+show(fn(s) => s.upper())
+
+# ---- closures and nesting ----
+mem make_adder = fn(n) => fn(x) => x + n
+mem add10 = make_adder(10)
+show(add10(5), make_adder(1)(1))
+show(make_adder(10)(5))
+
+mem base = 100
+mem from_base = fn(x) => base + x
+base = 200
+show(from_base(1))
+
+fn make_counter():
+    mem count = 0
+    fn next():
+        count += 1
+        return count
+    return fn() => next() * 10
+mem counter = make_counter()
+counter()
+show(counter())
+
+fn scaler(factor):
+    return fn(x) => x * factor
+show(scaler(3)(7))
+
+# loop variables are captured per iteration
+mem fns = []
+for i from 1 to 3:
+    push(fns, fn(x) => x * i)
+show(fns[0](10), fns[1](10), fns[2](10))
+mem greeters = []
+for name in ["ann", "bob"]:
+    push(greeters, fn() => "hi " + name)
+show(greeters[0](), greeters[1]())
+
+# lambdas stored in arrays and objects
+mem ops = {"inc": fn(x) => x + 1, "neg": fn(x) => -x}
+show(ops["inc"](1), ops.neg(5))
+show("interpolated: {double(21)}")
+
+# ---- map / filter / reduce ----
+mem nums = [1, 2, 3, 4, 5]
+show(map(nums, fn(x) => x * x))
+show(filter(nums, fn(x) => x % 2 == 0))
+show(reduce(nums, fn(acc, x) => acc + x, 0))
+show(reduce(nums, fn(acc, x) => acc * x, 1))
+show(reduce([], fn(acc, x) => acc + x, "empty"))
+show(map([], double))
+show(nums)
+
+fn square(x):
+    return x * x
+show(map(nums, square))
+show(map(["1", "2", "3"], int))
+show(map([-1, 2, -3], abs))
+show(filter(["a", "", "b"], len))
+show(map(["a", "b"], "x".contains))
+show(reduce(["a", "b", "c"], fn(acc, s) => acc + s.upper(), ""))
+show(map(map(nums, fn(x) => x + 1), fn(x) => x * 10))
+show(map([[1, 2], [3]], fn(row) => map(row, fn(x) => x * 2)))
+show(reduce(map(filter(nums, fn(x) => x > 2), square), add, 0))
+mem limit = 3
+show(filter(nums, fn(x) => x <= limit))
+
+# a named function with a block body works as a callback too
+fn classify(x):
+    when x > 2:
+        return "big"
+    return "small"
+show(map(nums, classify))
+
+# ---- errors ----
+try:
+    double(1, 2)
+catch e:
+    show("arity:", e)
+try:
+    noargs(1)
+catch e:
+    show("arity:", e)
+try:
+    map(nums, fn(a, b) => a + b)
+catch e:
+    show("callback arity:", e)
+try:
+    map("abc", double)
+catch e:
+    show(e)
+try:
+    filter(nums, 5)
+catch e:
+    show(e)
+try:
+    reduce(nums, add)
+catch e:
+    show(e)
+try:
+    reduce(null, add, 0)
+catch e:
+    show(e)
+
+# an error inside a callback is caught outside map
+fn check(x):
+    when x == 3:
+        mem boom = [1][5]
+    return x
+try:
+    show(map(nums, check))
+catch e:
+    show("caught outside map:", e)
+show("after map error")
+
+# a try/catch inside the callback handles its own error
+fn safe(x):
+    try:
+        when x == 2:
+            mem boom = [1][5]
+        return x
+    catch e:
+        return "err"
+show(map([1, 2, 3], safe))
+
+# an error in a nested callback unwinds through both map calls
+try:
+    show(map([1, 2], fn(x) => map([x], check)[0] + check(x + 1)))
+catch e:
+    show("nested:", e)
+
+# errors in callbacks inside a function, caught by the caller
+fn total(items):
+    return reduce(items, fn(acc, x) => acc + x, 0)
+show(total([1, 2, 3]))
+try:
+    total([[1], [2]][9])
+catch e:
+    show("caller:", e)
+try:
+    show(total(map([1, 2], fn(x) => x / 0)))
+catch e:
+    show("caller:", e)
+show("done")

@@ -107,6 +107,18 @@ show("Literal braces: \{like this\}")
 *   Each `{...}` is converted the same way as `"" + value`; class instances use their `__str__` method.
 *   String methods: `text.upper()`, `.lower()`, `.trim()`, `.contains(s)`, `.split(sep)`, `.replace(a, b)`.
 
+## Anonymous functions
+
+```
+mem double = fn(x) => x * 2
+mem make_adder = fn(n) => fn(x) => x + n   # captures n
+show(double(4), make_adder(10)(5))         # 8 15
+show(map([1, 2, 3], fn(x) => x * x))       # [1, 4, 9]
+```
+
+`fn(params) => expression` is a function value whose body is a single expression (its return value).
+Like named functions, it captures the variables around it. Use a named `fn name(...):` for multi-line bodies.
+
 ## Built-in functions
 
 | Group | Functions |
@@ -114,6 +126,7 @@ show("Literal braces: \{like this\}")
 | Math | `sqrt(x)`, `pow(x, y)`, `abs(x)`, `round(x, digits)`, `max(...)`, `min(...)` |
 | Types | `str(x)`, `int(x)`, `float(x)`, `type(x)` (`"int"`, `"float"`, `"string"`, `"bool"`, `"null"`, `"array"`, `"object"`, `"function"`, `"class"`, or the class name for an instance) |
 | Arrays | `len(x)`, `push(arr, item)`, `pop(arr)`, `range(end)` / `range(start, end, step)` (end not included), `sort(arr)`, `reverse(arr or string)`, `join(arr, sep)` |
+| Higher-order | `map(arr, f)`, `filter(arr, f)` (items where `f(item)` is truthy), `reduce(arr, f, initial)` (`f(acc, item)`, left to right) |
 | Files | `read_file(path)`, `write_file(path, content)` |
 
 `sort` and `reverse` return a new array and leave the original unchanged. `int("3.7")` gives `3`;

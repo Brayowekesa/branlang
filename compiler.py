@@ -463,6 +463,10 @@ class Compiler:
         elif redeclared:
             self.declare_variable(name)  # overwrite the existing local of the same name
 
+    def visit_Lambda(self, node):
+        # fn(params) => expr: push the closure as a value; no name is bound.
+        self.compile_function(node, 'function')
+
     def compile_function(self, node, kind):
         """Compile a function or method body and emit a CLOSURE that pushes it."""
         if len(node.params) > 255:

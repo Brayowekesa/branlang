@@ -179,7 +179,16 @@ class BoundMethod:
         raise VMError(f"String has no method named '{name}'.")
 
 
-BUILTINS = make_builtins(VMError)
+def _call_value(fn, args):
+    """Call hook for map/filter/reduce: run fn in the VM that is executing them."""
+    return _ACTIVE_VMS[-1].call_value(fn, args)
+
+
+def _is_callable(value):
+    return isinstance(value, (Closure, ObjBoundMethod, NativeFunction, BoundMethod, ObjClass))
+
+
+BUILTINS = make_builtins(VMError, _call_value, _is_callable)
 
 
 class VM:
@@ -203,6 +212,24 @@ class VM:
             self._run_frames(0)
         finally:
             _ACTIVE_VMS.pop()
+
+    def call_value(self, callee, args):
+        """Call any BranLang callable from Python and return its result (used by
+        map/filter/reduce). A closure runs to completion in a nested _run_frames;
+        an error it doesn't catch itself propagates as a Python exception, and the
+        caller's _run_frames unwinds the leftover frames to its own try handler."""
+        if callee.__class__ is Closure:
+            return self.call_method(callee, callee, args)  # slot 0 holds the callee
+        if isinstance(callee, ObjBoundMethod):
+            return self.call_method(callee.receiver, callee.method, args)
+        if isinstance(callee, ObjClass):
+            instance = ObjInstance(callee)
+            init = callee.methods.get('init')
+            if init is None:
+                if args: raise VMError(f"Expected 0 arguments but got {len(args)}.")
+                return instance
+            return self.call_method(instance, init, args)
+        return callee(list(args))  # NativeFunction or string BoundMethod
 
     def call_method(self, receiver, closure, args):
         """Call a BranLang method from Python (operator overloading, __str__)."""
