@@ -32,6 +32,7 @@ class When(AST):
 class Loop(AST):
     def __init__(self, condition, body): self.condition, self.body = condition, body
 class FnDef(AST):
+    is_static = False  # set for 'static fn' methods in a class body
     def __init__(self, name_node, params, body): self.name_node, self.params, self.body = name_node, params, body
 class FnCall(AST):
     def __init__(self, callee, args): self.callee, self.args = callee, args
@@ -79,6 +80,7 @@ COMPOUND_OPS = {
 class Parser:
     def __init__(self, tokens):
         self.tokens, self.pos = tokens, 0; self.current_token = self.tokens[self.pos]
+        self.in_class_body = False  # 'static fn' is only allowed directly in a class body
     def error(self, message): raise ParserError(f"{message} (at {self.current_token})")
     def advance(self):
         self.pos += 1
@@ -129,6 +131,7 @@ class Parser:
         if token_type == TokenType.CONTINUE: self.eat(TokenType.CONTINUE); return ContinueNode()
         if token_type == TokenType.FN: return self.fn_definition()
         if token_type == TokenType.CLASS: return self.class_definition()
+        if token_type == TokenType.STATIC: return self.static_method()
         if token_type == TokenType.RETURN: self.eat(TokenType.RETURN); return Return(self.expression())
         expr = self.expression()
         if isinstance(expr, (VarAssign, MemberAssign, MemberCompoundAssign, FnCall)): return expr
@@ -193,17 +196,29 @@ class Parser:
             self.eat(TokenType.LPAREN)
             superclass = VarAccess(self.current_token); self.eat(TokenType.ID)
             self.eat(TokenType.RPAREN)
+        outer, self.in_class_body = self.in_class_body, True
         body = self.block()
+        self.in_class_body = outer
         for stmt in body.statements:
             if not isinstance(stmt, FnDef):
                 raise ParserError(f"Only methods (fn ...) are allowed in the body of class '{name_node.name}'.")
         return ClassDef(name_node, superclass, body.statements)
+    def static_method(self):
+        if not self.in_class_body: self.error("'static' can only be used on methods inside a class body")
+        self.eat(TokenType.STATIC)
+        if self.current_token.type != TokenType.FN: self.error("Expected 'fn' after 'static'")
+        node = self.fn_definition(); node.is_static = True
+        return node
     def fn_definition(self):
         self.eat(TokenType.FN); name_node = VarAccess(self.current_token); self.eat(TokenType.ID); self.eat(TokenType.LPAREN); params = []
         if self.current_token.type == TokenType.ID:
             params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)
             while self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA); params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)
-        self.eat(TokenType.RPAREN); body = self.block(); return FnDef(name_node, params, body)
+        self.eat(TokenType.RPAREN)
+        outer, self.in_class_body = self.in_class_body, False
+        body = self.block()
+        self.in_class_body = outer
+        return FnDef(name_node, params, body)
     def expression(self): return self.coalesce()
     def coalesce(self):
         node = self.assignment()

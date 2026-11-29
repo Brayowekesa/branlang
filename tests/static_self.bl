@@ -1,0 +1,9 @@
+// vm-only: static methods are a VM class feature.
+show("before")
+class Counter:
+  fn init():
+    self.n = 0
+  static fn make():
+    fn helper():
+      return self.n
+    return helper

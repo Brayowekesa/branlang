@@ -1,5 +1,5 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
-from natives import make_builtins
+from natives import make_builtins, type_name
 from common import BranError, VMError, CompileError
 from bytecode import Op, NativeFunction, Closure, Upvalue
 from compiler import Compiler
@@ -50,6 +50,7 @@ class ObjClass:
 
     def __init__(self, name):
         self.name, self.methods, self.superclass = name, {}, None
+        self.statics = {}  # static methods, called on the class itself
 
     def __repr__(self):
         return f"<class {self.name}>"
@@ -81,6 +82,16 @@ class ObjInstance:
 
     def _call(self, name, args):
         return _ACTIVE_VMS[-1].call_method(self, self.klass.methods[name], args)
+
+    def bran_len(self):
+        """len(instance), via the class's __len__ method (used by the len() builtin)."""
+        if '__len__' not in self.klass.methods:
+            raise VMError(f"len() needs a __len__ method, but class '{self.klass.name}' has none.")
+        n = self._call('__len__', [])
+        if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+            raise VMError(f"__len__ of class '{self.klass.name}' must return a non-negative int, "
+                          f"but returned {type_name(n)} '{n}'.")
+        return n
 
     def _binary(self, name, other):
         if name in self.klass.methods:
@@ -296,6 +307,7 @@ class VM:
                 obj = stack[-1]
                 if isinstance(obj, list): stack[-1] = iter(obj)
                 elif isinstance(obj, dict): stack[-1] = iter(obj.keys())
+                elif isinstance(obj, ObjInstance): stack[-1] = self._iter_instance(obj)
                 else: raise VMError("ForEach only works on arrays and objects.")
             elif op == FOR_ITER:
                 offset = (code[ip] << 8) | code[ip + 1]; ip += 2
@@ -437,11 +449,13 @@ class VM:
                 if not isinstance(superclass, ObjClass):
                     raise VMError(f"Class '{klass.name}' can only inherit from a class.")
                 klass.methods.update(superclass.methods)
+                klass.statics.update(superclass.statics)
                 klass.superclass = superclass
             elif op == METHOD:
                 name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                 method = stack.pop()
-                stack[-1].methods[name] = method
+                if method.function.is_static: stack[-1].statics[name] = method
+                else: stack[-1].methods[name] = method
             elif op == GET_SUPER:
                 name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                 superclass = stack.pop(); instance = stack.pop()
@@ -496,6 +510,9 @@ class VM:
             if key in obj.fields: return obj.fields[key]
             method = obj.klass.methods.get(key)
             if method is not None: return ObjBoundMethod(obj, method)
+            if key in obj.klass.statics:
+                raise VMError(f"'{key}' is a static method of class '{obj.klass.name}'; "
+                              f"call it on the class: {obj.klass.name}.{key}(...)")
             raise VMError(f"'{obj.klass.name}' instance has no property '{key}'.")
         if isinstance(obj, list):
             if not isinstance(key, int): raise VMError("Array index must be an integer.")
@@ -507,6 +524,10 @@ class VM:
         if isinstance(obj, str):
             return BoundMethod(obj, key)
         if isinstance(obj, ObjClass):
+            if key in obj.statics:
+                if not in_class and _is_private(key):
+                    raise VMError(f"Cannot access private static method '{key}' outside of a class.")
+                return obj.statics[key]
             raise VMError(f"Use 'new {obj.name}(...)' to create an instance before accessing '{key}'.")
         raise VMError("Can only access members of arrays, objects, strings and class instances.")
 
@@ -526,6 +547,17 @@ class VM:
             obj[key] = value
         else:
             raise VMError("Can only assign to members of arrays, objects and class instances.")
+
+    def _iter_instance(self, obj):
+        """Iterator for `for item in instance`, from the class's __iter__ method."""
+        method = obj.klass.methods.get('__iter__')
+        if method is None:
+            raise VMError(f"Cannot loop over a '{obj.klass.name}' instance: its class has no __iter__ method.")
+        items = self.call_method(obj, method, [])
+        if isinstance(items, list): return iter(items)
+        if isinstance(items, dict): return iter(items.keys())
+        raise VMError(f"__iter__ of class '{obj.klass.name}' must return an array or object, "
+                      f"but returned {type_name(items)}.")
 
     def _ask(self, prompt, kind):
         text = self.input.read(prompt if prompt is not None else "")

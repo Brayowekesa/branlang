@@ -1,0 +1,1 @@
+BranLang Error: Cannot use 'self' in static method 'make'; static methods have no instance.

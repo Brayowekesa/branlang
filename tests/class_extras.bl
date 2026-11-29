@@ -1,0 +1,155 @@
+// vm-only: static methods, __len__ and __iter__ are class features of the bytecode VM.
+show("--- static methods ---")
+class Math2:
+  static fn square(x):
+    return x * x
+  static fn sum_squares(a, b):
+    return Math2.square(a) + Math2.square(b)
+  static fn _secret():
+    return 42
+  static fn reveal():
+    return Math2._secret()
+  static fn counter():
+    mem n = 0
+    fn next():
+      n += 1
+      return n
+    return next
+  fn init(k):
+    self.k = k
+  fn scaled(x):
+    return Math2.square(x) * self.k
+
+show(Math2.square(3))
+show(Math2.sum_squares(3, 4))
+show(Math2.reveal())
+mem sq = Math2.square
+show("stored:", sq(5))
+mem next = Math2.counter()
+next()
+show("closure in static:", next())
+show(new Math2(10).scaled(2))
+show(type(Math2.square))
+
+class Sub(Math2):
+  static fn cube(x):
+    return x * Sub.square(x)
+show("inherited:", Sub.square(6))
+show("own:", Sub.cube(2))
+
+try:
+  new Math2(1).square(3)
+catch e:
+  show("error:", e)
+try:
+  Math2._secret()
+catch e:
+  show("error:", e)
+try:
+  Math2.scaled(2)
+catch e:
+  show("error:", e)
+try:
+  Math2.nothing()
+catch e:
+  show("error:", e)
+try:
+  Math2.square(1, 2)
+catch e:
+  show("error:", e)
+
+show("--- len() via __len__ ---")
+class Bag:
+  fn init():
+    self._items = []
+  fn add(x):
+    push(self._items, x)
+    return self
+  fn __len__():
+    return len(self._items)
+  fn __iter__():
+    return self._items
+
+mem bag = new Bag()
+show(len(bag))
+bag.add("a").add("b").add("c")
+show(len(bag))
+show(len([1, 2]), len("hey"), len({"a": 1}))
+
+class BadLen:
+  fn __len__():
+    return -1
+class FloatLen:
+  fn __len__():
+    return 2.5
+class NoLen:
+  fn init():
+    self.x = 1
+try:
+  len(new BadLen())
+catch e:
+  show("error:", e)
+try:
+  len(new FloatLen())
+catch e:
+  show("error:", e)
+try:
+  len(new NoLen())
+catch e:
+  show("error:", e)
+
+show("--- for ... in via __iter__ ---")
+for item in bag:
+  show("item", item)
+
+class Range2:
+  fn init(n):
+    self.n = n
+  fn __iter__():
+    mem out = []
+    for i from 1 to self.n:
+      push(out, i)
+    return out
+for i in new Range2(6):
+  when i == 2:
+    continue
+  when i == 5:
+    break
+  show("i", i)
+
+mem fns = []
+for i in new Range2(3):
+  fn get():
+    return i * 10
+  push(fns, get)
+for f in fns:
+  show("closure", f())
+
+class Config:
+  fn __iter__():
+    return {"host": "x", "port": 1}
+for key in new Config():
+  show("key", key)
+
+class BadIter:
+  fn __iter__():
+    return 5
+try:
+  for x in new BadIter():
+    show(x)
+catch e:
+  show("error:", e)
+try:
+  for x in new NoLen():
+    show(x)
+catch e:
+  show("error:", e)
+class Failing:
+  fn __iter__():
+    return len(new NoLen())
+try:
+  for x in new Failing():
+    show(x)
+catch e:
+  show("error inside __iter__:", e)
+show("done")

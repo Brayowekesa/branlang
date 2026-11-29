@@ -51,8 +51,10 @@ class LoopContext:
 
 class Compiler:
     def __init__(self, name="<script>", arity=0, enclosing=None, kind='function'):
-        # kind: 'script', 'function', 'method' or 'init' (a class constructor)
+        # kind: 'script', 'function', 'method', 'init' (a class constructor) or
+        # 'static' (a static method: called on the class, has no 'self')
         self.function = ObjFunction(name, arity)
+        self.function.is_static = kind == 'static'
         self.enclosing = enclosing
         self.is_script = enclosing is None
         self.kind = 'script' if self.is_script else kind
@@ -511,7 +513,13 @@ class Compiler:
             if method_name in seen:
                 raise CompileError(f"Method '{method_name}' is defined twice in class '{name}'.")
             seen.add(method_name)
-            self.compile_function(method, 'init' if method_name == 'init' else 'method')
+            if method.is_static:
+                if method_name == 'init':
+                    raise CompileError(f"The constructor 'init' of class '{name}' cannot be static.")
+                kind = 'static'
+            else:
+                kind = 'init' if method_name == 'init' else 'method'
+            self.compile_function(method, kind)
             self.emit_u16(Op.METHOD, self.name_constant(method_name))
         self.emit(Op.POP)
 
@@ -519,14 +527,25 @@ class Compiler:
             self.end_scope()
         self.classes.pop()
 
+    def check_not_static(self, keyword):
+        """Reject self/super whose nearest enclosing method is a static method."""
+        compiler = self
+        while compiler is not None and compiler.kind not in ('method', 'init', 'static'):
+            compiler = compiler.enclosing
+        if compiler is not None and compiler.kind == 'static':
+            raise CompileError(f"Cannot use '{keyword}' in static method '{compiler.function.name}'; "
+                               f"static methods have no instance.")
+
     def visit_SelfNode(self, node):
         if not self.classes:
             raise CompileError("Cannot use 'self' outside of a class method.")
+        self.check_not_static('self')
         self.load_variable("self")
 
     def visit_SuperAccess(self, node):
         if not self.classes:
             raise CompileError("Cannot use 'super' outside of a class method.")
+        self.check_not_static('super')
         if not self.classes[-1].has_superclass:
             raise CompileError(f"Cannot use 'super' in class '{self.classes[-1].name}', which has no superclass.")
         self.load_variable("self")
