@@ -1,6 +1,6 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
 from natives import make_builtins, type_name
-from common import BranError, VMError, CompileError, VMThrown
+from common import BranError, VMError, CompileError, VMThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from bytecode import Op, NativeFunction, Closure, Upvalue
 from compiler import Compiler
 
@@ -217,6 +217,14 @@ class VM:
             self.globals[name] = NativeFunction(name, fn)
             self.const_globals.add(name)
 
+    def reset(self, script):
+        """Prepare to run another script with the same globals (used by the REPL)."""
+        script = Closure(script)
+        self.stack = [script]
+        self.frames = [CallFrame(script, 0)]
+        self.open_upvalues = {}
+        self.handlers = []
+
     def run(self):
         _ACTIVE_VMS.append(self)
         try:
@@ -262,6 +270,9 @@ class VM:
             try:
                 return self._execute(stop_depth)
             except BranError as e:
+                if self.frames:
+                    frame = self.frames[-1]
+                    note_location(e, frame.function.chunk.line_at(max(frame.ip - 1, 0)), frame.function.file)
                 if not self.handlers or self.handlers[-1].frame_count <= stop_depth:
                     raise
                 # Unwind to the innermost try block and jump to its catch handler.
@@ -287,235 +298,242 @@ class VM:
         upvalues = frame.closure.upvalues
         open_upvalues = self.open_upvalues
 
-        while True:
-            op = code[ip]
-            ip += 1
+        try:
+            while True:
+                op = code[ip]
+                ip += 1
 
-            if op == CONST:
-                stack.append(constants[(code[ip] << 8) | code[ip + 1]]); ip += 2
-            elif op == GET_LOCAL:
-                stack.append(stack[base + code[ip]]); ip += 1
-            elif op == SET_LOCAL:
-                stack[base + code[ip]] = stack[-1]; ip += 1
-            elif op == GET_GLOBAL:
-                name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                if name not in globals_:
-                    raise VMError(f"Undefined variable '{name}'.")
-                stack.append(globals_[name])
-            elif op == SET_GLOBAL:
-                name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                if name not in globals_:
-                    raise VMError(f"Undefined variable '{name}'.")
-                if name in self.const_globals:
-                    raise VMError(f"Cannot assign to constant '{name}'.")
-                globals_[name] = stack[-1]
-            elif op == DEFINE_GLOBAL or op == DEFINE_CONST:
-                name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                globals_[name] = stack.pop()
-                if op == DEFINE_CONST: self.const_globals.add(name)
-                else: self.const_globals.discard(name)
-            elif op == POP:
-                stack.pop()
-            elif op == NULL: stack.append(None)
-            elif op == TRUE: stack.append(True)
-            elif op == FALSE: stack.append(False)
+                if op == CONST:
+                    stack.append(constants[(code[ip] << 8) | code[ip + 1]]); ip += 2
+                elif op == GET_LOCAL:
+                    stack.append(stack[base + code[ip]]); ip += 1
+                elif op == SET_LOCAL:
+                    stack[base + code[ip]] = stack[-1]; ip += 1
+                elif op == GET_GLOBAL:
+                    name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    if name not in globals_:
+                        raise VMError(f"Undefined variable '{name}'.")
+                    stack.append(globals_[name])
+                elif op == SET_GLOBAL:
+                    name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    if name not in globals_:
+                        raise VMError(f"Undefined variable '{name}'.")
+                    if name in self.const_globals:
+                        raise VMError(f"Cannot assign to constant '{name}'.")
+                    globals_[name] = stack[-1]
+                elif op == DEFINE_GLOBAL or op == DEFINE_CONST:
+                    name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    globals_[name] = stack.pop()
+                    if op == DEFINE_CONST: self.const_globals.add(name)
+                    else: self.const_globals.discard(name)
+                elif op == POP:
+                    stack.pop()
+                elif op == NULL: stack.append(None)
+                elif op == TRUE: stack.append(True)
+                elif op == FALSE: stack.append(False)
 
-            elif op == JUMP:
-                ip += 2 + ((code[ip] << 8) | code[ip + 1])
-            elif op == JUMP_IF_FALSE:
-                offset = (code[ip] << 8) | code[ip + 1]; ip += 2
-                if not stack[-1]: ip += offset
-            elif op == LOOP:
-                ip += 2 - ((code[ip] << 8) | code[ip + 1])
-            elif op == RANGE_COND:
-                step = stack.pop(); end = stack.pop(); i = stack.pop()
-                stack.append((step > 0 and i <= end) or (step < 0 and i >= end))
-            elif op == GET_ITER:
-                obj = stack[-1]
-                if isinstance(obj, list): stack[-1] = iter(obj)
-                elif isinstance(obj, dict): stack[-1] = iter(obj.keys())
-                elif isinstance(obj, ObjInstance): stack[-1] = self._iter_instance(obj)
-                else: raise VMError("ForEach only works on arrays and objects.")
-            elif op == FOR_ITER:
-                offset = (code[ip] << 8) | code[ip + 1]; ip += 2
-                try:
-                    stack.append(next(stack[-1]))
-                except StopIteration:
-                    ip += offset
+                elif op == JUMP:
+                    ip += 2 + ((code[ip] << 8) | code[ip + 1])
+                elif op == JUMP_IF_FALSE:
+                    offset = (code[ip] << 8) | code[ip + 1]; ip += 2
+                    if not stack[-1]: ip += offset
+                elif op == LOOP:
+                    ip += 2 - ((code[ip] << 8) | code[ip + 1])
+                elif op == RANGE_COND:
+                    step = stack.pop(); end = stack.pop(); i = stack.pop()
+                    stack.append((step > 0 and i <= end) or (step < 0 and i >= end))
+                elif op == GET_ITER:
+                    obj = stack[-1]
+                    if isinstance(obj, list): stack[-1] = iter(obj)
+                    elif isinstance(obj, dict): stack[-1] = iter(obj.keys())
+                    elif isinstance(obj, ObjInstance): stack[-1] = self._iter_instance(obj)
+                    else: raise VMError("ForEach only works on arrays and objects.")
+                elif op == FOR_ITER:
+                    offset = (code[ip] << 8) | code[ip + 1]; ip += 2
+                    try:
+                        stack.append(next(stack[-1]))
+                    except StopIteration:
+                        ip += offset
 
-            elif op == CALL:
-                call_ip = ip - 1
-                argc = code[ip]; ip += 1
-                callee = stack[-1 - argc]
-                if callee.__class__ is not Closure:
-                    if isinstance(callee, (NativeFunction, BoundMethod)):
-                        args = stack[len(stack) - argc:]
-                        del stack[len(stack) - argc - 1:]
-                        stack.append(callee(args))
-                        continue
-                    if isinstance(callee, ObjBoundMethod):
-                        stack[-1 - argc] = callee.receiver
-                        callee = callee.method
-                    elif isinstance(callee, ObjClass):
-                        stack[-1 - argc] = ObjInstance(callee)
-                        init = callee.methods.get('init')
-                        if init is None:
-                            if argc:
-                                raise VMError(f"Expected 0 arguments but got {argc}.")
+                elif op == CALL:
+                    call_ip = ip - 1
+                    argc = code[ip]; ip += 1
+                    callee = stack[-1 - argc]
+                    if callee.__class__ is not Closure:
+                        if isinstance(callee, (NativeFunction, BoundMethod)):
+                            args = stack[len(stack) - argc:]
+                            del stack[len(stack) - argc - 1:]
+                            stack.append(callee(args))
                             continue
-                        callee = init
-                    else:
-                        name = frame.function.chunk.call_names.get(call_ip, 'expression')
-                        raise VMError(f"'{name}' is not a callable function.")
-                if argc != callee.function.arity:
-                    raise VMError(f"Expected {callee.function.arity} arguments but got {argc}.")
-                if len(frames) >= MAX_FRAMES:
-                    raise VMError("Maximum recursion depth exceeded.")
-                frame.ip = ip
-                frame = CallFrame(callee, len(stack) - argc - 1)
-                frames.append(frame)
-                ip = 0
-                chunk = callee.function.chunk
-                code, constants, base, upvalues = chunk.code, chunk.constants, frame.base, callee.upvalues
-            elif op == RETURN:
-                result = stack.pop()
-                frames.pop()
-                if open_upvalues:
-                    self._close_upvalues(frame.base)
-                del stack[frame.base:]
-                stack.append(result)
-                # Drop try handlers that belonged to the frame we just left.
-                while self.handlers and self.handlers[-1].frame_count > len(frames):
+                        if isinstance(callee, ObjBoundMethod):
+                            stack[-1 - argc] = callee.receiver
+                            callee = callee.method
+                        elif isinstance(callee, ObjClass):
+                            stack[-1 - argc] = ObjInstance(callee)
+                            init = callee.methods.get('init')
+                            if init is None:
+                                if argc:
+                                    raise VMError(f"Expected 0 arguments but got {argc}.")
+                                continue
+                            callee = init
+                        else:
+                            name = frame.function.chunk.call_names.get(call_ip, 'expression')
+                            raise VMError(f"'{name}' is not a callable function.")
+                    if argc != callee.function.arity:
+                        raise VMError(f"Expected {callee.function.arity} arguments but got {argc}.")
+                    if len(frames) >= MAX_FRAMES:
+                        raise VMError("Maximum recursion depth exceeded.")
+                    frame.ip = ip
+                    frame = CallFrame(callee, len(stack) - argc - 1)
+                    frames.append(frame)
+                    ip = 0
+                    chunk = callee.function.chunk
+                    code, constants, base, upvalues = chunk.code, chunk.constants, frame.base, callee.upvalues
+                elif op == RETURN:
+                    result = stack.pop()
+                    frames.pop()
+                    if open_upvalues:
+                        self._close_upvalues(frame.base)
+                    del stack[frame.base:]
+                    stack.append(result)
+                    # Drop try handlers that belonged to the frame we just left.
+                    while self.handlers and self.handlers[-1].frame_count > len(frames):
+                        self.handlers.pop()
+                    if len(frames) == stop_depth:
+                        return stack.pop()
+                    frame = frames[-1]
+                    code, constants, base, ip = frame.function.chunk.code, frame.function.chunk.constants, frame.base, frame.ip
+                    upvalues = frame.closure.upvalues
+
+                elif op == ADD:
+                    b = stack.pop(); a = stack.pop()
+                    stack.append(str(a) + str(b) if isinstance(a, str) or isinstance(b, str) else a + b)
+                elif op == SUB:
+                    b = stack.pop(); stack[-1] = stack[-1] - b
+                elif op == MUL:
+                    b = stack.pop(); stack[-1] = stack[-1] * b
+                elif op == DIV:
+                    b = stack.pop()
+                    if b.__class__ in (int, float, bool) and b == 0: raise VMError("Division by zero.")
+                    stack[-1] = stack[-1] / b
+                elif op == MOD:
+                    b = stack.pop(); stack[-1] = stack[-1] % b
+                elif op == POW:
+                    b = stack.pop(); stack[-1] = stack[-1] ** b
+                elif op == EQ:
+                    b = stack.pop(); stack[-1] = stack[-1] == b
+                elif op == NE:
+                    b = stack.pop(); stack[-1] = stack[-1] != b
+                elif op == LT:
+                    b = stack.pop(); stack[-1] = stack[-1] < b
+                elif op == GT:
+                    b = stack.pop(); stack[-1] = stack[-1] > b
+                elif op == LTE:
+                    b = stack.pop(); stack[-1] = stack[-1] <= b
+                elif op == GTE:
+                    b = stack.pop(); stack[-1] = stack[-1] >= b
+                elif op == AND:
+                    b = stack.pop(); stack[-1] = bool(stack[-1] and b)
+                elif op == OR:
+                    b = stack.pop(); stack[-1] = bool(stack[-1] or b)
+                elif op == COALESCE:
+                    b = stack.pop()
+                    if stack[-1] is None: stack[-1] = b
+                elif op == NEGATE:
+                    stack[-1] = -stack[-1]
+
+                elif op == GET_UPVALUE:
+                    up = upvalues[code[ip]]; ip += 1
+                    stack.append(stack[up.slot] if up.is_open else up.value)
+                elif op == SET_UPVALUE:
+                    up = upvalues[code[ip]]; ip += 1
+                    if up.is_open: stack[up.slot] = stack[-1]
+                    else: up.value = stack[-1]
+                elif op == CLOSURE:
+                    function = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    captured = []
+                    for _ in range(function.upvalue_count):
+                        is_local, index = code[ip], code[ip + 1]; ip += 2
+                        captured.append(self._capture_upvalue(base + index) if is_local else upvalues[index])
+                    stack.append(Closure(function, captured))
+                elif op == CLOSE_UPVALUE:
+                    self._close_upvalues(len(stack) - 1)
+                    stack.pop()
+                elif op == CLOSE_FROM:
+                    slot = code[ip]; ip += 1
+                    if open_upvalues: self._close_upvalues(base + slot)
+                elif op == BUILD_LIST:
+                    count = (code[ip] << 8) | code[ip + 1]; ip += 2
+                    items = stack[len(stack) - count:]
+                    del stack[len(stack) - count:]
+                    stack.append(items)
+                elif op == BUILD_MAP:
+                    count = (code[ip] << 8) | code[ip + 1]; ip += 2
+                    items = stack[len(stack) - 2 * count:]
+                    del stack[len(stack) - 2 * count:]
+                    stack.append({items[i]: items[i + 1] for i in range(0, len(items), 2)})
+                elif op == GET_INDEX:
+                    key = stack.pop(); obj = stack.pop()
+                    stack.append(self._get_member(obj, key, frame.function.in_class))
+                elif op == DUP2:
+                    stack.extend(stack[-2:])
+                elif op == SET_INDEX:
+                    value = stack.pop(); key = stack.pop(); obj = stack.pop()
+                    self._set_member(obj, key, value, frame.function.in_class)
+                    stack.append(value)
+                elif op == CLASS:
+                    stack.append(ObjClass(constants[(code[ip] << 8) | code[ip + 1]])); ip += 2
+                elif op == INHERIT:
+                    klass = stack.pop(); superclass = stack[-1]
+                    if not isinstance(superclass, ObjClass):
+                        raise VMError(f"Class '{klass.name}' can only inherit from a class.")
+                    klass.methods.update(superclass.methods)
+                    klass.statics.update(superclass.statics)
+                    klass.superclass = superclass
+                elif op == METHOD:
+                    name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    method = stack.pop()
+                    if method.function.is_static: stack[-1].statics[name] = method
+                    else: stack[-1].methods[name] = method
+                elif op == GET_SUPER:
+                    name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    superclass = stack.pop(); instance = stack.pop()
+                    method = superclass.methods.get(name)
+                    if method is None:
+                        raise VMError(f"Superclass '{superclass.name}' has no method '{name}'.")
+                    stack.append(ObjBoundMethod(instance, method))
+
+                elif op == PRINT_N:
+                    count = code[ip]; ip += 1
+                    values = stack[len(stack) - count:]
+                    del stack[len(stack) - count:]
+                    print(*values)
+                elif op == ASK:
+                    kind = code[ip]; ip += 1
+                    stack.append(self._ask(stack.pop(), kind))
+                elif op == IMPORT:
+                    filename = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    self._import(filename)
+
+                elif op == SETUP_TRY:
+                    offset = (code[ip] << 8) | code[ip + 1]; ip += 2
+                    self.handlers.append(TryHandler(len(frames), len(stack), ip + offset))
+                elif op == POP_TRY:
                     self.handlers.pop()
-                if len(frames) == stop_depth:
-                    return stack.pop()
-                frame = frames[-1]
-                code, constants, base, ip = frame.function.chunk.code, frame.function.chunk.constants, frame.base, frame.ip
-                upvalues = frame.closure.upvalues
-
-            elif op == ADD:
-                b = stack.pop(); a = stack.pop()
-                stack.append(str(a) + str(b) if isinstance(a, str) or isinstance(b, str) else a + b)
-            elif op == SUB:
-                b = stack.pop(); stack[-1] = stack[-1] - b
-            elif op == MUL:
-                b = stack.pop(); stack[-1] = stack[-1] * b
-            elif op == DIV:
-                b = stack.pop()
-                if b.__class__ in (int, float, bool) and b == 0: raise VMError("Division by zero.")
-                stack[-1] = stack[-1] / b
-            elif op == MOD:
-                b = stack.pop(); stack[-1] = stack[-1] % b
-            elif op == POW:
-                b = stack.pop(); stack[-1] = stack[-1] ** b
-            elif op == EQ:
-                b = stack.pop(); stack[-1] = stack[-1] == b
-            elif op == NE:
-                b = stack.pop(); stack[-1] = stack[-1] != b
-            elif op == LT:
-                b = stack.pop(); stack[-1] = stack[-1] < b
-            elif op == GT:
-                b = stack.pop(); stack[-1] = stack[-1] > b
-            elif op == LTE:
-                b = stack.pop(); stack[-1] = stack[-1] <= b
-            elif op == GTE:
-                b = stack.pop(); stack[-1] = stack[-1] >= b
-            elif op == AND:
-                b = stack.pop(); stack[-1] = bool(stack[-1] and b)
-            elif op == OR:
-                b = stack.pop(); stack[-1] = bool(stack[-1] or b)
-            elif op == COALESCE:
-                b = stack.pop()
-                if stack[-1] is None: stack[-1] = b
-            elif op == NEGATE:
-                stack[-1] = -stack[-1]
-
-            elif op == GET_UPVALUE:
-                up = upvalues[code[ip]]; ip += 1
-                stack.append(stack[up.slot] if up.is_open else up.value)
-            elif op == SET_UPVALUE:
-                up = upvalues[code[ip]]; ip += 1
-                if up.is_open: stack[up.slot] = stack[-1]
-                else: up.value = stack[-1]
-            elif op == CLOSURE:
-                function = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                captured = []
-                for _ in range(function.upvalue_count):
-                    is_local, index = code[ip], code[ip + 1]; ip += 2
-                    captured.append(self._capture_upvalue(base + index) if is_local else upvalues[index])
-                stack.append(Closure(function, captured))
-            elif op == CLOSE_UPVALUE:
-                self._close_upvalues(len(stack) - 1)
-                stack.pop()
-            elif op == CLOSE_FROM:
-                slot = code[ip]; ip += 1
-                if open_upvalues: self._close_upvalues(base + slot)
-            elif op == BUILD_LIST:
-                count = (code[ip] << 8) | code[ip + 1]; ip += 2
-                items = stack[len(stack) - count:]
-                del stack[len(stack) - count:]
-                stack.append(items)
-            elif op == BUILD_MAP:
-                count = (code[ip] << 8) | code[ip + 1]; ip += 2
-                items = stack[len(stack) - 2 * count:]
-                del stack[len(stack) - 2 * count:]
-                stack.append({items[i]: items[i + 1] for i in range(0, len(items), 2)})
-            elif op == GET_INDEX:
-                key = stack.pop(); obj = stack.pop()
-                stack.append(self._get_member(obj, key, frame.function.in_class))
-            elif op == DUP2:
-                stack.extend(stack[-2:])
-            elif op == SET_INDEX:
-                value = stack.pop(); key = stack.pop(); obj = stack.pop()
-                self._set_member(obj, key, value, frame.function.in_class)
-                stack.append(value)
-            elif op == CLASS:
-                stack.append(ObjClass(constants[(code[ip] << 8) | code[ip + 1]])); ip += 2
-            elif op == INHERIT:
-                klass = stack.pop(); superclass = stack[-1]
-                if not isinstance(superclass, ObjClass):
-                    raise VMError(f"Class '{klass.name}' can only inherit from a class.")
-                klass.methods.update(superclass.methods)
-                klass.statics.update(superclass.statics)
-                klass.superclass = superclass
-            elif op == METHOD:
-                name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                method = stack.pop()
-                if method.function.is_static: stack[-1].statics[name] = method
-                else: stack[-1].methods[name] = method
-            elif op == GET_SUPER:
-                name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                superclass = stack.pop(); instance = stack.pop()
-                method = superclass.methods.get(name)
-                if method is None:
-                    raise VMError(f"Superclass '{superclass.name}' has no method '{name}'.")
-                stack.append(ObjBoundMethod(instance, method))
-
-            elif op == PRINT_N:
-                count = code[ip]; ip += 1
-                values = stack[len(stack) - count:]
-                del stack[len(stack) - count:]
-                print(*values)
-            elif op == ASK:
-                kind = code[ip]; ip += 1
-                stack.append(self._ask(stack.pop(), kind))
-            elif op == IMPORT:
-                filename = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                self._import(filename)
-
-            elif op == SETUP_TRY:
-                offset = (code[ip] << 8) | code[ip + 1]; ip += 2
-                self.handlers.append(TryHandler(len(frames), len(stack), ip + offset))
-            elif op == POP_TRY:
-                self.handlers.pop()
-            elif op == THROW:
-                raise VMThrown(stack.pop())
-            elif op == RAISE:
-                raise VMError(str(stack.pop()))
-            elif op == HALT:
-                return
-            else:
-                raise VMError(f"Unknown opcode {op}")
+                elif op == THROW:
+                    raise VMThrown(stack.pop())
+                elif op == RAISE:
+                    raise VMError(str(stack.pop()))
+                elif op == HALT:
+                    return
+                else:
+                    raise VMError(f"Unknown opcode {op}")
+        except BranError:
+            frame.ip = ip  # lets _run_frames report the line of the error
+            raise
+        except PYTHON_RUNTIME_ERRORS as e:
+            frame.ip = ip
+            raise VMError(from_python_error(e)) from None
 
     # ---- helpers -----------------------------------------------------
     def _capture_upvalue(self, slot):
@@ -607,9 +625,12 @@ class VM:
                 with open(filename, 'r', encoding='utf-8') as f: source = f.read()
             except FileNotFoundError:
                 raise VMError(f"Module not found: '{filename}'")
-            script = Compiler().compile(Parser(Lexer(source).get_tokens()).parse())
-            module_vm = VM(script, input_state=self.input, module_cache=self.module_cache)
-            module_vm.run()
+            try:
+                script = Compiler().compile(Parser(Lexer(source).get_tokens(), file=filename).parse())
+                module_vm = VM(script, input_state=self.input, module_cache=self.module_cache)
+                module_vm.run()
+            except BranError as e:
+                raise note_location(e, file=filename)
             exports = (module_vm.globals, module_vm.const_globals)
             self.module_cache[filename] = exports
         module_globals, module_consts = exports

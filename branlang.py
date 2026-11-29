@@ -4,6 +4,7 @@ from lexer import Lexer, LexerError
 from parser_ast import Parser, ParserError
 from interpreter import Interpreter, InterpreterError
 from vm import Compiler, VM, VMError
+from common import BranError, describe
 
 ENGINES = ('ast', 'vm')
 # Default engine; override with --ast / --vm or the BRANLANG_ENGINE env var.
@@ -30,7 +31,7 @@ def run(source_code, stdin_text=None, engine=None, disassemble=False):
         e = InterpreterError("Maximum recursion depth exceeded.")
         print(f"BranLang Error: {e}", file=sys.stderr); raise e
     except (LexerError, ParserError, InterpreterError, VMError) as e:
-        print(f"BranLang Error: {e}", file=sys.stderr)
+        print(describe(e), file=sys.stderr)
         raise
 
 def run_file(filename, stdin_text=None, engine=None, disassemble=False):
@@ -63,6 +64,8 @@ if __name__ == '__main__':
             stdin_text = piped
     try:
         run_file(filename, stdin_text=stdin_text, engine=engine, disassemble=disassemble)
+    except BranError:
+        sys.exit(1)  # run() has already printed the BranLang error
     except Exception:
         import traceback
         traceback.print_exc()

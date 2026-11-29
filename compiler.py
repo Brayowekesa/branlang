@@ -1,7 +1,7 @@
 # compiler.py - compiles the BranLang AST into bytecode for the VM
 from parser_ast import *
 from lexer import TokenType
-from common import CompileError
+from common import CompileError, note_location
 from bytecode import Op, ObjFunction, ASK_KINDS
 
 BINARY_OPS = {
@@ -67,6 +67,7 @@ class Compiler:
         self.upvalues = []
         self.loops = []
         self.try_depth = 0
+        self.current_line = None  # line of the statement being compiled
 
     # ---- entry point -------------------------------------------------
     def compile(self, node):
@@ -193,9 +194,21 @@ class Compiler:
         visitor(node)
 
     def statement(self, node):
-        self.visit(node)
+        line, outer_line = getattr(node, 'line', None), self.current_line
+        self.function.file = self.function.file or getattr(node, 'file', None)
+        if line:
+            self.current_line = line
+            self.chunk.mark_line(line)
+        try:
+            self.visit(node)
+        except CompileError as e:
+            raise note_location(e, line, getattr(node, 'file', None))
         if not isinstance(node, STATEMENT_NODES):
             self.emit(Op.POP)
+        if line:
+            # Code after this statement (e.g. the end of an enclosing loop) belongs to the enclosing one.
+            self.current_line = outer_line
+            self.chunk.mark_line(outer_line)
 
     def visit_Block(self, node):
         for stmt in node.statements:

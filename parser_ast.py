@@ -1,6 +1,6 @@
 # parser_ast.py
 from lexer import Lexer, TokenType, Token
-from common import ParserError, BranError
+from common import ParserError, BranError, note_location
 
 class AST: pass
 class BinOp(AST):
@@ -87,10 +87,12 @@ COMPOUND_OPS = {
 }
 
 class Parser:
-    def __init__(self, tokens):
+    def __init__(self, tokens, file=None):
         self.tokens, self.pos = tokens, 0; self.current_token = self.tokens[self.pos]
+        self.file = file  # source file name, reported with runtime errors (None for the main script)
         self.in_class_body = False  # 'static fn' is only allowed directly in a class body
-    def error(self, message): raise ParserError(f"{message} (at {self.current_token})")
+    def error(self, message):
+        raise note_location(ParserError(f"{message} (at {self.current_token})"), self.current_token.line, self.file)
     def advance(self):
         self.pos += 1
         if self.pos < len(self.tokens):
@@ -123,6 +125,11 @@ class Parser:
         if self.current_token.type == TokenType.DEDENT: self.eat(TokenType.DEDENT)
         return Block(statements)
     def statement(self):
+        line = self.current_token.line
+        node = self._statement()
+        node.line, node.file = line, self.file  # used to report where runtime errors happen
+        return node
+    def _statement(self):
         token_type = self.current_token.type
         if token_type == TokenType.IMPORT: return self.import_statement()
         if token_type == TokenType.MEM: return self.mem_declaration()

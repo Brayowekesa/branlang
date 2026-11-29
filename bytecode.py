@@ -1,4 +1,5 @@
 # bytecode.py - opcodes, chunks and runtime function objects for the BranLang VM
+import bisect
 from enum import IntEnum
 
 
@@ -91,6 +92,19 @@ class Chunk:
         self.constants = []
         self._constant_index = {}
         self.call_names = {}  # bytecode offset of a CALL -> callee name, for error messages
+        # Source lines: code from line_offsets[i] up to the next offset belongs to line_numbers[i].
+        self.line_offsets, self.line_numbers = [], []
+
+    def mark_line(self, line):
+        offset = len(self.code)
+        if self.line_offsets and self.line_offsets[-1] == offset:
+            self.line_numbers[-1] = line
+        else:
+            self.line_offsets.append(offset); self.line_numbers.append(line)
+
+    def line_at(self, offset):
+        i = bisect.bisect_right(self.line_offsets, offset) - 1
+        return self.line_numbers[i] if i >= 0 else None
 
     def write(self, byte):
         self.code.append(byte)
@@ -113,6 +127,7 @@ class ObjFunction:
         self.arity = arity
         self.upvalue_count = 0
         self.in_class = False  # compiled inside a class body: may use private _properties
+        self.file = None  # source file, for error messages (None for the main script)
         self.is_static = False  # a 'static fn' method: METHOD stores it on the class itself
         self.chunk = Chunk()
 

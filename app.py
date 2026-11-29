@@ -8,6 +8,7 @@ load_dotenv()
 
 # Use centralized runner from branlang.py
 from branlang import run
+from common import BranError, describe
 
 app = Flask(__name__, template_folder='templates')
 
@@ -29,7 +30,8 @@ def run_code():
             run(source, stdin_text=stdin_text)
         return jsonify({"ok": True, "output": buf.getvalue()})
     except Exception as e:
-        return jsonify({"ok": False, "error": str(e), "output": buf.getvalue()}), 400
+        message = describe(e) if isinstance(e, BranError) else str(e)
+        return jsonify({"ok": False, "error": message, "output": buf.getvalue()}), 400
 
 @app.route('/complete', methods=['POST'])
 def complete():

@@ -173,7 +173,9 @@ class Lexer:
             elif self.current_char == '"':
                 line, col = self.line, self.col; value = self.string()
                 tokens.append(Token(TokenType.TEMPLATE if isinstance(value, list) else TokenType.STRING, value, line, col))
-            elif self.current_char == '\n': tokens.append(Token(TokenType.NEWLINE, '\n', self.line, self.col)); self.advance()
+            elif self.current_char == '\n':
+                # advance() counts a line on reaching '\n', so this newline ends line self.line - 1.
+                tokens.append(Token(TokenType.NEWLINE, '\n', max(self.line - 1, 1), self.col)); self.advance()
             elif self.match_operator(tokens): pass
             elif self.current_char in ('{', '}', '.', '[', ']', '+', '-', '*', '/', '%', '<', '>', '=', '(', ')', ':', ','):
                 tokens.append(Token(TokenType(self.current_char), self.current_char, self.line, self.col)); self.advance()

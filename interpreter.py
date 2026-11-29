@@ -1,7 +1,7 @@
 # interpreter.py
 from lexer import Lexer, TokenType
 from parser_ast import Parser, VarAccess, MemberAccess
-from common import InterpreterError, BranError, InterpreterThrown
+from common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from natives import make_builtins
 
 class ReturnValue(Exception):
@@ -70,7 +70,14 @@ class Interpreter:
     def execute_block(self, block_node, environment):
         previous_env = self.globals; self.globals = environment; last_value = None
         try:
-            for statement in block_node.statements: last_value = self.visit(statement)
+            for statement in block_node.statements:
+                try:
+                    last_value = self.visit(statement)
+                except BranError as e:
+                    raise note_location(e, getattr(statement, 'line', None), getattr(statement, 'file', None))
+                except PYTHON_RUNTIME_ERRORS as e:
+                    raise note_location(InterpreterError(from_python_error(e)), getattr(statement, 'line', None),
+                                        getattr(statement, 'file', None)) from None
         finally: self.globals = previous_env
         return last_value
     def visit(self, node):
@@ -237,8 +244,11 @@ class Interpreter:
             module_interpreter._stdin_lines = self._stdin_lines
             module_interpreter._stdin_index = self._stdin_index
             
-            lexer = Lexer(code); tokens = lexer.get_tokens(); parser = Parser(tokens); ast = parser.parse()
-            module_interpreter.interpret(ast)
+            try:
+                lexer = Lexer(code); tokens = lexer.get_tokens(); parser = Parser(tokens, file=filename); ast = parser.parse()
+                module_interpreter.interpret(ast)
+            except BranError as e:
+                raise note_location(e, file=filename)
             env = module_interpreter.globals
             self._module_cache[filename] = env
         for name, (value, is_const) in env.values.items():

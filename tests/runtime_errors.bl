@@ -1,0 +1,15 @@
+// Mistakes that used to crash with a Python traceback are now BranLang errors
+// that try/catch can handle, with BranLang type names in the message.
+fn attempt(label, f):
+    try:
+        f()
+    catch e:
+        show(label, "->", e)
+
+attempt("text minus number", fn() => "a" - 1)
+attempt("modulo by zero", fn() => 5 % 0)
+attempt("sqrt of negative", fn() => sqrt(-1))
+attempt("array plus number", fn() => [1] + 1)
+attempt("compare text and number", fn() => "a" < 1)
+attempt("null times number", fn() => null * 2)
+show("still running")
