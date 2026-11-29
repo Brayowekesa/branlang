@@ -53,8 +53,12 @@ if __name__ == '__main__':
     disassemble = '--dis' in args
     if disassemble:
         args.remove('--dis')
+    if not args and not disassemble:
+        import repl
+        repl.main(engine or DEFAULT_ENGINE)  # no file: interactive prompt
+        sys.exit(0)
     if len(args) != 1:
-        print("Usage: python branlang.py [--vm | --ast] [--dis] <filename.bl>  (default: --vm)")
+        print("Usage: python branlang.py [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)")
         sys.exit(1)
     filename = args[0]
     stdin_text = None

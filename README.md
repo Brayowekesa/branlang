@@ -96,6 +96,37 @@ and `vm.py` (stack-based VM). It supports everything the AST interpreter does, i
 closures (nested functions that capture and update variables of the scope they were defined in),
 and produces identical output on the whole test suite.
 
+## Interactive prompt (REPL)
+
+Run `python branlang.py` with no file (add `--ast` for the interpreter):
+
+```
+bran> mem nums = [3, 1, 2]
+bran> sort(nums)
+[1, 2, 3]
+bran> fn square(x):
+...       return x * x
+...
+bran> square(7)
+49
+```
+
+*   Variables, functions and classes persist between inputs.
+*   An expression on its own (or a function call) prints its value, unless it is `null`.
+*   A line ending in `:` starts a block; finish it with an empty line. Open brackets also continue the input.
+*   Errors are reported and the session carries on. Type `exit` (or press Ctrl-D) to quit.
+
+## Error messages
+
+Uncaught errors say where they happened, including inside imported modules:
+
+```
+BranLang Error (line 6): Division by zero.
+BranLang Error (line 2 in my_utils.bl): Undefined variable 'x'.
+```
+
+Mistakes such as `"a" - 1` or `5 % 0` are ordinary BranLang errors, so `try`/`catch` can handle them.
+
 ## Strings
 
 ```
