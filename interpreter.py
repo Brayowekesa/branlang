@@ -1,7 +1,7 @@
 # interpreter.py
 from lexer import Lexer, TokenType
 from parser_ast import Parser, VarAccess, MemberAccess
-from common import InterpreterError, BranError
+from common import InterpreterError, BranError, InterpreterThrown
 from natives import make_builtins
 
 class ReturnValue(Exception):
@@ -213,9 +213,11 @@ class Interpreter:
             return self.visit(node.try_block)
         except InterpreterError as e:
             catch_env = Environment(enclosing=self.globals)
-            error_message = str(e)
-            catch_env.define(node.error_var_node.name, error_message)
+            # A thrown value reaches catch unchanged; built-in errors arrive as their message.
+            caught = e.value if isinstance(e, InterpreterThrown) else str(e)
+            catch_env.define(node.error_var_node.name, caught)
             return self.execute_block(node.catch_block, catch_env)
+    def visit_Throw(self, node): raise InterpreterThrown(self.visit(node.expr))
     def visit_BreakNode(self, node): raise BreakException()
     def visit_ContinueNode(self, node): raise ContinueException()
     def visit_ImportNode(self, node):

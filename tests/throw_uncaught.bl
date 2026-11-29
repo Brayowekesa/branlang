@@ -1,0 +1,3 @@
+show("start")
+throw "something went wrong"
+show("not reached")

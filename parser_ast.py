@@ -69,6 +69,8 @@ class SelfNode(AST):
 class SuperAccess(AST):
     def __init__(self, token, method): self.token, self.method = token, method
 class ContinueNode(AST): pass
+class Throw(AST):
+    def __init__(self, expr): self.expr = expr
 
 COMPOUND_OPS = {
     TokenType.PLUS_ASSIGN: TokenType.PLUS, TokenType.MINUS_ASSIGN: TokenType.MINUS,
@@ -130,6 +132,7 @@ class Parser:
         if token_type == TokenType.FN: return self.fn_definition()
         if token_type == TokenType.CLASS: return self.class_definition()
         if token_type == TokenType.RETURN: self.eat(TokenType.RETURN); return Return(self.expression())
+        if token_type == TokenType.THROW: self.eat(TokenType.THROW); return Throw(self.expression())
         expr = self.expression()
         if isinstance(expr, (VarAssign, MemberAssign, MemberCompoundAssign, FnCall)): return expr
         self.error("Invalid statement. Standalone expressions are not allowed.")

@@ -16,7 +16,7 @@ BINARY_OPS = {
 # Nodes that leave nothing on the stack; any other statement is an expression
 # whose value is popped.
 STATEMENT_NODES = (VarDecl, ConstDecl, Show, When, Loop, For, ForEach, FnDef, Return,
-                   BreakNode, ContinueNode, ImportNode, TryCatch, Block, ClassDef)
+                   BreakNode, ContinueNode, ImportNode, TryCatch, Block, ClassDef, Throw)
 
 MAX_LOCALS = 256
 MAX_U16 = 0xFFFF
@@ -443,6 +443,10 @@ class Compiler:
         self.visit(node.catch_block)
         self.end_scope()
         self.patch_jump(end_jump)
+
+    def visit_Throw(self, node):
+        self.visit(node.expr)
+        self.emit(Op.THROW)
 
     def visit_ImportNode(self, node):
         self.emit_u16(Op.IMPORT, self.name_constant(node.filename))

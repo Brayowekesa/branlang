@@ -68,6 +68,8 @@ class Op(IntEnum):
     METHOD = 53         # u16 name constant: pop a closure, add it to the class below it
     GET_SUPER = 54      # u16 name constant: pop superclass and instance, push bound method
     DUP2 = 55           # duplicate the top two values (obj, key) for compound assignment
+    # Errors
+    THROW = 56          # pop a value and throw it (catch receives the value itself)
 
 
 # Size in bytes of each opcode's operand (opcodes not listed take none).

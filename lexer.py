@@ -7,6 +7,7 @@ class TokenType(Enum):
     ASK, ASKINT, ASKFLOAT = 'ASK', 'ASKINT', 'ASKFLOAT'
     TRUE, FALSE, IN = 'TRUE', 'FALSE', 'IN'
     CLASS, NEW, SELF, SUPER = 'CLASS', 'NEW', 'SELF', 'SUPER'
+    THROW = 'THROW'
     ID, NUMBER, STRING = 'ID', 'NUMBER', 'STRING'
     PLUS, MINUS, MUL, DIV, MOD, POW = '+', '-', '*', '/', '%', '**'
     EQ, NE, LT, GT, LTE, GTE, SHOW_SHORTHAND = '==', '!=', '<', '>', '<=', '>=', '>'
@@ -29,6 +30,7 @@ KEYWORDS = {
     'try': TokenType.TRY, 'catch': TokenType.CATCH, 'ask': TokenType.ASK, 'askInt': TokenType.ASKINT, 'askFloat': TokenType.ASKFLOAT, 'null': TokenType.NULL,
     'true': TokenType.TRUE, 'false': TokenType.FALSE, 'in': TokenType.IN,
     'class': TokenType.CLASS, 'new': TokenType.NEW, 'self': TokenType.SELF, 'super': TokenType.SUPER,
+    'throw': TokenType.THROW,
 }
 
 # Escape sequences allowed in strings. \{ and \} give literal braces.

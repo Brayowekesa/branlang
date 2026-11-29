@@ -1,6 +1,6 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
 from natives import make_builtins
-from common import BranError, VMError, CompileError
+from common import BranError, VMError, CompileError, VMThrown
 from bytecode import Op, NativeFunction, Closure, Upvalue
 from compiler import Compiler
 
@@ -16,7 +16,7 @@ _OPCODE_VALUES = tuple(int(Op[name]) for name in (
     'JUMP_IF_FALSE', 'LOOP', 'LT', 'LTE', 'MOD', 'MUL', 'NE', 'NEGATE', 'NULL', 'OR', 'POP',
     'POP_TRY', 'POW', 'PRINT_N', 'RAISE', 'RANGE_COND', 'RETURN', 'SETUP_TRY', 'SET_GLOBAL',
     'SET_INDEX', 'SET_LOCAL', 'SUB', 'TRUE', 'CLOSURE', 'GET_UPVALUE', 'SET_UPVALUE',
-    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2'))
+    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2', 'THROW'))
 
 
 class CallFrame:
@@ -231,7 +231,7 @@ class VM:
                 del self.frames[handler.frame_count:]
                 self._close_upvalues(handler.stack_len)
                 del self.stack[handler.stack_len:]
-                self.stack.append(str(e))
+                self.stack.append(e.value if isinstance(e, VMThrown) else str(e))
                 self.frames[-1].ip = handler.handler_ip
 
     def _execute(self, stop_depth=0):
@@ -241,7 +241,7 @@ class VM:
         GT, GTE, HALT, IMPORT, JUMP, JUMP_IF_FALSE, LOOP, LT, LTE, MOD, MUL, NE, NEGATE, NULL,
         OR, POP, POP_TRY, POW, PRINT_N, RAISE, RANGE_COND, RETURN, SETUP_TRY, SET_GLOBAL,
         SET_INDEX, SET_LOCAL, SUB, TRUE, CLOSURE, GET_UPVALUE, SET_UPVALUE,
-        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2) = _OPCODE_VALUES
+        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2, THROW) = _OPCODE_VALUES
         stack, frames, globals_ = self.stack, self.frames, self.globals
         frame = frames[-1]
         code, constants = frame.function.chunk.code, frame.function.chunk.constants
@@ -467,6 +467,8 @@ class VM:
                 self.handlers.append(TryHandler(len(frames), len(stack), ip + offset))
             elif op == POP_TRY:
                 self.handlers.pop()
+            elif op == THROW:
+                raise VMThrown(stack.pop())
             elif op == RAISE:
                 raise VMError(str(stack.pop()))
             elif op == HALT:

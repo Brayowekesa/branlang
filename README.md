@@ -25,6 +25,7 @@ BranLang is a fully-featured scripting language that supports:
     *   `for item in my_list` for easy iteration over arrays.
 *   **First-Class Functions:** Define functions with `fn`, accept parameters, and `return` values.
 *   **Closures:** Nested functions capture and update variables from the scope they were defined in.
+*   **Errors:** `try`/`catch` and `throw` with any value (see [Errors](#errors-try-catch-and-throw)).
 *   **Classes:** `class`, `new`, `self`, inheritance with `super`, private `_properties` and operator overloading (see below).
 *   **Strings:** escape sequences (`\n`, `\t`, `\"`, `\\`) and interpolation: `"Hello {name}, next year you'll be {age + 1}"`.
 *   **Compound assignment:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=` on variables, object properties and array items.
@@ -118,6 +119,25 @@ show("Literal braces: \{like this\}")
 
 `sort` and `reverse` return a new array and leave the original unchanged. `int("3.7")` gives `3`;
 converting text that isn't a number raises an error you can `catch`.
+
+## Errors: try, catch and throw
+
+```
+fn check_age(age):
+  when age < 0:
+    throw "Age cannot be negative: {age}"
+  return age
+
+try:
+  check_age(-5)
+catch e:
+  show("caught:", e)      # caught: Age cannot be negative: -5
+```
+
+*   `throw` accepts any value: a string, a number, an object (`throw {"code": 404}`) or a class instance.
+    `catch e` receives the thrown value unchanged, so `e.code` works.
+*   Errors raised by the language itself (division by zero, `int("abc")`, ...) arrive as message strings.
+*   A `throw` nobody catches stops the program with `BranLang Error: <value>` (instances use `__str__`).
 
 ## Classes
 
