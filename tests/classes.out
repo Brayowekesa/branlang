@@ -29,3 +29,5 @@ caught: 'Animal' instance has no property 'missing'.
 caught: Expected 2 arguments but got 1.
 caught: Can only access members of arrays, objects, strings and class instances.
 caught: Unsupported operand for +: 'Animal' instance has no __add__ method.
+t is Tally(7) Tally class function
+Tally(1) Tally(2) Tally(3)

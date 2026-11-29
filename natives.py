@@ -1,0 +1,121 @@
+# natives.py - built-in functions shared by the AST interpreter and the VM.
+# Each engine passes in its own error class so try/catch catches these errors.
+import math
+
+
+def type_name(value):
+    """The BranLang type of a value, as returned by type()."""
+    if value is None: return "null"
+    if isinstance(value, bool): return "bool"
+    if isinstance(value, int): return "int"
+    if isinstance(value, float): return "float"
+    if isinstance(value, str): return "string"
+    if isinstance(value, list): return "array"
+    if isinstance(value, dict): return "object"
+    # VM values (closures, classes, instances) say what they are.
+    bran_type = getattr(value, 'bran_type', None)
+    if bran_type is not None: return bran_type
+    if callable(value): return "function"
+    return "unknown"
+
+
+def make_builtins(Error):
+    def is_number(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+    def _len(args):
+        if len(args) != 1: raise Error("len() takes exactly one argument.")
+        if isinstance(args[0], (list, str, dict)): return len(args[0])
+        raise Error("len() only works on arrays, strings, and objects.")
+
+    def _push(args):
+        if len(args) != 2: raise Error("push() takes two arguments: an array and an item.")
+        if not isinstance(args[0], list): raise Error("First argument to push() must be an array.")
+        args[0].append(args[1])
+
+    def _pop(args):
+        if len(args) != 1: raise Error("pop() takes exactly one argument.")
+        if not isinstance(args[0], list): raise Error("Argument to pop() must be an array.")
+        if not args[0]: raise Error("Cannot pop from an empty array.")
+        return args[0].pop()
+
+    def _read_file(args):
+        if len(args) != 1 or not isinstance(args[0], str): raise Error("read_file() takes one string argument: a filepath.")
+        try:
+            with open(args[0], 'r', encoding='utf-8') as f: return f.read()
+        except FileNotFoundError: raise Error(f"File not found: '{args[0]}'")
+        except Exception as e: raise Error(f"Error reading file '{args[0]}': {e}")
+
+    def _write_file(args):
+        if len(args) != 2 or not isinstance(args[0], str): raise Error("write_file() takes two arguments: a filepath and content.")
+        try:
+            with open(args[0], 'w', encoding='utf-8') as f: f.write(str(args[1]))
+        except Exception as e: raise Error(f"Error writing to file '{args[0]}': {e}")
+
+    # ---- type conversion ---------------------------------------------
+    def _str(args):
+        if len(args) != 1: raise Error("str() takes exactly one argument.")
+        return str(args[0])
+
+    def _int(args):
+        if len(args) != 1: raise Error("int() takes exactly one argument.")
+        v = args[0]
+        if is_number(v) or isinstance(v, bool): return int(v)
+        if isinstance(v, str):
+            try: return int(v.strip())
+            except ValueError: pass
+            try: return int(float(v.strip()))
+            except ValueError: pass
+        raise Error(f"Cannot convert {type_name(v)} '{v}' to int.")
+
+    def _float(args):
+        if len(args) != 1: raise Error("float() takes exactly one argument.")
+        v = args[0]
+        if is_number(v) or isinstance(v, bool): return float(v)
+        if isinstance(v, str):
+            try: return float(v.strip())
+            except ValueError: pass
+        raise Error(f"Cannot convert {type_name(v)} '{v}' to float.")
+
+    def _type(args):
+        if len(args) != 1: raise Error("type() takes exactly one argument.")
+        return type_name(args[0])
+
+    # ---- numbers -------------------------------------------------------
+    def _abs(args):
+        if len(args) != 1 or not is_number(args[0]): raise Error("abs() takes one number.")
+        return abs(args[0])
+
+    # ---- arrays --------------------------------------------------------
+    def _range(args):
+        if not 1 <= len(args) <= 3 or not all(isinstance(a, int) and not isinstance(a, bool) for a in args):
+            raise Error("range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step).")
+        if len(args) == 3 and args[2] == 0: raise Error("range() step cannot be 0.")
+        return list(range(*args))
+
+    def _sort(args):
+        if len(args) != 1 or not isinstance(args[0], list): raise Error("sort() takes one array.")
+        try: return sorted(args[0])
+        except TypeError: raise Error("sort() can only sort arrays whose items can be compared (e.g. all numbers or all strings).")
+
+    def _reverse(args):
+        if len(args) != 1 or not isinstance(args[0], (list, str)): raise Error("reverse() takes one array or string.")
+        return args[0][::-1]
+
+    def _join(args):
+        if not 1 <= len(args) <= 2 or not isinstance(args[0], list): raise Error("join() takes an array and an optional separator string.")
+        sep = args[1] if len(args) == 2 else ""
+        if not isinstance(sep, str): raise Error("join() separator must be a string.")
+        return sep.join(str(item) for item in args[0])
+
+    return {
+        "sqrt": lambda args: math.sqrt(args[0]),
+        "pow": lambda args: math.pow(args[0], args[1]),
+        "max": lambda args: max(args[0] if len(args) == 1 and isinstance(args[0], list) else args),
+        "min": lambda args: min(args[0] if len(args) == 1 and isinstance(args[0], list) else args),
+        "round": lambda args: round(args[0], args[1] if len(args) > 1 else 0),
+        "abs": _abs,
+        "len": _len, "push": _push, "pop": _pop,
+        "read_file": _read_file, "write_file": _write_file,
+        "str": _str, "int": _int, "float": _float, "type": _type,
+        "range": _range, "sort": _sort, "reverse": _reverse, "join": _join,
+    }

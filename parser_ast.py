@@ -1,6 +1,6 @@
 # parser_ast.py
-from lexer import TokenType, Token
-from common import ParserError
+from lexer import Lexer, TokenType, Token
+from common import ParserError, BranError
 
 class AST: pass
 class BinOp(AST):
@@ -49,6 +49,9 @@ class MemberAccess(AST):
     def __init__(self, callee, member): self.callee, self.member = callee, member
 class MemberAssign(AST): 
     def __init__(self, callee, member, value): self.callee, self.member, self.value = callee, member, value
+class MemberCompoundAssign(AST):
+    # obj.key op= value; obj and key are evaluated only once
+    def __init__(self, callee, member, op, value): self.callee, self.member, self.op, self.value = callee, member, op, value
 class For(AST): 
     def __init__(self, var_name_node, start, end, step, body): self.var_name_node, self.start, self.end, self.step, self.body = var_name_node, start, end, step, body
 class ForEach(AST): 
@@ -66,6 +69,12 @@ class SelfNode(AST):
 class SuperAccess(AST):
     def __init__(self, token, method): self.token, self.method = token, method
 class ContinueNode(AST): pass
+
+COMPOUND_OPS = {
+    TokenType.PLUS_ASSIGN: TokenType.PLUS, TokenType.MINUS_ASSIGN: TokenType.MINUS,
+    TokenType.MUL_ASSIGN: TokenType.MUL, TokenType.DIV_ASSIGN: TokenType.DIV,
+    TokenType.MOD_ASSIGN: TokenType.MOD, TokenType.POW_ASSIGN: TokenType.POW,
+}
 
 class Parser:
     def __init__(self, tokens):
@@ -122,7 +131,7 @@ class Parser:
         if token_type == TokenType.CLASS: return self.class_definition()
         if token_type == TokenType.RETURN: self.eat(TokenType.RETURN); return Return(self.expression())
         expr = self.expression()
-        if isinstance(expr, (VarAssign, MemberAssign, FnCall)): return expr
+        if isinstance(expr, (VarAssign, MemberAssign, MemberCompoundAssign, FnCall)): return expr
         self.error("Invalid statement. Standalone expressions are not allowed.")
 
     def try_statement(self):
@@ -208,6 +217,13 @@ class Parser:
             if isinstance(left, VarAccess): return VarAssign(left, right)
             if isinstance(left, MemberAccess): return MemberAssign(left.callee, left.member, right)
             self.error("Invalid assignment target.")
+        if self.current_token.type in COMPOUND_OPS:
+            tok = self.current_token; self.advance()
+            op = Token(COMPOUND_OPS[tok.type], tok.value[:-1], tok.line, tok.col)
+            right = self.assignment()
+            if isinstance(left, VarAccess): return VarAssign(left, BinOp(left, op, right))
+            if isinstance(left, MemberAccess): return MemberCompoundAssign(left.callee, left.member, op, right)
+            self.error(f"Invalid target for '{tok.value}'.")
         return left
     def logic_or(self):
         node = self.logic_and()
@@ -313,6 +329,7 @@ class Parser:
         if token.type == TokenType.NUMBER: self.advance(); return Number(token)
         if token.type in (TokenType.TRUE, TokenType.FALSE): self.advance(); return Boolean(token)
         if token.type == TokenType.STRING: self.advance(); return String(token)
+        if token.type == TokenType.TEMPLATE: self.advance(); return self.template(token)
         if token.type == TokenType.NULL: self.advance(); return NullNode(token)
         if token.type == TokenType.ID:
             self.advance()
@@ -327,3 +344,20 @@ class Parser:
             num_type = 'int' if ask_type == TokenType.ASKINT else 'float' if ask_type == TokenType.ASKFLOAT else None
             return Ask(prompt, numeric_type=num_type)
         self.error(f"Unexpected token in expression: {token.type.name}")
+    def template(self, token):
+        """Turn "a {x} b" into "" + "a " + x + " b"; + with a string converts the other side."""
+        plus = Token(TokenType.PLUS, '+', token.line, token.col)
+        node = String(Token(TokenType.STRING, ''))
+        for part in token.value:
+            if isinstance(part, str):
+                node = BinOp(node, plus, String(Token(TokenType.STRING, part)))
+                continue
+            source, line, col = part
+            try:
+                sub = Parser(Lexer(source).get_tokens())
+                expr = sub.expression(); sub.skip_newlines()
+                if sub.current_token.type != TokenType.EOF: sub.error("Unexpected extra input")
+            except BranError as e:
+                raise ParserError(f"In {{{source}}} at line {line}:{col}: {e}")
+            node = BinOp(node, plus, expr)
+        return node

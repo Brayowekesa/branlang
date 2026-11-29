@@ -1,5 +1,5 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
-import math
+from natives import make_builtins
 from common import BranError, VMError, CompileError
 from bytecode import Op, NativeFunction, Closure, Upvalue
 from compiler import Compiler
@@ -16,7 +16,7 @@ _OPCODE_VALUES = tuple(int(Op[name]) for name in (
     'JUMP_IF_FALSE', 'LOOP', 'LT', 'LTE', 'MOD', 'MUL', 'NE', 'NEGATE', 'NULL', 'OR', 'POP',
     'POP_TRY', 'POW', 'PRINT_N', 'RAISE', 'RANGE_COND', 'RETURN', 'SETUP_TRY', 'SET_GLOBAL',
     'SET_INDEX', 'SET_LOCAL', 'SUB', 'TRUE', 'CLOSURE', 'GET_UPVALUE', 'SET_UPVALUE',
-    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER'))
+    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2'))
 
 
 class CallFrame:
@@ -46,6 +46,8 @@ BINARY_DUNDERS = {
 
 
 class ObjClass:
+    bran_type = "class"
+
     def __init__(self, name):
         self.name, self.methods, self.superclass = name, {}, None
 
@@ -56,6 +58,7 @@ class ObjClass:
 class ObjBoundMethod:
     """A method looked up on an instance (or via super), remembering its receiver."""
     __slots__ = ('receiver', 'method')
+    bran_type = "function"
 
     def __init__(self, receiver, method):
         self.receiver, self.method = receiver, method
@@ -68,6 +71,10 @@ class ObjInstance:
     """An instance of a BranLang class. Python operators on it dispatch to the
     class's __add__, __eq__, __str__, ... methods, run by the active VM."""
     __slots__ = ('klass', 'fields')
+
+    @property
+    def bran_type(self):
+        return self.klass.name
 
     def __init__(self, klass):
         self.klass, self.fields = klass, {}
@@ -172,45 +179,7 @@ class BoundMethod:
         raise VMError(f"String has no method named '{name}'.")
 
 
-# ---- built-in functions (same behaviour and messages as the AST interpreter) ----
-def _len(args):
-    if len(args) != 1: raise VMError("len() takes exactly one argument.")
-    if isinstance(args[0], (list, str, dict)): return len(args[0])
-    raise VMError("len() only works on arrays, strings, and objects.")
-
-def _push(args):
-    if len(args) != 2: raise VMError("push() takes two arguments: an array and an item.")
-    if not isinstance(args[0], list): raise VMError("First argument to push() must be an array.")
-    args[0].append(args[1])
-
-def _pop(args):
-    if len(args) != 1: raise VMError("pop() takes exactly one argument.")
-    if not isinstance(args[0], list): raise VMError("Argument to pop() must be an array.")
-    if not args[0]: raise VMError("Cannot pop from an empty array.")
-    return args[0].pop()
-
-def _read_file(args):
-    if len(args) != 1 or not isinstance(args[0], str): raise VMError("read_file() takes one string argument: a filepath.")
-    try:
-        with open(args[0], 'r', encoding='utf-8') as f: return f.read()
-    except FileNotFoundError: raise VMError(f"File not found: '{args[0]}'")
-    except Exception as e: raise VMError(f"Error reading file '{args[0]}': {e}")
-
-def _write_file(args):
-    if len(args) != 2 or not isinstance(args[0], str): raise VMError("write_file() takes two arguments: a filepath and content.")
-    try:
-        with open(args[0], 'w', encoding='utf-8') as f: f.write(str(args[1]))
-    except Exception as e: raise VMError(f"Error writing to file '{args[0]}': {e}")
-
-BUILTINS = {
-    "sqrt": lambda args: math.sqrt(args[0]),
-    "pow": lambda args: math.pow(args[0], args[1]),
-    "max": lambda args: max(args[0] if len(args) == 1 and isinstance(args[0], list) else args),
-    "min": lambda args: min(args[0] if len(args) == 1 and isinstance(args[0], list) else args),
-    "round": lambda args: round(args[0], args[1] if len(args) > 1 else 0),
-    "len": _len, "push": _push, "pop": _pop,
-    "read_file": _read_file, "write_file": _write_file,
-}
+BUILTINS = make_builtins(VMError)
 
 
 class VM:
@@ -272,7 +241,7 @@ class VM:
         GT, GTE, HALT, IMPORT, JUMP, JUMP_IF_FALSE, LOOP, LT, LTE, MOD, MUL, NE, NEGATE, NULL,
         OR, POP, POP_TRY, POW, PRINT_N, RAISE, RANGE_COND, RETURN, SETUP_TRY, SET_GLOBAL,
         SET_INDEX, SET_LOCAL, SUB, TRUE, CLOSURE, GET_UPVALUE, SET_UPVALUE,
-        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER) = _OPCODE_VALUES
+        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2) = _OPCODE_VALUES
         stack, frames, globals_ = self.stack, self.frames, self.globals
         frame = frames[-1]
         code, constants = frame.function.chunk.code, frame.function.chunk.constants
@@ -455,6 +424,8 @@ class VM:
             elif op == GET_INDEX:
                 key = stack.pop(); obj = stack.pop()
                 stack.append(self._get_member(obj, key, frame.function.in_class))
+            elif op == DUP2:
+                stack.extend(stack[-2:])
             elif op == SET_INDEX:
                 value = stack.pop(); key = stack.pop(); obj = stack.pop()
                 self._set_member(obj, key, value, frame.function.in_class)

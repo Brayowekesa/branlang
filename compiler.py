@@ -247,6 +247,15 @@ class Compiler:
         self.visit(node.value)
         self.emit(Op.SET_INDEX)
 
+    def visit_MemberCompoundAssign(self, node):
+        # obj, key -> obj, key, obj, key -> obj, key, current -> obj, key, new -> SET_INDEX
+        self.visit(node.callee)
+        self.visit(node.member)
+        self.emit(Op.DUP2, Op.GET_INDEX)
+        self.visit(node.value)
+        self.emit(BINARY_OPS[node.op.type])
+        self.emit(Op.SET_INDEX)
+
     def visit_Ask(self, node):
         self.visit(node.prompt)
         self.emit(Op.ASK, ASK_KINDS[node.numeric_type])

@@ -26,7 +26,9 @@ BranLang is a fully-featured scripting language that supports:
 *   **First-Class Functions:** Define functions with `fn`, accept parameters, and `return` values.
 *   **Closures:** Nested functions capture and update variables from the scope they were defined in.
 *   **Classes:** `class`, `new`, `self`, inheritance with `super`, private `_properties` and operator overloading (see below).
-*   **Built-in Standard Library:** Includes functions for math (`sqrt`, `round`), array manipulation (`len`, `push`, `pop`), and I/O (`show`, `askInt`).
+*   **Strings:** escape sequences (`\n`, `\t`, `\"`, `\\`) and interpolation: `"Hello {name}, next year you'll be {age + 1}"`.
+*   **Compound assignment:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=` on variables, object properties and array items.
+*   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](#built-in-functions)).
 *   **AI-Augmented Web IDE:**
     *   A beautiful web-based editor with syntax highlighting.
     *   AI-powered code completion (press `Tab` to complete your code) using Google Gemini.
@@ -93,6 +95,30 @@ and `vm.py` (stack-based VM). It supports everything the AST interpreter does, i
 closures (nested functions that capture and update variables of the scope they were defined in),
 and produces identical output on the whole test suite.
 
+## Strings
+
+```
+mem name = "Bran"
+show("Hello {name}!\nYou have {len(name)} letters.")   # any expression works inside {}
+show("Literal braces: \{like this\}")
+```
+
+*   Escapes: `\n` newline, `\t` tab, `\r`, `\0`, `\"` quote, `\\` backslash, `\{` and `\}` literal braces.
+*   Each `{...}` is converted the same way as `"" + value`; class instances use their `__str__` method.
+*   String methods: `text.upper()`, `.lower()`, `.trim()`, `.contains(s)`, `.split(sep)`, `.replace(a, b)`.
+
+## Built-in functions
+
+| Group | Functions |
+| --- | --- |
+| Math | `sqrt(x)`, `pow(x, y)`, `abs(x)`, `round(x, digits)`, `max(...)`, `min(...)` |
+| Types | `str(x)`, `int(x)`, `float(x)`, `type(x)` (`"int"`, `"float"`, `"string"`, `"bool"`, `"null"`, `"array"`, `"object"`, `"function"`, `"class"`, or the class name for an instance) |
+| Arrays | `len(x)`, `push(arr, item)`, `pop(arr)`, `range(end)` / `range(start, end, step)` (end not included), `sort(arr)`, `reverse(arr or string)`, `join(arr, sep)` |
+| Files | `read_file(path)`, `write_file(path, content)` |
+
+`sort` and `reverse` return a new array and leave the original unchanged. `int("3.7")` gives `3`;
+converting text that isn't a number raises an error you can `catch`.
+
 ## Classes
 
 ```
@@ -103,7 +129,7 @@ class Vec:
   fn __add__(other):      # operator overloading
     return new Vec(self.x + other.x, self.y + other.y)
   fn __str__():           # used by show() and string concatenation
-    return "Vec(" + self.x + ", " + self.y + ")"
+    return "Vec({self.x}, {self.y})"
 
 class Vec3(Vec):          # inheritance
   fn init(x, y, z):

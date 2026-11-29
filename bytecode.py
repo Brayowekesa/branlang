@@ -67,6 +67,7 @@ class Op(IntEnum):
     INHERIT = 52        # pop subclass, copy methods from the superclass below it
     METHOD = 53         # u16 name constant: pop a closure, add it to the class below it
     GET_SUPER = 54      # u16 name constant: pop superclass and instance, push bound method
+    DUP2 = 55           # duplicate the top two values (obj, key) for compound assignment
 
 
 # Size in bytes of each opcode's operand (opcodes not listed take none).
@@ -128,6 +129,7 @@ class Upvalue:
 
 class Closure:
     __slots__ = ('function', 'upvalues')
+    bran_type = "function"
 
     def __init__(self, function, upvalues=()):
         self.function, self.upvalues = function, list(upvalues)
