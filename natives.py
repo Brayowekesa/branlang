@@ -28,6 +28,9 @@ def make_builtins(Error, call, is_callable):
     def _len(args):
         if len(args) != 1: raise Error("len() takes exactly one argument.")
         if isinstance(args[0], (list, str, dict)): return len(args[0])
+        # VM class instances: bran_len() calls the class's __len__ method.
+        bran_len = getattr(args[0], 'bran_len', None)
+        if bran_len is not None: return bran_len()
         raise Error("len() only works on arrays, strings, and objects.")
 
     def _push(args):

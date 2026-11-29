@@ -1,0 +1,1 @@
+BranLang Error: 'static' can only be used on methods inside a class body (at Token(STATIC, None))

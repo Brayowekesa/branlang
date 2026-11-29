@@ -113,6 +113,7 @@ class ObjFunction:
         self.arity = arity
         self.upvalue_count = 0
         self.in_class = False  # compiled inside a class body: may use private _properties
+        self.is_static = False  # a 'static fn' method: METHOD stores it on the class itself
         self.chunk = Chunk()
 
     def __repr__(self):
