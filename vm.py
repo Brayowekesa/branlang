@@ -1,5 +1,6 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
 from natives import make_builtins, type_name
+import stdlib
 from common import BranError, VMError, CompileError, VMThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from bytecode import Op, NativeFunction, Closure, Upvalue
 from compiler import Compiler
@@ -617,6 +618,12 @@ class VM:
             raise VMError(f"Invalid {type_name} input: '{text}'")
 
     def _import(self, filename):
+        if stdlib.is_builtin_module(filename):  # import "math": one global object named math
+            members = stdlib.load(filename, VMError, _call_value, _is_callable)
+            self.globals[filename] = {key: NativeFunction(f"{filename}.{key}", value) if callable(value) else value
+                                      for key, value in members.items()}
+            self.const_globals.add(filename)
+            return
         exports = self.module_cache.get(filename)
         if exports is None:
             from lexer import Lexer

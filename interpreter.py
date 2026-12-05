@@ -3,6 +3,7 @@ from lexer import Lexer, TokenType
 from parser_ast import Parser, VarAccess, MemberAccess
 from common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from natives import make_builtins
+import stdlib
 
 class ReturnValue(Exception):
     def __init__(self, value): self.value = value
@@ -60,8 +61,9 @@ class Interpreter:
         self._stdin_index = 0
         self._define_builtins()
     def _define_builtins(self):
-        call = lambda fn, args: fn(self, args)  # hook for map/filter/reduce
+        call = lambda fn, args: fn(self, args)  # hook for map/filter/reduce and stdlib modules
         is_callable = lambda value: isinstance(value, Callable)
+        self._hooks = (call, is_callable)
         for name, fn in make_builtins(InterpreterError, call, is_callable).items():
             self.globals.define(name, BuiltInFunction(name, fn), is_constant=True)
     def interpret(self, tree):
@@ -232,6 +234,12 @@ class Interpreter:
     def visit_ContinueNode(self, node): raise ContinueException()
     def visit_ImportNode(self, node):
         filename = node.filename
+        if stdlib.is_builtin_module(filename):  # import "math": one global object named math
+            members = stdlib.load(filename, InterpreterError, *self._hooks)
+            module = {key: BuiltInFunction(f"{filename}.{key}", value) if callable(value) else value
+                      for key, value in members.items()}
+            self.globals.define(filename, module, is_constant=True)
+            return
         if filename in self._module_cache:
             env = self._module_cache[filename]
         else:

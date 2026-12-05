@@ -31,6 +31,11 @@ _PYTHON_TYPE_NAMES = {
 
 def from_python_error(error):
     """A BranLang-style message for a Python error, using BranLang type names."""
+    # Python's own wording for these differs between versions, so use fixed messages.
+    if isinstance(error, ZeroDivisionError):
+        return "Division by zero."
+    if isinstance(error, ValueError) and str(error) == "math domain error":
+        return "Math domain error: the input is outside what this function accepts (e.g. sqrt of a negative number)."
     message = str(error) or type(error).__name__
     for python_name, bran_name in _PYTHON_TYPE_NAMES.items():
         message = message.replace(python_name, bran_name)
