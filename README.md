@@ -516,3 +516,14 @@ its plain-English names) is missing from the cheat sheet in `stdlib/reference.py
 is never used in any `tests/*.bl` file.
 It also runs every program in `examples/` (in a temporary folder, so their charts don't litter the repo)
 and fails if any of them stops with an error.
+
+GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
+The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
+
+## Project direction and contributing
+
+- [ROADMAP.md](ROADMAP.md): the long-term plan. It covers **BranLang Core** (the language) and **BranLang Engineering**
+  (extensions for instruments, Modbus, sensors, PLCs and IoT), the milestones, and a log of decisions.
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the code is built, and the rules that must always hold.
+- [AGENTS.md](AGENTS.md): rules for AI coding assistants. Assistants must read the architecture and roadmap
+  before changing anything, and must ask before changing the direction.

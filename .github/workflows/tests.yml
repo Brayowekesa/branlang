@@ -1,0 +1,38 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Tests on the VM (default engine)
+        run: python run_tests.py < /dev/null
+      - name: Tests on the AST interpreter
+        run: python run_tests.py --ast < /dev/null
+      - name: Web IDE smoke test
+        run: |
+          python - <<'EOF'
+          from app import app
+          c = app.test_client()
+          assert c.get('/').status_code == 200
+          assert c.get('/reference').status_code == 200
+          assert c.get('/examples').status_code == 200
+          r = c.post('/run', json={'code': 'import "plot"\nmem x = 2\nshow("x is {x}")\nplot.line([1,2,3],[1,4,9])\nplot.show()'}).get_json()
+          assert r['ok'] and r['output'] == 'x is 2\n' and len(r['plots']) == 1, r
+          r = c.post('/run', json={'code': 'show(1/0)'}).get_json()
+          assert not r['ok'] and r['error'] == 'BranLang Error (line 1): Division by zero.', r
+          print('web IDE OK')
+          EOF
