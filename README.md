@@ -42,7 +42,7 @@ The easiest way to get started with BranLang is through its web-based IDE.
 ### Prerequisites
 
 *   Python 3.x
-*   A Google AI API Key (for the AI features)
+*   Optional: a Google AI API key, only for AI code completion (Tab). Everything else works without one.
 
 ### Running the IDE
 
@@ -57,7 +57,7 @@ The easiest way to get started with BranLang is through its web-based IDE.
     pip install -r requirements.txt
     ```
 
-3.  **Set Up Your API Key:**
+3.  **Optional: set up your API key** (skip this if you don't need AI completion):
     *   Create a file named `.env` in the root of the project directory.
     *   Add your Google AI API key to this file:
       ```
@@ -74,12 +74,13 @@ The easiest way to get started with BranLang is through its web-based IDE.
 
 5.  **Open Your Browser:** Navigate to **`http://127.0.0.1:5000`**. You should now see the BranLang IDE, ready for you to code!
 
-### Creating `requirements.txt`
+### `requirements.txt`
 ```text
 Flask==3.0.0
 python-dotenv==1.0.0
-google-generativeai>=0.8.3
+requests>=2.31
 ```
+The language itself needs no packages; these are only for the web IDE.
 
 ## Running BranLang Files
 
