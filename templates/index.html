@@ -38,7 +38,10 @@
         #stdin-area, #output { flex-grow: 1; width: 100%; box-sizing: border-box; background-color: var(--output-bg); color: var(--output-color); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; font-family: 'Courier New', monospace; }
         #stdin-area { resize: none; margin-bottom: 15px; }
         #output { white-space: pre-wrap; word-wrap: break-word; }
-        #output.error { color: #ff5555; }
+        #output.error, #output .error-line { color: #ff5555; }
+        #plots { display: flex; flex-direction: column; gap: 12px; }
+        #plots:not(:empty) { margin-top: 15px; }
+        #plots img { display: block; width: 100%; height: auto; background: #ffffff; border: 1px solid var(--border-color); border-radius: 6px; }
         .thinking-widget { font-style: italic; color: var(--thinking-color); }
     </style>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
@@ -61,22 +64,45 @@ show("Wrote to output.txt")
 
 mem read_content = read_file("output.txt")
 show("Read back:", read_content)</textarea></div>
-        <div class="io-pane"><div class="io-box"><h3>STDIN</h3><textarea id="stdin-area" placeholder="Provide all input here, one line per ask() call."></textarea></div><div class="io-box"><h3>Output</h3><pre id="output">Click RUN to see the output.</pre></div></div>
+        <div class="io-pane"><div class="io-box"><h3>STDIN</h3><textarea id="stdin-area" placeholder="Provide all input here, one line per ask() call."></textarea></div><div class="io-box"><h3>Output</h3><pre id="output">Click RUN to see the output.</pre></div><div id="plots"></div></div>
     </main>
     <script>
         var editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), { lineNumbers: true, mode: "python", theme: "material-darker", indentUnit: 2 });
         const runButton = document.getElementById('run-button');
         const outputElement = document.getElementById('output');
+        const plotsElement = document.getElementById('plots');
+        // Show plots as images (data: URLs), so any SVG content can never run script in the page.
+        const showPlots = (plots) => {
+            plotsElement.replaceChildren();
+            (plots || []).forEach((svg, i) => {
+                const bytes = new TextEncoder().encode(svg);
+                let binary = '';
+                bytes.forEach(b => { binary += String.fromCharCode(b); });
+                const img = document.createElement('img');
+                img.src = 'data:image/svg+xml;base64,' + btoa(binary);
+                img.alt = 'Plot ' + (i + 1);
+                plotsElement.appendChild(img);
+            });
+        };
         runButton.addEventListener('click', async () => {
             const code = editor.getValue();
             const stdin = document.getElementById('stdin-area').value;
             outputElement.textContent = 'Running...';
             outputElement.classList.remove('error');
+            plotsElement.replaceChildren();
             try {
                 const response = await fetch('/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, stdin: stdin }) });
                 const result = await response.json();
-                if (result.error) { outputElement.classList.add('error'); outputElement.textContent = result.error; } 
-                else { outputElement.textContent = result.output; }
+                outputElement.textContent = result.output || '';
+                if (result.error) {
+                    // Keep what the program printed before the error, then the error in red.
+                    const errorLine = document.createElement('span');
+                    errorLine.className = 'error-line';
+                    errorLine.textContent = result.error;
+                    if (outputElement.textContent && !outputElement.textContent.endsWith('\n')) outputElement.append('\n');
+                    outputElement.appendChild(errorLine);
+                }
+                showPlots(result.plots);
             } catch (err) { outputElement.classList.add('error'); outputElement.textContent = 'An unexpected error occurred.'; console.error(err); }
         });
         editor.setOption("extraKeys", {

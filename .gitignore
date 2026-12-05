@@ -25,3 +25,6 @@ test_data.txt
 
 # Miscellaneous test files
 character.txt
+# Plot files written by tests/plot.bl and plot.show()
+tests/_plot_test.svg
+/plot[0-9]*.svg

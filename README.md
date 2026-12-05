@@ -30,6 +30,7 @@ BranLang is a fully-featured scripting language that supports:
 *   **Strings:** escape sequences (`\n`, `\t`, `\"`, `\\`) and interpolation: `"Hello {name}, next year you'll be {age + 1}"`.
 *   **Compound assignment:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=` on variables, object properties and array items.
 *   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](#built-in-functions)).
+*   **Plotting:** line, scatter, bar and function charts as SVG with `import "plot"` (see [Plotting](#plotting)).
 *   **AI-Augmented Web IDE:**
     *   A beautiful web-based editor with syntax highlighting.
     *   AI-powered code completion (press `Tab` to complete your code) using Google Gemini.
@@ -163,6 +164,27 @@ Like named functions, it captures the variables around it. Use a named `fn name(
 
 `sort` and `reverse` return a new array and leave the original unchanged. `int("3.7")` gives `3`;
 converting text that isn't a number raises an error you can `catch`.
+
+## Plotting
+
+Draw charts with the built-in `plot` module. No extra installs are needed.
+
+```
+import "plot"
+plot.func(fn(x) => x * x - 2, -3, 3, "x² - 2")   # draw a function from x = -3 to 3
+plot.scatter([1, 2, 3], [0.5, 2.1, 6.8], "measured")
+plot.title("My first plot")
+plot.show()
+```
+
+*   On the command line, `plot.show()` saves the chart as `plot1.svg` (then `plot2.svg`, ...) and prints where it went. Open the file in any web browser.
+    In the web IDE the chart appears below the output.
+*   Draw: `plot.line(x, y)`, `plot.scatter(x, y)`, `plot.bar(labels, values)`, `plot.func(f, xmin, xmax)`.
+    Each takes an optional last argument, a label for the legend. Several calls draw on the same chart in different colours.
+*   Decorate: `plot.title(text)`, `plot.xlabel(text)`, `plot.ylabel(text)`, `plot.grid(false)` to hide the grid.
+*   Finish: `plot.show()`, or `plot.save("chart.svg")` to choose the file name. Both start a new, empty chart.
+    `plot.clear()` throws away the current chart.
+*   `plot.func` skips points where the function fails or gives no number (like `1 / x` at 0), leaving a gap.
 
 ## Errors: try, catch and throw
 

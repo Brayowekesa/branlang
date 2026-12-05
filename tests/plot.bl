@@ -1,0 +1,78 @@
+// plot module: build figures, save them as SVG and check the file
+import "plot"
+show(type(plot), type(plot.line))
+
+mem path = "tests/_plot_test.svg"
+mem xs = map(range(0, 21), fn(i) => i * 0.5 - 5)
+
+// line + func (with a gap at x = 0) + scatter in one figure
+plot.line(xs, map(xs, fn(x) => x * x / 5), "parabola")
+plot.func(fn(x) => 1 / x, -5, 5, "1/x")
+plot.scatter([-4, 0, 4], [1, 2, 3], "points")
+plot.title("Tom & Jerry's <plot>")
+plot.xlabel("x \"input\"")
+plot.ylabel("y")
+plot.save(path)
+mem svg = read_file(path)
+show("svg:", svg.contains("<svg"), svg.contains("</svg>"))
+show("escaped title:", svg.contains("Tom &amp; Jerry&#x27;s &lt;plot&gt;"))
+show("raw title absent:", svg.contains("<plot>"))
+show("escaped xlabel:", svg.contains("x &quot;input&quot;"))
+show("legend:", svg.contains(">parabola<"), svg.contains(">1/x<"), svg.contains(">points<"))
+show("1/x has a gap:", len(svg.split("<polyline")) - 1)
+show("zero line:", svg.contains("#9a9a9a"))
+
+// bar chart; the previous figure was finished by save
+plot.bar(["A", "B", 3], [2.5, -1, 4])
+plot.grid(false)
+plot.save(path)
+svg = read_file(path)
+show("bars:", len(svg.split("<rect")) - 1, svg.contains(">3<"), svg.contains("parabola"))
+
+// edge cases: one point, all-equal values
+plot.scatter([2], [7])
+plot.save(path)
+plot.line([1, 2, 3], [4, 4, 4])
+plot.save(path)
+show("tick 4:", read_file(path).contains(">4.0<"))
+
+// clear throws a figure away
+plot.line([1, 2], [3, 4])
+plot.clear()
+try:
+    plot.show()
+catch e:
+    show("error:", e)
+
+// mistakes are ordinary errors
+fn attempt(label, action):
+    try:
+        action()
+        show(label, "-> no error")
+    catch e:
+        show(label, "->", e)
+
+attempt("lengths", fn() => plot.line([1, 2, 3], [1, 2]))
+attempt("not numbers", fn() => plot.scatter([1, "two"], [1, 2]))
+attempt("not array", fn() => plot.line(5, [1]))
+attempt("empty", fn() => plot.line([], []))
+attempt("bar sizes", fn() => plot.bar(["a"], [1, 2]))
+attempt("func arg", fn() => plot.func(42, 0, 1))
+attempt("func range", fn() => plot.func(fn(x) => x, 3, 1))
+attempt("no numbers", fn() => plot.func(fn(x) => "hi", 0, 1))
+attempt("save ext", fn() => plot.save("chart.png"))
+attempt("grid", fn() => plot.grid("yes"))
+plot.line([1, 2], [1, 2])
+attempt("mix bar", fn() => plot.bar(["a"], [1]))
+plot.clear()
+attempt("save empty", fn() => plot.save(path))
+write_file(path, "")
+
+// skipped points (errors inside f) leave the caller's locals intact
+fn inside():
+    mem keep = "kept"
+    plot.func(fn(x) => sqrt(x) + 1 / x, -1, 1)
+    plot.clear()
+    return keep
+show(inside())
+show("done")

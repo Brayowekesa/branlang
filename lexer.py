@@ -169,7 +169,10 @@ class Lexer:
 
             if self.current_char.isdigit() or (self.current_char == '.' and self.peek() and self.peek().isdigit()): tokens.append(Token(TokenType.NUMBER, self.number(), self.line, self.col))
             elif self.current_char.isalpha() or self.current_char == '_':
-                id_str = self.identifier(); token_type = KEYWORDS.get(id_str, TokenType.ID); tokens.append(Token(token_type, id_str if token_type == TokenType.ID else None, self.line, self.col))
+                id_str = self.identifier()
+                # After '.', a word is a member name even if it is a keyword (e.g. plot.show()).
+                after_dot = bool(tokens) and tokens[-1].type == TokenType.DOT
+                token_type = TokenType.ID if after_dot else KEYWORDS.get(id_str, TokenType.ID); tokens.append(Token(token_type, id_str if token_type == TokenType.ID else None, self.line, self.col))
             elif self.current_char == '"':
                 line, col = self.line, self.col; value = self.string()
                 tokens.append(Token(TokenType.TEMPLATE if isinstance(value, list) else TokenType.STRING, value, line, col))

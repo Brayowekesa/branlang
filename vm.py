@@ -262,7 +262,15 @@ class VM:
         self.stack.extend(args)
         stop_depth = len(self.frames)
         self.frames.append(CallFrame(closure, base))
-        return self._run_frames(stop_depth)
+        try:
+            return self._run_frames(stop_depth)
+        except BranError:
+            # Drop the failed call's frames and stack, so a Python caller that
+            # catches the error (e.g. plot.func skipping a bad point) can carry on.
+            del self.frames[stop_depth:]
+            self._close_upvalues(base)
+            del self.stack[base:]
+            raise
 
     def _run_frames(self, stop_depth):
         """Execute until the frame count drops back to stop_depth (0: until HALT),
