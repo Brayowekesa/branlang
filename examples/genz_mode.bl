@@ -1,0 +1,44 @@
+// Gen Z mode: vibe, vibecheck and yeet
+// The same language with a playful skin: vibe prints, vibecheck checks, yeet throws. Turn on the full mode with import "genz".
+import "genz"
+import "plot"
+
+// vibe(...) works just like show(...)
+vibe("hello bestie, we're running BranLang")
+
+// vibecheck(condition, message) stops with the message if the condition is false
+mem battery = 87
+vibecheck(battery > 20, "battery too low, charge your phone")
+vibe("battery at {battery}%, vibe check passed")
+
+// yeet throws an error, try/catch catches it
+fn order_drink(size):
+  when size > 3:
+    yeet "size {size}? that's not a drink, that's a bathtub"
+  return "size {size} drink coming up"
+
+for size in [2, 5]:
+  try:
+    vibe(order_drink(size))
+  catch e:
+    vibe("caught:", e)
+
+// A failed vibe check can be caught too
+try:
+  vibecheck(2 + 2 == 5, "math said no")
+catch e:
+  vibe("caught:", e)
+
+// genz.rate turns a 0-10 score into a verdict
+mem scores = {"pizza": 9.5, "monday": 2, "homework": 5, "naps": 8}
+mem names = ["pizza", "monday", "homework", "naps"]
+for name in names:
+  vibe("{name}: {scores[name]}/10, {genz.rate(scores[name])}")
+
+// genz.hype gives a random compliment
+vibe("this program:", genz.hype())
+
+plot.bars(names, map(names, fn(n) => scores[n]), "rating")
+plot.name("The official vibe ratings")
+plot.ylabel("score out of 10")
+plot.show()

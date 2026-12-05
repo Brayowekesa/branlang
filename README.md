@@ -34,6 +34,7 @@ BranLang is a fully-featured scripting language that supports:
 *   **Math and engineering modules:** `math` (with complex numbers), `solve`, `stats` and `matrix` (see [Math and engineering](#math-and-engineering)).
 *   **AI-Augmented Web IDE:**
     *   A beautiful web-based editor with syntax highlighting.
+    *   A menu of ready-to-run examples, a searchable cheat sheet, and charts you can download as SVG or PNG.
     *   AI-powered code completion (press `Tab` to complete your code) using Google Gemini.
     *   Light and Dark mode support.
 
@@ -75,6 +76,41 @@ The easiest way to get started with BranLang is through its web-based IDE.
     ```
 
 5.  **Open Your Browser:** Navigate to **`http://127.0.0.1:5000`**. You should now see the BranLang IDE, ready for you to code!
+
+### Using the IDE
+
+*   **Run:** press **▶ RUN**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) from anywhere on the page.
+    Text in the STDIN box is fed to `ask()` calls, one line each.
+*   **📚 Examples:** pick a program from the menu above the editor to load it. If you have changed the
+    code in the editor, the IDE asks before replacing it.
+*   **Charts:** every `plot.show()` draws a chart under the output. Each has **Download SVG** and
+    **Download PNG** buttons (`branlang-plot-1.svg`, `branlang-plot-1.png`, ...; the PNG is twice the size, for slides and reports).
+*   **📖 Cheat sheet:** opens a side panel listing every built-in function and module function in plain English,
+    with a search box (try `average`, `roots` or `chart`). Click an entry to put it into your code at the cursor;
+    if it needs a module, the `import` line is added at the top for you. Press `Esc` to close it.
+*   **Tab** asks the AI to finish your code (needs a Google API key, see above).
+*   The layout stacks the editor above the output on narrow windows and phones.
+
+### Examples
+
+All in the `examples/` folder, all in the IDE's Examples menu, and all runnable from the command line
+(`python branlang.py examples/rc_circuit.bl`):
+
+| Example | What it shows |
+| --- | --- |
+| `engineering.bl` | The full tour: equations, calculus, an AC circuit, force vectors, lab data and two charts |
+| `rc_circuit.bl` | A capacitor charging through a resistor: `solve.simulate` compared with the exact formula |
+| `ac_impedance.bl` | A series RLC circuit with complex numbers: impedance, phase, resonance and a frequency sweep chart |
+| `projectile.bl` | A thrown ball with and without air drag (a system of equations), charting both paths |
+| `damped_spring.bl` | A mass on a spring settling down for three amounts of damping |
+| `lab_data.bl` | Measured points, `stats.best_fit`, a chart of the points with the fitted line, and a bar chart of the gaps |
+| `genz_mode.bl` | The Gen Z layer: `vibe`, `vibecheck`, `yeet` with `try`/`catch`, `genz.rate` and `genz.hype` |
+
+To add your own, drop a `.bl` file in `examples/`. Its first comment line is the title shown in the menu and
+the second is the short description. The test suite runs every example, so a broken one is caught.
+
+The IDE's server also offers `GET /examples` (the list: `id`, `title`, `description`), `GET /examples/<id>`
+(one example with its `code`) and `GET /reference` (the cheat sheet as JSON).
 
 ### `requirements.txt`
 ```text
@@ -340,3 +376,6 @@ Each `tests/<name>.bl` is run and its output compared with `tests/<name>.out`
 python run_tests.py        # bytecode VM
 python run_tests.py --ast  # AST interpreter (skips tests marked `// vm-only` on their first line)
 ```
+
+It also runs every program in `examples/` (in a temporary folder, so their charts don't litter the repo)
+and fails if any of them stops with an error.

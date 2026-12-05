@@ -9,15 +9,18 @@
             --bg-color: #ffffff; --secondary-bg-color: #f7f9fa; --font-color: #24292e; --border-color: #e1e4e8;
             --header-bg: #ffffff; --button-bg: #2188ff; --button-hover-bg: #0366d6; --run-button-bg: #2a9d8f;
             --run-button-hover-bg: #248a7f; --output-bg: #f6f8fa; --output-color: #24292e; --thinking-color: #aaa;
+            --muted-color: #6a737d; --hover-bg: #eef3f8; --shadow: 0 8px 30px rgba(27, 31, 35, 0.18);
         }
         body.dark-mode {
             --bg-color: #0d1117; --secondary-bg-color: #161b22; --font-color: #c9d1d9; --border-color: #30363d;
             --header-bg: #161b22; --button-bg: #238636; --button-hover-bg: #2ea043; --run-button-bg: #e34c26;
             --run-button-hover-bg: #f16529; --output-bg: #010409; --output-color: #c9d1d9; --thinking-color: #555;
+            --muted-color: #8b949e; --hover-bg: #1f2630; --shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
         }
-        body { font-family: -apple-system, sans-serif; margin: 0; background-color: var(--bg-color); color: var(--font-color); transition: background-color 0.2s, color 0.2s; }
-        .header { display: flex; align-items: center; justify-content: space-between; padding: 10px 20px; background-color: var(--header-bg); border-bottom: 1px solid var(--border-color); }
+        body { font-family: -apple-system, sans-serif; margin: 0; background-color: var(--bg-color); color: var(--font-color); transition: background-color 0.2s, color 0.2s; display: flex; flex-direction: column; height: 100vh; }
+        .header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 10px 20px; background-color: var(--header-bg); border-bottom: 1px solid var(--border-color); }
         .header h1 { font-size: 24px; margin: 0; }
+        .header-actions { display: flex; align-items: center; gap: 18px; }
         .theme-switcher { display: flex; align-items: center; gap: 10px; }
         .switch { position: relative; display: inline-block; width: 50px; height: 26px; }
         .switch input { display: none; }
@@ -25,24 +28,69 @@
         .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
         input:checked + .slider { background-color: #2196F3; }
         input:checked + .slider:before { transform: translateX(24px); }
-        .ide-container { display: flex; height: calc(100vh - 61px); }
-        .editor-pane, .io-pane { flex: 1; padding: 15px; display: flex; flex-direction: column; overflow-y: auto; }
+        .btn { padding: 6px 12px; font-size: 14px; background-color: var(--secondary-bg-color); color: var(--font-color); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; font-family: inherit; }
+        .btn:hover { background-color: var(--hover-bg); }
+        .btn[aria-pressed="true"] { border-color: var(--button-bg); }
+        .ide-container { display: flex; flex: 1; min-height: 0; }
+        .editor-pane, .io-pane { flex: 1; min-width: 0; padding: 15px; display: flex; flex-direction: column; overflow-y: auto; }
         .editor-pane { border-right: 1px solid var(--border-color); }
-        .editor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .editor-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
         .editor-header h2 { margin: 0; font-size: 18px; font-weight: 500; }
-        #run-button { padding: 8px 20px; font-size: 16px; font-weight: bold; background-color: var(--run-button-bg); color: white; border: none; border-radius: 6px; cursor: pointer; }
+        .editor-controls { display: flex; align-items: center; gap: 10px; }
+        #examples-select { padding: 7px 8px; font-size: 14px; max-width: 260px; background-color: var(--secondary-bg-color); color: var(--font-color); border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; font-family: inherit; }
+        #run-button { padding: 8px 20px; font-size: 16px; font-weight: bold; background-color: var(--run-button-bg); color: white; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; }
         #run-button:hover { background-color: var(--run-button-hover-bg); }
-        .CodeMirror { border: 1px solid var(--border-color); border-radius: 6px; height: 100%; }
-        .io-box { display: flex; flex-direction: column; height: 50%; }
+        #run-button:disabled { opacity: 0.7; cursor: progress; }
+        #example-about { margin: 0 0 10px; font-size: 13px; color: var(--muted-color); }
+        #example-about:empty { display: none; }
+        .editor-pane .CodeMirror { flex: 1; min-height: 240px; height: auto; border: 1px solid var(--border-color); border-radius: 6px; }
+        .editor-hint { margin-top: 8px; font-size: 12px; color: var(--muted-color); }
+        kbd { font-family: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid var(--border-color); border-bottom-width: 2px; border-radius: 4px; background: var(--secondary-bg-color); }
+        .io-box { display: flex; flex-direction: column; }
         .io-box h3 { margin-top: 0; margin-bottom: 10px; font-weight: 500; }
-        #stdin-area, #output { flex-grow: 1; width: 100%; box-sizing: border-box; background-color: var(--output-bg); color: var(--output-color); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; font-family: 'Courier New', monospace; }
-        #stdin-area { resize: none; margin-bottom: 15px; }
-        #output { white-space: pre-wrap; word-wrap: break-word; }
+        #stdin-area, #output { width: 100%; box-sizing: border-box; background-color: var(--output-bg); color: var(--output-color); border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; font-family: 'Courier New', monospace; font-size: 14px; }
+        #stdin-area { resize: vertical; height: 80px; margin-bottom: 15px; }
+        #output { margin: 0; min-height: 160px; white-space: pre-wrap; word-wrap: break-word; }
+        #output.placeholder { color: var(--muted-color); font-family: -apple-system, sans-serif; font-style: italic; }
         #output.error, #output .error-line { color: #ff5555; }
-        #plots { display: flex; flex-direction: column; gap: 12px; }
+        #plots { display: flex; flex-direction: column; gap: 14px; }
         #plots:not(:empty) { margin-top: 15px; }
-        #plots img { display: block; width: 100%; height: auto; background: #ffffff; border: 1px solid var(--border-color); border-radius: 6px; }
+        .plot-card { margin: 0; }
+        .plot-card img { display: block; width: 100%; height: auto; background: #ffffff; border: 1px solid var(--border-color); border-radius: 6px; }
+        .plot-actions { display: flex; gap: 8px; margin-top: 6px; }
+        .plot-actions .btn { font-size: 13px; padding: 4px 10px; }
         .thinking-widget { font-style: italic; color: var(--thinking-color); }
+        /* Quick Reference drawer */
+        .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); box-sizing: border-box; z-index: 20; display: flex; flex-direction: column; background-color: var(--bg-color); border-left: 1px solid var(--border-color); box-shadow: var(--shadow); transform: translateX(105%); visibility: hidden; transition: transform 0.25s ease, visibility 0.25s; }
+        .drawer.open { transform: none; visibility: visible; }
+        .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
+        .drawer-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+        .drawer-close { border: none; background: none; color: var(--font-color); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+        .drawer-close:hover { background-color: var(--hover-bg); }
+        .drawer-tools { padding: 0 16px 10px; border-bottom: 1px solid var(--border-color); }
+        #ref-search { width: 100%; box-sizing: border-box; padding: 8px 10px; font-size: 14px; background-color: var(--output-bg); color: var(--font-color); border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; }
+        .drawer-note { margin: 8px 0 0; font-size: 12px; color: var(--muted-color); min-height: 1.3em; }
+        .drawer-note.flash { color: var(--run-button-bg); }
+        #ref-list { flex: 1; overflow-y: auto; padding: 4px 8px 20px; }
+        .ref-section h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 14px 8px 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-color); }
+        .ref-section h3 code { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: normal; }
+        .ref-item { display: block; width: 100%; text-align: left; padding: 7px 8px; border: none; border-radius: 6px; background: none; color: var(--font-color); cursor: pointer; font-family: inherit; font-size: 13px; }
+        .ref-item:hover, .ref-item:focus-visible { background-color: var(--hover-bg); outline: none; }
+        .ref-item code { display: block; font-family: 'Courier New', monospace; font-size: 13px; font-weight: bold; color: var(--button-hover-bg); }
+        body.dark-mode .ref-item code { color: #58a6ff; }
+        .ref-about { display: block; margin-top: 2px; }
+        .ref-aka { display: block; margin-top: 2px; font-size: 12px; color: var(--muted-color); }
+        .ref-empty { padding: 24px 8px; text-align: center; color: var(--muted-color); font-style: italic; }
+        @media (max-width: 800px) {
+            body { height: auto; min-height: 100vh; }
+            .header { padding: 10px 16px; }
+            .header h1 { font-size: 20px; }
+            .ide-container { flex-direction: column; }
+            .editor-pane, .io-pane { padding: 12px 16px; overflow: visible; }
+            .editor-pane { border-right: none; border-bottom: 1px solid var(--border-color); height: 65vh; min-height: 360px; box-sizing: border-box; }
+            .editor-controls { flex: 1; justify-content: flex-end; }
+            #examples-select { flex: 1; min-width: 0; }
+        }
     </style>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/material-darker.min.css">
@@ -50,53 +98,143 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/python/python.min.js"></script>
 </head>
 <body>
-    <header class="header"><h1>BranLang™ IDE</h1><div class="theme-switcher"><span>Dark Mode</span><label class="switch"><input type="checkbox" id="theme-toggle"><span class="slider"></span></label></div></header>
+    <header class="header">
+        <h1>BranLang™ IDE</h1>
+        <div class="header-actions">
+            <button type="button" class="btn" id="drawer-toggle" aria-controls="drawer" aria-pressed="false">📖 Cheat sheet</button>
+            <div class="theme-switcher"><span>Dark Mode</span><label class="switch"><input type="checkbox" id="theme-toggle"><span class="slider"></span></label></div>
+        </div>
+    </header>
     <main class="ide-container">
-        <div class="editor-pane"><div class="editor-header"><h2>Code Editor</h2><button id="run-button">▶ RUN</button></div><textarea id="code-editor">// Welcome to BranLang! Press RUN to try it.
+        <div class="editor-pane">
+            <div class="editor-header">
+                <h2>Code Editor</h2>
+                <div class="editor-controls">
+                    <select id="examples-select" aria-label="Load an example"><option value="">📚 Examples…</option></select>
+                    <button id="run-button" title="Run (Ctrl+Enter)">▶ RUN</button>
+                </div>
+            </div>
+            <p id="example-about"></p>
+            <textarea id="code-editor">// Welcome to BranLang! Press RUN to try it, or pick one of the Examples.
 import "math"
 import "solve"
 import "plot"
 
-show("Roots of x^2 - 5x + 6:", solve.quadratic(1, -5, 6))
-show("Area under x^2 from 0 to 3:", solve.integrate(fn(x) => x ** 2, 0, 3))
+show("Roots of x^2 - 5x + 6:", solve.roots(1, -5, 6))
+show("Area under x^2 from 0 to 3:", solve.area(fn(x) => x ** 2, 0, 3))
 
 mem z = 4 + 3 * math.j
 show("Complex z = {z}, |z| = {math.mag(z)}")
 
-plot.func(fn(x) => math.sin(x), 0, 2 * math.pi, "sin(x)")
-plot.func(fn(x) => math.cos(x), 0, 2 * math.pi, "cos(x)")
-plot.title("Sine and cosine")
+plot.graph(fn(x) => math.sin(x), 0, 2 * math.pi, "sin(x)")
+plot.graph(fn(x) => math.cos(x), 0, 2 * math.pi, "cos(x)")
+plot.name("Sine and cosine")
 plot.show()
-</textarea></div>
-        <div class="io-pane"><div class="io-box"><h3>STDIN</h3><textarea id="stdin-area" placeholder="Provide all input here, one line per ask() call."></textarea></div><div class="io-box"><h3>Output</h3><pre id="output">Click RUN to see the output.</pre></div><div id="plots"></div></div>
+</textarea>
+            <div class="editor-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs your code · <kbd>Tab</kbd> asks the AI to finish it</div>
+        </div>
+        <div class="io-pane">
+            <div class="io-box"><h3>STDIN</h3><textarea id="stdin-area" placeholder="Provide all input here, one line per ask() call."></textarea></div>
+            <div class="io-box"><h3>Output</h3><pre id="output" class="placeholder">Press ▶ RUN (or Ctrl+Enter) and your program's output and charts will appear here.</pre></div>
+            <div id="plots"></div>
+        </div>
     </main>
+    <aside class="drawer" id="drawer" aria-label="Cheat sheet">
+        <div class="drawer-head"><h2>📖 Cheat sheet</h2><button type="button" class="drawer-close" id="drawer-close" aria-label="Close cheat sheet">×</button></div>
+        <div class="drawer-tools">
+            <input type="search" id="ref-search" placeholder="Search, e.g. average, roots, chart…" aria-label="Search the cheat sheet">
+            <p class="drawer-note" id="drawer-note">Click anything to put it into your code.</p>
+        </div>
+        <div id="ref-list"><div class="ref-empty">Opening the cheat sheet…</div></div>
+    </aside>
     <script>
         var editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), { lineNumbers: true, mode: "python", theme: "material-darker", indentUnit: 2 });
         const runButton = document.getElementById('run-button');
         const outputElement = document.getElementById('output');
         const plotsElement = document.getElementById('plots');
-        // Show plots as images (data: URLs), so any SVG content can never run script in the page.
+        const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+        if (isMac) {
+            runButton.title = 'Run (⌘+Enter)';
+            document.querySelector('.editor-hint kbd').textContent = '⌘';
+        }
+
+        const showMessage = (text) => {
+            outputElement.className = 'placeholder';
+            outputElement.textContent = text;
+        };
+
+        // ---- Charts: shown as images (data: URLs), so SVG content can never run script in the page.
+        const svgDataUrl = (svg) => {
+            const bytes = new TextEncoder().encode(svg);
+            let binary = '';
+            bytes.forEach(b => { binary += String.fromCharCode(b); });
+            return 'data:image/svg+xml;base64,' + btoa(binary);
+        };
+        const downloadBlob = (blob, filename) => {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+        // PNG: draw the SVG image onto a canvas at twice its size, on a white background.
+        const downloadPng = (img, filename) => {
+            const scale = 2;
+            const canvas = document.createElement('canvas');
+            canvas.width = (img.naturalWidth || 640) * scale;
+            canvas.height = (img.naturalHeight || 420) * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(blob => downloadBlob(blob, filename), 'image/png');
+        };
+        const makeButton = (label, onClick) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn';
+            button.textContent = label;
+            button.addEventListener('click', onClick);
+            return button;
+        };
         const showPlots = (plots) => {
             plotsElement.replaceChildren();
             (plots || []).forEach((svg, i) => {
-                const bytes = new TextEncoder().encode(svg);
-                let binary = '';
-                bytes.forEach(b => { binary += String.fromCharCode(b); });
+                const name = 'branlang-plot-' + (i + 1);
+                const card = document.createElement('figure');
+                card.className = 'plot-card';
                 const img = document.createElement('img');
-                img.src = 'data:image/svg+xml;base64,' + btoa(binary);
-                img.alt = 'Plot ' + (i + 1);
-                plotsElement.appendChild(img);
+                img.src = svgDataUrl(svg);
+                img.alt = 'Chart ' + (i + 1);
+                const actions = document.createElement('div');
+                actions.className = 'plot-actions';
+                actions.append(
+                    makeButton('⬇ Download SVG', () => downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), name + '.svg')),
+                    makeButton('⬇ Download PNG', () => downloadPng(img, name + '.png')),
+                );
+                card.append(img, actions);
+                plotsElement.appendChild(card);
             });
         };
-        runButton.addEventListener('click', async () => {
+
+        // ---- Running code
+        let running = false;
+        const runCode = async () => {
+            if (running) return;
+            running = true;
+            runButton.disabled = true;
+            runButton.textContent = '⏳ Running…';
             const code = editor.getValue();
             const stdin = document.getElementById('stdin-area').value;
-            outputElement.textContent = 'Running...';
-            outputElement.classList.remove('error');
+            showMessage('Running your code…');
             plotsElement.replaceChildren();
             try {
                 const response = await fetch('/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, stdin: stdin }) });
                 const result = await response.json();
+                outputElement.className = '';
                 outputElement.textContent = result.output || '';
                 if (result.error) {
                     // Keep what the program printed before the error, then the error in red.
@@ -105,11 +243,32 @@ plot.show()
                     errorLine.textContent = result.error;
                     if (outputElement.textContent && !outputElement.textContent.endsWith('\n')) outputElement.append('\n');
                     outputElement.appendChild(errorLine);
+                } else if (!result.output) {
+                    showMessage((result.plots && result.plots.length)
+                        ? 'Your program ran and drew the charts below.'
+                        : 'Your program ran without printing anything. Use show(...) to print values.');
                 }
                 showPlots(result.plots);
-            } catch (err) { outputElement.classList.add('error'); outputElement.textContent = 'An unexpected error occurred.'; console.error(err); }
+            } catch (err) {
+                outputElement.className = 'error';
+                outputElement.textContent = "Couldn't reach the BranLang server. Is app.py still running?";
+                console.error(err);
+            } finally {
+                running = false;
+                runButton.disabled = false;
+                runButton.textContent = '▶ RUN';
+            }
+        };
+        runButton.addEventListener('click', runCode);
+        // Ctrl+Enter / Cmd+Enter runs from anywhere (the editor handles its own copy below).
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.defaultPrevented) { e.preventDefault(); runCode(); }
+            if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false);
         });
+
         editor.setOption("extraKeys", {
+            "Ctrl-Enter": () => runCode(),
+            "Cmd-Enter": () => runCode(),
             Tab: function(cm) {
                 const cursor = cm.getCursor();
                 const codeUpToCursor = cm.getRange({line: 0, ch: 0}, cursor);
@@ -127,6 +286,155 @@ plot.show()
                     .catch(err => { widgetMarker.clear(); console.error("Autocomplete error:", err); alert("Network error during AI completion."); });
             }
         });
+
+        // ---- Examples menu
+        const examplesSelect = document.getElementById('examples-select');
+        const exampleAbout = document.getElementById('example-about');
+        let loadedCode = editor.getValue();   // the code as last loaded, to tell whether it was edited
+        fetch('/examples')
+            .then(response => response.json())
+            .then(list => list.forEach(example => {
+                const option = document.createElement('option');
+                option.value = example.id;
+                option.textContent = example.title;
+                option.title = example.description;
+                examplesSelect.appendChild(option);
+            }))
+            .catch(err => { examplesSelect.options[0].textContent = 'Examples unavailable'; console.error(err); });
+        examplesSelect.addEventListener('change', async () => {
+            const id = examplesSelect.value;
+            const title = examplesSelect.selectedOptions[0].textContent;
+            examplesSelect.value = '';
+            if (!id) return;
+            const edited = editor.getValue() !== loadedCode && editor.getValue().trim() !== '';
+            if (edited && !confirm(`Replace your code with the "${title}" example?\nYour changes will be lost.`)) return;
+            try {
+                const response = await fetch('/examples/' + encodeURIComponent(id));
+                const example = await response.json();
+                if (!response.ok) throw new Error(example.error);
+                editor.setValue(example.code);
+                loadedCode = editor.getValue();
+                editor.focus();
+                exampleAbout.textContent = '📚 ' + example.title + ': ' + example.description;
+                plotsElement.replaceChildren();
+                showMessage(`Loaded "${example.title}". Press ▶ RUN (or Ctrl+Enter) to see what it does.`);
+            } catch (err) {
+                showMessage("Sorry, that example couldn't be loaded.");
+                console.error(err);
+            }
+        });
+
+        // ---- Quick Reference drawer (the cheat sheet)
+        const drawer = document.getElementById('drawer');
+        const drawerToggle = document.getElementById('drawer-toggle');
+        const refList = document.getElementById('ref-list');
+        const refSearch = document.getElementById('ref-search');
+        const drawerNote = document.getElementById('drawer-note');
+        let reference = null;
+        const setDrawer = (open) => {
+            drawer.classList.toggle('open', open);
+            drawerToggle.setAttribute('aria-pressed', String(open));
+            if (open) {
+                loadReference();
+                setTimeout(() => refSearch.focus(), 50);
+            } else {
+                editor.focus();
+            }
+        };
+        drawerToggle.addEventListener('click', () => setDrawer(!drawer.classList.contains('open')));
+        document.getElementById('drawer-close').addEventListener('click', () => setDrawer(false));
+
+        const loadReference = async () => {
+            if (reference) return;
+            refList.innerHTML = '<div class="ref-empty">Opening the cheat sheet…</div>';
+            try {
+                const response = await fetch('/reference');
+                if (!response.ok) throw new Error('status ' + response.status);
+                reference = await response.json();
+                renderReference();
+            } catch (err) {
+                refList.innerHTML = '<div class="ref-empty">The cheat sheet couldn\'t be loaded. Try again in a moment.</div>';
+                console.error(err);
+            }
+        };
+
+        let noteTimer = null;
+        const flashNote = (text) => {
+            drawerNote.textContent = text;
+            drawerNote.classList.add('flash');
+            clearTimeout(noteTimer);
+            noteTimer = setTimeout(() => {
+                drawerNote.textContent = 'Click anything to put it into your code.';
+                drawerNote.classList.remove('flash');
+            }, 3000);
+        };
+        // Put an item's call at the cursor, and add its module's import line if the code lacks it.
+        const insertItem = (item, section) => {
+            editor.replaceSelection(item.call);
+            let note = 'Added ' + item.call;
+            const importLine = section['import'];
+            if (importLine && !editor.getValue().split('\n').some(line => line.trim() === importLine)) {
+                editor.replaceRange(importLine + '\n', { line: 0, ch: 0 });
+                note += ' and ' + importLine + ' at the top';
+            }
+            flashNote(note + '.');
+            editor.focus();
+        };
+
+        const renderReference = () => {
+            const query = refSearch.value.trim().toLowerCase();
+            const words = query.split(/\s+/).filter(Boolean);
+            refList.replaceChildren();
+            let shown = 0;
+            (reference || []).forEach(section => {
+                const items = (section.items || []).filter(item => {
+                    const text = [section.title, item.call, item.about, ...(item.aka || [])].join(' ').toLowerCase();
+                    return words.every(w => text.includes(w));
+                });
+                if (!items.length) return;
+                const block = document.createElement('section');
+                block.className = 'ref-section';
+                const heading = document.createElement('h3');
+                heading.textContent = section.title;
+                if (section['import']) {
+                    const imp = document.createElement('code');
+                    imp.textContent = section['import'];
+                    heading.appendChild(imp);
+                }
+                block.appendChild(heading);
+                items.forEach(item => {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'ref-item';
+                    button.title = 'Insert ' + item.call;
+                    const call = document.createElement('code');
+                    call.textContent = item.call;
+                    const about = document.createElement('span');
+                    about.className = 'ref-about';
+                    about.textContent = item.about || '';
+                    button.append(call, about);
+                    if (item.aka && item.aka.length) {
+                        const aka = document.createElement('span');
+                        aka.className = 'ref-aka';
+                        aka.textContent = 'also: ' + item.aka.join(', ');
+                        button.appendChild(aka);
+                    }
+                    button.addEventListener('click', () => insertItem(item, section));
+                    block.appendChild(button);
+                    shown++;
+                });
+                refList.appendChild(block);
+            });
+            if (!shown) {
+                const empty = document.createElement('div');
+                empty.className = 'ref-empty';
+                empty.textContent = query ? `Nothing matches "${refSearch.value.trim()}". Try another word.` : 'The cheat sheet is empty.';
+                refList.appendChild(empty);
+            }
+        };
+        refSearch.addEventListener('input', renderReference);
+
+        // ---- Theme
         const themeToggle = document.getElementById('theme-toggle');
         const setTheme = (isDark) => {
             document.body.classList.toggle('dark-mode', isDark);

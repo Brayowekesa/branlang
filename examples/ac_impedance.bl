@@ -1,0 +1,38 @@
+// AC impedance of a series RLC circuit
+// Complex numbers make AC circuits easy: find the impedance, current and phase, then sweep the frequency to find resonance.
+import "math"
+import "plot"
+
+// The parts, all in series
+mem R = 10        // resistor (ohms)
+mem L = 0.2       // inductor (henries)
+mem C = 0.0001    // capacitor (farads), that's 100 uF
+
+// Impedance at frequency f (hertz). math.j is the imaginary unit.
+fn impedance(f):
+  mem w = 2 * math.pi * f
+  return R + math.j * w * L + 1 / (math.j * w * C)
+
+// A warm-up: complex numbers work like normal numbers
+mem z = 4 + 3 * math.j
+show("z = {z}, size |z| = {math.mag(z)}, angle = {round(math.phase_deg(z), 2)} degrees")
+
+// The circuit at mains frequency, 50 Hz, on 230 V
+mem Z = impedance(50)
+mem I = 230 / Z
+show("At 50 Hz: Z = {round(Z, 2)} ohms")
+show("|Z| = {round(math.mag(Z), 2)} ohms, phase = {round(math.phase_deg(Z), 1)} degrees")
+show("Current = {round(math.mag(I), 3)} A")
+
+// Resonance: where the inductor and capacitor cancel out
+mem f0 = 1 / (2 * math.pi * math.sqrt(L * C))
+show("Resonant frequency = {round(f0, 2)} Hz, where |Z| = {round(math.mag(impedance(f0)), 2)} ohms (just R)")
+
+// Sweep the frequency from 5 Hz to 200 Hz and draw |Z|
+mem freqs = math.linspace(5, 200, 200)
+mem sizes = map(freqs, fn(f) => math.mag(impedance(f)))
+plot.line(freqs, sizes, "|Z|")
+plot.name("Series RLC: impedance vs frequency")
+plot.xlabel("frequency (Hz)")
+plot.ylabel("|Z| (ohms)")
+plot.show()
