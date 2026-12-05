@@ -1,0 +1,19 @@
+// Friendlier calls: map/filter/reduce in either order; clear errors for misspelled names
+import "math"
+show(map(fn(x) => x * 2, [1, 2, 3]), map([1, 2, 3], fn(x) => x + 1))
+show(filter(fn(n) => n > 1, [1, 2, 3]), reduce(fn(a, b) => a + b, [1, 2, 3], 0))
+mem data = {"a": 1}
+try:
+    math.sine(1)
+catch e:
+    show(e)
+try:
+    data.missing(1)
+catch e:
+    show(e)
+try:
+    mem n = 5
+    n(2)
+catch e:
+    show(e)
+show(math.pi)

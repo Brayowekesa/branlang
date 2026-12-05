@@ -25,6 +25,13 @@ def type_name(value):
     return "unknown"
 
 
+def not_callable_message(name, value):
+    """Error for calling something that isn't a function, e.g. a misspelled name."""
+    if value is None:
+        return f"'{name}' is null, so it can't be called. Is the name spelled right?"
+    return f"'{name}' is {type_name(value)}, not a function, so it can't be called."
+
+
 def make_builtins(Error, call, is_callable):
     def is_number(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
 
@@ -120,6 +127,9 @@ def make_builtins(Error, call, is_callable):
 
     # ---- higher-order (call back into the engine) -----------------------
     def check_higher_order(name, args, usage):
+        # Accept the function first too (map(fn, array), as in Python and JavaScript).
+        if len(args) >= 2 and is_callable(args[0]) and isinstance(args[1], list):
+            args[0], args[1] = args[1], args[0]
         if len(args) != len(usage): raise Error(f"{name}() takes {len(usage)} arguments: {', '.join(usage)}.")
         if not isinstance(args[0], list): raise Error(f"First argument to {name}() must be an array, not {type_name(args[0])}.")
         if not is_callable(args[1]): raise Error(f"Second argument to {name}() must be a function, not {type_name(args[1])}.")

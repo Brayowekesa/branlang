@@ -20,6 +20,20 @@ import threading
 MODULE_NAMES = ("math", "solve", "stats", "matrix", "plot")  # each needs stdlib/<name>.py
 
 
+class Module(dict):
+    """A loaded built-in module: an object whose members are its functions and values.
+    Unlike a plain object, reading a member that doesn't exist is an error."""
+    def __init__(self, name, members):
+        super().__init__(members)
+        self.name = name
+
+    def missing_member_message(self, key):
+        import difflib
+        message = f"Module '{self.name}' has no member '{key}'."
+        close = difflib.get_close_matches(str(key), list(self.keys()), n=1)
+        return message + (f" Did you mean '{close[0]}'?" if close else "")
+
+
 class ModuleContext:
     def __init__(self, Error, call, is_callable):
         self.Error, self.call, self.is_callable = Error, call, is_callable

@@ -406,3 +406,13 @@ class Parser:
                 raise ParserError(f"In {{{source}}} at line {line}:{col}: {e}")
             node = BinOp(node, plus, expr)
         return node
+
+
+def callee_label(node):
+    """How a called expression reads in error messages: square, math.sine, self.update, ..."""
+    if isinstance(node, VarAccess): return node.name
+    if isinstance(node, SelfNode): return "self"
+    if isinstance(node, MemberAccess) and isinstance(node.member, String):
+        return f"{callee_label(node.callee)}.{node.member.value}"
+    if isinstance(node, MemberAccess): return f"{callee_label(node.callee)}[...]"
+    return "expression"

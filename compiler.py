@@ -579,7 +579,7 @@ class Compiler:
         self.visit(node.callee)
         for arg in node.args:
             self.visit(arg)
-        self.chunk.call_names[len(self.chunk.code)] = getattr(node.callee, 'name', 'expression')
+        self.chunk.call_names[len(self.chunk.code)] = callee_label(node.callee)
         self.emit(Op.CALL, len(node.args))
 
     def visit_Return(self, node):

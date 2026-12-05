@@ -1,5 +1,5 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
-from natives import make_builtins, type_name
+from natives import make_builtins, type_name, not_callable_message
 import stdlib
 from common import BranError, VMError, CompileError, VMThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from bytecode import Op, NativeFunction, Closure, Upvalue
@@ -387,7 +387,7 @@ class VM:
                             callee = init
                         else:
                             name = frame.function.chunk.call_names.get(call_ip, 'expression')
-                            raise VMError(f"'{name}' is not a callable function.")
+                            raise VMError(not_callable_message(name, callee))
                     if argc != callee.function.arity:
                         raise VMError(f"Expected {callee.function.arity} arguments but got {argc}.")
                     if len(frames) >= MAX_FRAMES:
@@ -576,6 +576,8 @@ class VM:
             return obj[key]
         if isinstance(obj, dict):
             if not isinstance(key, str): raise VMError("Object key must be a string.")
+            if isinstance(obj, stdlib.Module) and key not in obj:
+                raise VMError(obj.missing_member_message(key))
             return obj.get(key)
         if isinstance(obj, str):
             return BoundMethod(obj, key)
@@ -628,8 +630,9 @@ class VM:
     def _import(self, filename):
         if stdlib.is_builtin_module(filename):  # import "math": one global object named math
             members = stdlib.load(filename, VMError, _call_value, _is_callable)
-            self.globals[filename] = {key: NativeFunction(f"{filename}.{key}", value) if callable(value) else value
-                                      for key, value in members.items()}
+            self.globals[filename] = stdlib.Module(filename, {
+                key: NativeFunction(f"{filename}.{key}", value) if callable(value) else value
+                for key, value in members.items()})
             self.const_globals.add(filename)
             return
         exports = self.module_cache.get(filename)

@@ -2,7 +2,8 @@
 from lexer import Lexer, TokenType
 from parser_ast import Parser, VarAccess, MemberAccess
 from common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
-from natives import make_builtins
+from natives import make_builtins, not_callable_message
+from parser_ast import callee_label
 import stdlib
 
 class ReturnValue(Exception):
@@ -135,6 +136,8 @@ class Interpreter:
             return callee[key]
         if isinstance(callee, dict):
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
+            if isinstance(callee, stdlib.Module) and key not in callee:
+                raise InterpreterError(callee.missing_member_message(key))
             return callee.get(key)
         if isinstance(callee, str):
             return BoundMethod(callee, key)
@@ -219,7 +222,7 @@ class Interpreter:
     def visit_FnCall(self, node):
         callee = self.visit(node.callee); arguments = [self.visit(arg) for arg in node.args]
         if isinstance(callee, Callable): return callee(self, arguments)
-        callee_name = getattr(node.callee, 'name', 'expression'); raise InterpreterError(f"'{callee_name}' is not a callable function.")
+        raise InterpreterError(not_callable_message(callee_label(node.callee), callee))
     def visit_TryCatch(self, node):
         try:
             return self.visit(node.try_block)
@@ -236,8 +239,8 @@ class Interpreter:
         filename = node.filename
         if stdlib.is_builtin_module(filename):  # import "math": one global object named math
             members = stdlib.load(filename, InterpreterError, *self._hooks)
-            module = {key: BuiltInFunction(f"{filename}.{key}", value) if callable(value) else value
-                      for key, value in members.items()}
+            module = stdlib.Module(filename, {key: BuiltInFunction(f"{filename}.{key}", value) if callable(value) else value
+                                              for key, value in members.items()})
             self.globals.define(filename, module, is_constant=True)
             return
         if filename in self._module_cache:
