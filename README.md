@@ -30,6 +30,7 @@ BranLang is a fully-featured scripting language that supports:
 *   **Strings:** escape sequences (`\n`, `\t`, `\"`, `\\`) and interpolation: `"Hello {name}, next year you'll be {age + 1}"`.
 *   **Compound assignment:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=` on variables, object properties and array items.
 *   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](#built-in-functions)).
+*   **Math and engineering modules:** `math` (with complex numbers), `solve`, `stats` and `matrix` (see [Math and engineering](#math-and-engineering)).
 *   **AI-Augmented Web IDE:**
     *   A beautiful web-based editor with syntax highlighting.
     *   AI-powered code completion (press `Tab` to complete your code) using Google Gemini.
@@ -156,13 +157,101 @@ Like named functions, it captures the variables around it. Use a named `fn name(
 | Group | Functions |
 | --- | --- |
 | Math | `sqrt(x)`, `pow(x, y)`, `abs(x)`, `round(x, digits)`, `max(...)`, `min(...)` |
-| Types | `str(x)`, `int(x)`, `float(x)`, `type(x)` (`"int"`, `"float"`, `"string"`, `"bool"`, `"null"`, `"array"`, `"object"`, `"function"`, `"class"`, or the class name for an instance) |
+| Types | `str(x)`, `int(x)`, `float(x)`, `type(x)` (`"int"`, `"float"`, `"complex"`, `"string"`, `"bool"`, `"null"`, `"array"`, `"object"`, `"function"`, `"class"`, or the class name for an instance) |
 | Arrays | `len(x)`, `push(arr, item)`, `pop(arr)`, `range(end)` / `range(start, end, step)` (end not included), `sort(arr)`, `reverse(arr or string)`, `join(arr, sep)` |
 | Higher-order | `map(arr, f)`, `filter(arr, f)` (items where `f(item)` is truthy), `reduce(arr, f, initial)` (`f(acc, item)`, left to right) |
 | Files | `read_file(path)`, `write_file(path, content)` |
 
 `sort` and `reverse` return a new array and leave the original unchanged. `int("3.7")` gives `3`;
 converting text that isn't a number raises an error you can `catch`.
+
+## Math and engineering
+
+Four built-in modules make math and engineering problems short to write. Load one with
+`import "name"` (no `.bl`); it becomes an object whose functions you call with a dot.
+They are pure Python (no extra installs) and work on both engines.
+
+```
+import "math"
+import "solve"
+
+show(math.sqrt(2), math.sin(math.pi / 6))            # 1.4142135623730951 0.5
+show(solve.integrate(fn(x) => x ** 2, 0, 3))         # 9.0
+```
+
+**math** - angles are in **radians**; convert with `math.deg(r)` and `math.rad(d)`.
+
+```
+show(math.deg(math.atan(1)), math.linspace(0, 1, 5))  # 45.0 [0.0, 0.25, 0.5, 0.75, 1.0]
+```
+
+**Complex numbers** - write them with `math.j` (or `math.complex(re, im)`); `+ - * / **` just work.
+
+```
+mem z = 4 + 3 * math.j
+show(z * 2, math.mag(z), math.phase_deg(z))           # 8+6j 5.0 36.8698976458
+show(math.polar(10, 30), round(z / 3, 2))              # 8.66025403784+5j 1.33+1j
+```
+
+**solve** - equations, roots, linear systems, derivatives, integrals and differential equations.
+
+```
+show(solve.quadratic(1, 2, 5))                         # [-1+2j, -1-2j]
+show(solve.root(fn(x) => x ** 3 - 2 * x - 5, 2, 3))    # 2.09455148154
+show(solve.linear([[2, 1], [1, 3]], [3, 5]))           # [0.8, 1.4]   (2x + y = 3, x + 3y = 5)
+show(solve.diff(fn(x) => x ** 3, 2))                   # 12.0
+
+// Newton's cooling: dT/dt = -0.1 (T - 20), starting at 90 degrees, for 30 minutes
+mem cooling = solve.ode(fn(t, T) => -0.1 * (T - 20), 90, 0, 30, 300)
+show(cooling.y[300])                                   # 23.4850947866
+```
+
+**stats** - `variance` and `std` are *population* statistics (divide by n); pass `true` as a
+second argument for the *sample* versions (divide by n - 1).
+
+```
+import "stats"
+mem marks = [62, 75, 75, 81, 90]
+show(stats.mean(marks), stats.median(marks), stats.std(marks))   # 76.6 75 9.13454979734
+show(stats.fit_line([1, 2, 3, 4], [2.1, 3.9, 6.2, 7.8]))         # {'slope': 1.94, 'intercept': 0.15, 'r2': 0.995661375661}
+```
+
+**matrix** - a matrix is an array of rows, a vector is a plain array. Functions never change their inputs.
+
+```
+import "matrix"
+mem A = [[2, 1], [1, 3]]
+show(matrix.det(A), matrix.inverse(A))                 # 5 [[0.6, -0.2], [-0.2, 0.4]]
+show(matrix.mul(A, [1, 2]), matrix.cross([1, 0, 0], [0, 1, 0]))   # [4, 7] [0, 0, 1]
+```
+
+**Example: an AC circuit.** A 100 ohm resistor, 0.5 H inductor and 20 uF capacitor in series on 230 V, 50 Hz:
+
+```
+import "math"
+mem w = 2 * math.pi * 50
+mem Z = 100 + math.j * w * 0.5 + 1 / (math.j * w * 0.00002)
+mem I = 230 / Z
+show("Z =", round(Z, 2), "ohm")                                        # Z = 100-2.08j ohm
+show("I =", round(math.mag(I), 3), "A at", round(math.phase_deg(I), 2), "deg")   # I = 2.3 A at 1.19 deg
+```
+
+| Module | Functions |
+| --- | --- |
+| `math` | `pi`, `e`, `tau`, `inf`, `sqrt`, `cbrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `exp`, `log(x)` (natural) / `log(x, base)`, `log10`, `log2`, `floor`, `ceil`, `deg(rad)`, `rad(deg)`, `hypot(a, b, ...)`, `factorial(n)`, `gcd(a, b, ...)`, `lcm(a, b, ...)`, `linspace(start, stop, n)` (includes both ends), `clamp(x, low, high)` |
+| complex (in `math`) | `j`, `complex(re, im)`, `re(z)`, `im(z)`, `mag(z)`, `phase(z)` (radians), `phase_deg(z)`, `polar(mag, angle_deg)`, `conj(z)`, `csqrt(x)` (square root that allows negatives); `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh` also accept complex numbers |
+| `solve` | `quadratic(a, b, c)` (array of real or complex roots), `root(f, a, b)` (root between a and b, where f changes sign) / `root(f, guess)`, `linear(A, b)` (solves A x = b), `diff(f, x)` (derivative), `integrate(f, a, b)`, `ode(f, y0, t0, t1, steps)` (dy/dt = f(t, y); returns `{"t": [...], "y": [...]}`; y0 may be an array for a system of equations) |
+| `stats` | `sum`, `mean`, `median`, `mode` (smallest value on a tie), `variance(data)` / `variance(data, true)`, `std(data)` / `std(data, true)`, `min`, `max`, `range`, `percentile(data, p)` (p from 0 to 100), `correlation(x, y)`, `fit_line(x, y)` (least squares: `{"slope", "intercept", "r2"}`) |
+| `matrix` | `identity(n)`, `zeros(rows, cols)`, `add(a, b)`, `sub(a, b)`, `scale(m, k)`, `mul(a, b)` (matrix x matrix, matrix x vector, vector x matrix), `transpose(m)`, `det(m)`, `inverse(m)`, `dot(u, v)`, `cross(u, v)` (3-vectors), `norm(v)` (length), `shape(m)` |
+
+*   **Rounding:** results of approximate methods (`root`, `diff`, `integrate`, `ode`, `linear`, `inverse`, stats,
+    `sin`/`cos`/`tan`, `deg`, `polar`, ...) are rounded to 12 significant digits (`diff` to 10), which hides
+    floating-point noise: `solve.integrate(fn(x) => x ** 2, 0, 3)` is `9.0`, not `8.999999999999998`.
+*   **Complex numbers** print as `4+3j`; `type(z)` is `"complex"`, `abs(z)` is the magnitude and `round(z, 2)`
+    rounds both parts. They cannot be compared with `<` or `>`. `math.sqrt(-4)` is an error; use `math.csqrt(-4)` (`0+2j`).
+*   **Errors** are specific and can be caught, e.g. `solve.linear(): the matrix has 3 rows but b has 2 values.`
+*   **Limits:** `integrate` needs finite limits and a function defined at both ends (it evaluates them);
+    `ode` uses fixed-step RK4, so add steps for fast-changing solutions; `diff` gives the first derivative only.
 
 ## Errors: try, catch and throw
 

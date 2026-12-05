@@ -17,7 +17,7 @@ import importlib
 import os
 import threading
 
-MODULE_NAMES = ()  # e.g. ("math", "plot"); each needs stdlib/<name>.py
+MODULE_NAMES = ("math", "solve", "stats", "matrix")  # each needs stdlib/<name>.py
 
 
 class ModuleContext:

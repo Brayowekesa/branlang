@@ -5,6 +5,8 @@
 #   is_callable(value) says whether call() can run value
 import math
 
+from stdlib._complex import format_complex
+
 
 def type_name(value):
     """The BranLang type of a value, as returned by type()."""
@@ -12,6 +14,7 @@ def type_name(value):
     if isinstance(value, bool): return "bool"
     if isinstance(value, int): return "int"
     if isinstance(value, float): return "float"
+    if isinstance(value, complex): return "complex"
     if isinstance(value, str): return "string"
     if isinstance(value, list): return "array"
     if isinstance(value, dict): return "object"
@@ -60,6 +63,7 @@ def make_builtins(Error, call, is_callable):
     # ---- type conversion ---------------------------------------------
     def _str(args):
         if len(args) != 1: raise Error("str() takes exactly one argument.")
+        if isinstance(args[0], complex): return format_complex(args[0])  # 4+3j, not (4+3j)
         return str(args[0])
 
     def _int(args):
@@ -88,8 +92,9 @@ def make_builtins(Error, call, is_callable):
 
     # ---- numbers -------------------------------------------------------
     def _abs(args):
-        if len(args) != 1 or not is_number(args[0]): raise Error("abs() takes one number.")
-        return abs(args[0])
+        if len(args) != 1 or not (is_number(args[0]) or isinstance(args[0], complex)):
+            raise Error("abs() takes one number.")
+        return abs(args[0])  # for a complex number: its magnitude
 
     # ---- arrays --------------------------------------------------------
     def _range(args):
