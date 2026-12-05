@@ -1,0 +1,4 @@
+// People coming from Python type while
+mem n = 0
+while (n < 3):
+  n += 1

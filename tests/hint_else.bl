@@ -1,0 +1,6 @@
+// if/else instead of when/otherwise
+mem x = 2
+when x > 5:
+  show("big")
+else:
+  show("small")

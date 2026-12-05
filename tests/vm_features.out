@@ -21,7 +21,7 @@ before
 caught: Division by zero.
 caught: Array index out of bounds: 5
 attempts 2
-caught: Undefined variable 'undefined_thing'.
+caught: Undefined variable 'undefined_thing'. Declare it first with: mem undefined_thing = ...
 --- const ---
 caught: Cannot assign to constant 'LIMIT'.
 LIMIT 3

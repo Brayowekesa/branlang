@@ -17,6 +17,46 @@ class Thrown:
 class InterpreterThrown(Thrown, InterpreterError): pass
 class VMThrown(Thrown, VMError): pass
 
+# ---- hints for people coming from other languages -----------------------
+# Words from Python, JavaScript or MATLAB that are not BranLang. The parser and
+# both engines use these to point at the BranLang way instead of a bare error.
+_DECLARE_HINT = "Variables are declared with 'mem', like: mem x = 5"
+FOREIGN_KEYWORD_HINTS = {
+    "let": _DECLARE_HINT, "var": _DECLARE_HINT, "val": _DECLARE_HINT,
+    "if": "Conditions use 'when', like: when x > 0:",
+    "elif": "Use 'otherwise when', like: otherwise when x < 0:",
+    "elseif": "Use 'otherwise when', like: otherwise when x < 0:",
+    "else": "Use 'otherwise', like: otherwise:",
+    "while": "Loops with a condition use 'loop', like: loop (x < 5):",
+    "def": "Functions start with 'fn', like: fn area(r):",
+    "function": "Functions start with 'fn', like: fn area(r):",
+    "func": "Functions start with 'fn', like: fn area(r):",
+}
+_PRINT_WORDS = {"print", "println", "printf", "console", "echo", "puts", "disp", "fprintf"}
+
+
+def foreign_keyword_message(word, next_name=None):
+    """Error text for a statement that starts with another language's keyword.
+    next_name is the name after it, so `let total = 0` suggests `mem total = ...`."""
+    hint = FOREIGN_KEYWORD_HINTS[word]
+    if hint is _DECLARE_HINT and next_name:
+        hint = f"Variables are declared with 'mem', like: mem {next_name} = ..."
+    return f"'{word}' is not a BranLang keyword. {hint}"
+
+
+def undefined_variable_message(name):
+    """Error text for reading a name that doesn't exist."""
+    message = f"Undefined variable '{name}'."
+    if name in _PRINT_WORDS:
+        message += " To print something, use show(...), like: show(\"hi\")"
+    return message
+
+
+def undeclared_assignment_message(name):
+    """Error text for `x = value` when x was never declared with mem."""
+    return f"Undefined variable '{name}'. Declare it first with: mem {name} = ..."
+
+
 # ---- error locations and messages ---------------------------------------
 # Python errors that BranLang code can trigger (e.g. "a" - 1, 5 % 0, sqrt(-1)).
 # Both engines turn them into BranLang errors, so try/catch can handle them.

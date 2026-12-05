@@ -47,12 +47,12 @@ chart download (SVG/PNG), cheat sheet. Golden tests on both engines, reference c
 fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 
 ### M2. Stabilise Core (next)
-- Continuous integration: the test suite on Python 3.11, 3.12 and 3.13, both engines, on every push and PR.
 - Repository clean-up: remove or move stray files in the root (`alltest.dl`, `mini.bl`, `demo.bl`, `my_utils.bl`,
   `my_test_file.txt`, the empty `python` and `pre-push` files) and stop tracking generated files.
-- Friendlier first-contact errors: people coming from other languages type `let x = 5`, `if x > 0:` or
-  `while x < 5:`, and today get "Standalone expressions are not allowed". These should suggest `mem x = 5`,
-  `when x > 0:` and `loop (x < 5):`. Messages change only; the syntax stays the same.
+- Continuous integration — done (2026-12-05).
+- Friendlier first-contact errors — done (2026-12-05). `let`/`var`, `if`/`elif`/`else`, `while`, `def`/`function`,
+  `print`/`console.log` and assigning to an undeclared name now suggest the BranLang word. Only the messages
+  changed; the syntax is the same, and these words still work as ordinary names.
 - A written language reference: every statement, operator and built-in, generated where possible from `stdlib/reference.py`.
 - Freeze the Core language surface for the first versioned release; after this, syntax changes need a decision-log entry.
 

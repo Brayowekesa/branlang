@@ -2,6 +2,7 @@
 from natives import make_builtins, type_name, not_callable_message
 import stdlib
 from common import BranError, VMError, CompileError, VMThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
+from common import undefined_variable_message, undeclared_assignment_message
 from bytecode import Op, NativeFunction, Closure, Upvalue
 from compiler import Compiler
 
@@ -321,12 +322,12 @@ class VM:
                 elif op == GET_GLOBAL:
                     name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     if name not in globals_:
-                        raise VMError(f"Undefined variable '{name}'.")
+                        raise VMError(undefined_variable_message(name))
                     stack.append(globals_[name])
                 elif op == SET_GLOBAL:
                     name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     if name not in globals_:
-                        raise VMError(f"Undefined variable '{name}'.")
+                        raise VMError(undeclared_assignment_message(name))
                     if name in self.const_globals:
                         raise VMError(f"Cannot assign to constant '{name}'.")
                     globals_[name] = stack[-1]

@@ -228,6 +228,17 @@ BranLang Error (line 2 in my_utils.bl): Undefined variable 'x'.
 
 Mistakes such as `"a" - 1` or `5 % 0` are ordinary BranLang errors, so `try`/`catch` can handle them.
 
+If you type a word from another language, the error tells you the BranLang word to use instead:
+
+| You typed | BranLang says |
+|---|---|
+| `let total = 0` (or `var`) | use `mem total = ...` |
+| `x = 5` without declaring `x` | declare it first with `mem x = ...` |
+| `if` / `elif` / `else` | use `when` / `otherwise when` / `otherwise` |
+| `while x < 5:` | use `loop (x < 5):` |
+| `def` / `function` | use `fn` |
+| `print(...)` / `console.log(...)` | use `show(...)` |
+
 ## Strings
 
 ```

@@ -1,6 +1,6 @@
 # parser_ast.py
 from lexer import Lexer, TokenType, Token
-from common import ParserError, BranError, note_location
+from common import ParserError, BranError, note_location, FOREIGN_KEYWORD_HINTS, foreign_keyword_message
 
 class AST: pass
 class BinOp(AST):
@@ -153,9 +153,27 @@ class Parser:
         if token_type == TokenType.STATIC: return self.static_method()
         if token_type == TokenType.RETURN: self.eat(TokenType.RETURN); return Return(self.expression())
         if token_type == TokenType.THROW: self.eat(TokenType.THROW); return Throw(self.expression())
-        expr = self.expression()
+        start = self.pos
+        try:
+            expr = self.expression()
+        except ParserError:
+            self.foreign_keyword_hint(start)
+            raise
+        # `while (x < 5):` parses as a call followed by ':', which is never valid.
+        if isinstance(expr, FnCall) and self.current_token.type == TokenType.COLON:
+            self.foreign_keyword_hint(start)
         if isinstance(expr, (VarAssign, MemberAssign, MemberCompoundAssign, FnCall)): return expr
+        self.foreign_keyword_hint(start)
         self.error("Invalid statement. Standalone expressions are not allowed.")
+
+    def foreign_keyword_hint(self, start):
+        """A statement that failed to parse and starts with `if`, `let`, `while`, `def`...
+        gets an error that names the BranLang word to use instead."""
+        token = self.tokens[start]
+        if token.type == TokenType.ID and token.value in FOREIGN_KEYWORD_HINTS:
+            after = self.tokens[start + 1] if start + 1 < len(self.tokens) else None
+            next_name = after.value if after is not None and after.type == TokenType.ID else None
+            raise note_location(ParserError(foreign_keyword_message(token.value, next_name)), token.line, self.file)
 
     def try_statement(self):
         self.eat(TokenType.TRY)

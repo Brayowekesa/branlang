@@ -2,6 +2,7 @@
 from lexer import Lexer, TokenType
 from parser_ast import Parser, VarAccess, MemberAccess
 from common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
+from common import undefined_variable_message, undeclared_assignment_message
 from natives import make_builtins, not_callable_message
 from parser_ast import callee_label
 import stdlib
@@ -21,12 +22,12 @@ class Environment:
             if is_constant: raise InterpreterError(f"Cannot assign to constant '{name}'.")
             self.values[name] = (value, False); return
         if self.enclosing is not None: self.enclosing.assign(name, value); return
-        raise InterpreterError(f"Undefined variable '{name}'.")
+        raise InterpreterError(undeclared_assignment_message(name))
     def get(self, name):
         if name in self.values:
             val, _ = self.values[name]; return val
         if self.enclosing is not None: return self.enclosing.get(name)
-        raise InterpreterError(f"Undefined variable '{name}'.")
+        raise InterpreterError(undefined_variable_message(name))
 
 class Callable:
     def __call__(self, interpreter, arguments): raise NotImplementedError
