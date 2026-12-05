@@ -1,0 +1,10 @@
+// Module members not exercised by the other tests (tests/check_reference.py lists them).
+import "math"
+
+show(math.tau == 2 * math.pi, math.inf > 10 ** 300, -math.inf < 0, type(math.inf))
+show(math.acos(1), math.acos(0) == math.pi / 2, math.degrees(math.acos(0.5)))
+show(math.atan(0), math.atan(1) * 4 == math.pi, math.degrees(math.atan(1)))
+try:
+    math.acos(2)
+catch e:
+    show(e)

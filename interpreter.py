@@ -1,8 +1,10 @@
 # interpreter.py
-import math
 from lexer import Lexer, TokenType
 from parser_ast import Parser, VarAccess, MemberAccess
-from common import InterpreterError, BranError
+from common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
+from natives import make_builtins, not_callable_message
+from parser_ast import callee_label
+import stdlib
 
 class ReturnValue(Exception):
     def __init__(self, value): self.value = value
@@ -60,48 +62,25 @@ class Interpreter:
         self._stdin_index = 0
         self._define_builtins()
     def _define_builtins(self):
-        def define_native(name, fn): self.globals.define(name, BuiltInFunction(name, fn), is_constant=True)
-        # Math functions
-        define_native("sqrt", lambda args: math.sqrt(args[0]))
-        define_native("pow", lambda args: math.pow(args[0], args[1]))
-        define_native("max", lambda args: max(args[0] if len(args) == 1 and isinstance(args[0], list) else args))
-        define_native("min", lambda args: min(args[0] if len(args) == 1 and isinstance(args[0], list) else args))
-        define_native("round", lambda args: round(args[0], args[1] if len(args) > 1 else 0))
-        # Array, string, and file functions
-        define_native("len", self._len); define_native("push", self._push); define_native("pop", self._pop)
-        define_native("read_file", self._read_file); define_native("write_file", self._write_file)
-    def _len(self, args):
-        if len(args) != 1: raise InterpreterError("len() takes exactly one argument.")
-        if isinstance(args[0], (list, str, dict)): return len(args[0])
-        raise InterpreterError("len() only works on arrays, strings, and objects.")
-    def _push(self, args):
-        if len(args) != 2: raise InterpreterError("push() takes two arguments: an array and an item.")
-        if not isinstance(args[0], list): raise InterpreterError("First argument to push() must be an array.")
-        args[0].append(args[1]); return None
-    def _pop(self, args):
-        if len(args) != 1: raise InterpreterError("pop() takes exactly one argument.")
-        if not isinstance(args[0], list): raise InterpreterError("Argument to pop() must be an array.")
-        if not args[0]: raise InterpreterError("Cannot pop from an empty array.")
-        return args[0].pop()
-    def _read_file(self, args):
-        if len(args) != 1 or not isinstance(args[0], str): raise InterpreterError("read_file() takes one string argument: a filepath.")
-        try:
-            with open(args[0], 'r', encoding='utf-8') as f: return f.read()
-        except FileNotFoundError: raise InterpreterError(f"File not found: '{args[0]}'")
-        except Exception as e: raise InterpreterError(f"Error reading file '{args[0]}': {e}")
-    def _write_file(self, args):
-        if len(args) != 2 or not isinstance(args[0], str): raise InterpreterError("write_file() takes two arguments: a filepath and content.")
-        try:
-            with open(args[0], 'w', encoding='utf-8') as f: f.write(str(args[1]))
-            return None
-        except Exception as e: raise InterpreterError(f"Error writing to file '{args[0]}': {e}")
+        call = lambda fn, args: fn(self, args)  # hook for map/filter/reduce and stdlib modules
+        is_callable = lambda value: isinstance(value, Callable)
+        self._hooks = (call, is_callable)
+        for name, fn in make_builtins(InterpreterError, call, is_callable).items():
+            self.globals.define(name, BuiltInFunction(name, fn), is_constant=True)
     def interpret(self, tree):
         try: return self.execute_block(tree, self.globals)
         except ReturnValue: raise InterpreterError("Return statement used outside of a function.")
     def execute_block(self, block_node, environment):
         previous_env = self.globals; self.globals = environment; last_value = None
         try:
-            for statement in block_node.statements: last_value = self.visit(statement)
+            for statement in block_node.statements:
+                try:
+                    last_value = self.visit(statement)
+                except BranError as e:
+                    raise note_location(e, getattr(statement, 'line', None), getattr(statement, 'file', None))
+                except PYTHON_RUNTIME_ERRORS as e:
+                    raise note_location(InterpreterError(from_python_error(e)), getattr(statement, 'line', None),
+                                        getattr(statement, 'file', None)) from None
         finally: self.globals = previous_env
         return last_value
     def visit(self, node):
@@ -113,7 +92,8 @@ class Interpreter:
         raise InterpreterError(f'No visit_{type(node).__name__} method')
     def visit_Block(self, node): return self.execute_block(node, Environment(enclosing=self.globals))
     def visit_BinOp(self, node):
-        left, right = self.visit(node.left), self.visit(node.right); op = node.op.type
+        return self._binary(node.op.type, self.visit(node.left), self.visit(node.right))
+    def _binary(self, op, left, right):
         if op == TokenType.PLUS:
             if isinstance(left, str) or isinstance(right, str): return str(left) + str(right)
             if isinstance(left, list) and isinstance(right, list): return left + right
@@ -148,19 +128,28 @@ class Interpreter:
     def visit_ArrayLiteral(self, node): return [self.visit(elem) for elem in node.elements]
     def visit_ObjectLiteral(self, node): return {key: self.visit(value_node) for key, value_node in node.pairs.items()}
     def visit_MemberAccess(self, node):
-        callee = self.visit(node.callee); key = self.visit(node.member)
+        return self._get_member(self.visit(node.callee), self.visit(node.member))
+    def _get_member(self, callee, key):
         if isinstance(callee, list):
             if not isinstance(key, int): raise InterpreterError("Array index must be an integer.")
             if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {key}")
             return callee[key]
         if isinstance(callee, dict):
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
+            if isinstance(callee, stdlib.Module) and key not in callee:
+                raise InterpreterError(callee.missing_member_message(key))
             return callee.get(key)
         if isinstance(callee, str):
             return BoundMethod(callee, key)
         raise InterpreterError("Can only access members of arrays, objects, and strings.")
     def visit_MemberAssign(self, node):
-        callee = self.visit(node.callee); key = self.visit(node.member); value = self.visit(node.value)
+        callee = self.visit(node.callee); key = self.visit(node.member)
+        return self._set_member(callee, key, self.visit(node.value))
+    def visit_MemberCompoundAssign(self, node):
+        callee = self.visit(node.callee); key = self.visit(node.member)
+        current = self._get_member(callee, key)
+        return self._set_member(callee, key, self._binary(node.op.type, current, self.visit(node.value)))
+    def _set_member(self, callee, key, value):
         if isinstance(callee, dict):
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
             callee[key] = value; return value
@@ -215,6 +204,7 @@ class Interpreter:
             except ContinueException: i += step; continue
             except BreakException: break
             i += step
+    def visit_Lambda(self, node): return BranFunction(node, self.globals)  # fn(params) => expr
     def visit_FnDef(self, node):
         function = BranFunction(node, self.globals); self.globals.define(node.name_node.name, function)
     def _call_string_method(self, string_obj, method_name, args):
@@ -232,19 +222,27 @@ class Interpreter:
     def visit_FnCall(self, node):
         callee = self.visit(node.callee); arguments = [self.visit(arg) for arg in node.args]
         if isinstance(callee, Callable): return callee(self, arguments)
-        callee_name = getattr(node.callee, 'name', 'expression'); raise InterpreterError(f"'{callee_name}' is not a callable function.")
+        raise InterpreterError(not_callable_message(callee_label(node.callee), callee))
     def visit_TryCatch(self, node):
         try:
             return self.visit(node.try_block)
         except InterpreterError as e:
             catch_env = Environment(enclosing=self.globals)
-            error_message = str(e)
-            catch_env.define(node.error_var_node.name, error_message)
+            # A thrown value reaches catch unchanged; built-in errors arrive as their message.
+            caught = e.value if isinstance(e, InterpreterThrown) else str(e)
+            catch_env.define(node.error_var_node.name, caught)
             return self.execute_block(node.catch_block, catch_env)
+    def visit_Throw(self, node): raise InterpreterThrown(self.visit(node.expr))
     def visit_BreakNode(self, node): raise BreakException()
     def visit_ContinueNode(self, node): raise ContinueException()
     def visit_ImportNode(self, node):
         filename = node.filename
+        if stdlib.is_builtin_module(filename):  # import "math": one global object named math
+            members = stdlib.load(filename, InterpreterError, *self._hooks)
+            module = stdlib.Module(filename, {key: BuiltInFunction(f"{filename}.{key}", value) if callable(value) else value
+                                              for key, value in members.items()})
+            self.globals.define(filename, module, is_constant=True)
+            return
         if filename in self._module_cache:
             env = self._module_cache[filename]
         else:
@@ -257,8 +255,11 @@ class Interpreter:
             module_interpreter._stdin_lines = self._stdin_lines
             module_interpreter._stdin_index = self._stdin_index
             
-            lexer = Lexer(code); tokens = lexer.get_tokens(); parser = Parser(tokens); ast = parser.parse()
-            module_interpreter.interpret(ast)
+            try:
+                lexer = Lexer(code); tokens = lexer.get_tokens(); parser = Parser(tokens, file=filename); ast = parser.parse()
+                module_interpreter.interpret(ast)
+            except BranError as e:
+                raise note_location(e, file=filename)
             env = module_interpreter.globals
             self._module_cache[filename] = env
         for name, (value, is_const) in env.values.items():

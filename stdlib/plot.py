@@ -1,0 +1,468 @@
+# stdlib/plot.py - simple charts as SVG, no extra libraries needed.
+#
+#   import "plot"
+#   plot.func(fn(x) => x * x, -3, 3, "x squared")
+#   plot.title("A parabola")
+#   plot.show()            # command line: saves plot1.svg; web IDE: shows the chart
+#
+# Everything draws onto one "current figure". show() or save() finishes it and
+# starts a fresh one; clear() throws it away.
+import math
+import os
+from html import escape
+
+import stdlib
+from natives import type_name
+
+WIDTH, HEIGHT = 640, 420
+SAMPLES = 200  # plot.func evaluates the function at SAMPLES + 1 evenly spaced x values
+
+# Categorical colours, always used in this order (validated for colour-blind separation).
+COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647")
+INK, INK_SOFT = "#191919", "#666666"
+GRID, AXIS, ZERO = "#e7e7e7", "#c2c2c2", "#9a9a9a"
+FONT = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+
+
+def _is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _is_finite_number(v):
+    return _is_number(v) and math.isfinite(v)
+
+
+def _x(text):
+    """Escape user text for XML (attributes and element content)."""
+    return escape(str(text), quote=True)
+
+
+def _num_text(v):
+    """How a data value (e.g. a bar label) reads, matching BranLang's own show()."""
+    return str(v)
+
+
+# ---- axis ticks ---------------------------------------------------------------
+def _nice_step(span, target):
+    """A 1, 2 or 5 times a power of ten step giving about `target` intervals."""
+    raw = span / max(target, 1)
+    power = 10 ** math.floor(math.log10(raw))
+    for m in (1, 2, 5, 10):
+        if raw <= m * power * 1.0000001:
+            return m * power
+    return 10 * power
+
+
+def _pad_flat(lo, hi):
+    """Give a zero-width range (one point, or all values equal) some room."""
+    if hi > lo:
+        return lo, hi
+    pad = abs(lo) * 0.1 if lo != 0 else 1.0
+    return lo - pad, hi + pad
+
+
+def _ticks(lo, hi, target, snap):
+    """(axis_lo, axis_hi, ticks, step). With snap the axis grows to whole steps."""
+    lo, hi = _pad_flat(lo, hi)
+    step = _nice_step(hi - lo, target)
+    if snap:
+        lo = math.floor(lo / step + 1e-9) * step
+        hi = math.ceil(hi / step - 1e-9) * step
+    first = math.ceil(lo / step - 1e-9)
+    ticks = []
+    k = first
+    while k * step <= hi + step * 1e-9:
+        ticks.append(k * step)
+        k += 1
+    return lo, hi, ticks, step
+
+
+def _tick_text(v, step):
+    if v == 0 or abs(v) < step * 1e-9:
+        return "0"
+    big = max(abs(v), step)
+    if big >= 1e6 or step < 1e-4:
+        text = f"{v:.3g}"
+        return text.replace("e+0", "e").replace("e+", "e").replace("e-0", "e-")
+    decimals = max(0, -math.floor(math.log10(step) + 1e-9))
+    return f"{v:.{decimals}f}"
+
+
+def _text_width(text, size=12):
+    """Rough rendered width of text in px (no font metrics available)."""
+    return len(str(text)) * size * 0.58
+
+
+# ---- figure state ---------------------------------------------------------------
+class Figure:
+    def __init__(self):
+        self.series = []  # dicts: kind ('line' | 'scatter' | 'bar'), label, ...
+        self.title = self.xlabel = self.ylabel = None
+        self.grid = True
+
+    def kinds(self):
+        return {s["kind"] for s in self.series}
+
+
+def build(ctx):
+    Error = ctx.Error
+    state = {"figure": Figure()}
+
+    def fig():
+        return state["figure"]
+
+    # ---- argument checks ----
+    def check_count(name, args, low, high, usage):
+        if not low <= len(args) <= high:
+            raise Error(f"plot.{name}() takes {usage}.")
+
+    def text_arg(name, value, what):
+        if isinstance(value, str):
+            return value
+        if _is_number(value):
+            return _num_text(value)
+        raise Error(f"plot.{name}(): the {what} must be a string, not {type_name(value)}.")
+
+    def numbers(name, value, what):
+        if not isinstance(value, list):
+            raise Error(f"plot.{name}(): {what} must be an array of numbers, not {type_name(value)}.")
+        for i, v in enumerate(value):
+            if not _is_number(v):
+                raise Error(f"plot.{name}(): {what}[{i}] is {type_name(v)} '{v}', but every item must be a number.")
+            if not math.isfinite(v):
+                raise Error(f"plot.{name}(): {what}[{i}] is {v}; plots need finite numbers.")
+        return [float(v) for v in value]
+
+    def xy(name, args):
+        check_count(name, args, 2, 3, "an x array, a y array and an optional label: "
+                                      f"plot.{name}(x, y) or plot.{name}(x, y, \"label\")")
+        xs, ys = numbers(name, args[0], "x"), numbers(name, args[1], "y")
+        if len(xs) != len(ys):
+            raise Error(f"plot.{name}(): x has {len(xs)} values but y has {len(ys)}; they must be the same length.")
+        if not xs:
+            raise Error(f"plot.{name}(): the arrays are empty, so there is nothing to draw.")
+        label = text_arg(name, args[2], "label") if len(args) == 3 and args[2] is not None else None
+        return xs, ys, label
+
+    def add(name, series):
+        kinds = fig().kinds()
+        if kinds and (("bar" in kinds) != (series["kind"] == "bar")):
+            raise Error(f"plot.{name}(): a bar chart can't share a figure with lines or points. "
+                        "Call plot.show() (or plot.clear()) first to start a new figure.")
+        if len(fig().series) >= len(COLORS):
+            raise Error(f"plot.{name}(): a figure can hold at most {len(COLORS)} series.")
+        fig().series.append(series)
+
+    # ---- plotting functions ----
+    def line(args):
+        xs, ys, label = xy("line", args)
+        add("line", {"kind": "line", "segments": [list(zip(xs, ys))], "label": label})
+
+    def scatter(args):
+        xs, ys, label = xy("scatter", args)
+        add("scatter", {"kind": "scatter", "points": list(zip(xs, ys)), "label": label})
+
+    def bar(args):
+        check_count("bar", args, 2, 3, "an array of labels, an array of values and an optional series label: "
+                                       "plot.bar(labels, values)")
+        labels, raw_values = args[0], args[1]
+        if not isinstance(labels, list):
+            raise Error(f"plot.bar(): labels must be an array, not {type_name(labels)}.")
+        names = [text_arg("bar", v, f"label at position {i}") for i, v in enumerate(labels)]
+        values = numbers("bar", raw_values, "values")
+        if len(names) != len(values):
+            raise Error(f"plot.bar(): got {len(names)} label(s) but {len(values)} value(s); there must be one value per label.")
+        if not names:
+            raise Error("plot.bar(): the arrays are empty, so there is nothing to draw.")
+        for s in fig().series:
+            if s["kind"] == "bar" and s["categories"] != names:
+                raise Error("plot.bar(): every bar series in one figure needs the same labels in the same order.")
+        label = text_arg("bar", args[2], "series label") if len(args) == 3 and args[2] is not None else None
+        add("bar", {"kind": "bar", "categories": names, "values": values, "label": label})
+
+    def func(args):
+        check_count("func", args, 3, 4, "a function, xmin, xmax and an optional label: "
+                                        "plot.func(fn(x) => x * x, -5, 5)")
+        f, xmin, xmax = args[0], args[1], args[2]
+        if not ctx.is_callable(f):
+            raise Error(f"plot.func(): the first argument must be a function, not {type_name(f)}.")
+        if not (_is_finite_number(xmin) and _is_finite_number(xmax)):
+            raise Error("plot.func(): xmin and xmax must be numbers.")
+        if not xmin < xmax:
+            raise Error(f"plot.func(): xmin ({xmin}) must be smaller than xmax ({xmax}).")
+        label = text_arg("func", args[3], "label") if len(args) == 4 and args[3] is not None else None
+        segments, current, first_problem = [], [], None
+        for i in range(SAMPLES + 1):
+            x = xmin + (xmax - xmin) * i / SAMPLES
+            try:
+                y = ctx.call(f, [x])
+                ok = _is_finite_number(y)
+                if not ok and first_problem is None:
+                    first_problem = f"it returned {type_name(y)} '{y}' at x = {x:g}"
+            except Exception as e:  # a point the function can't handle: leave a gap
+                ok = False
+                if first_problem is None:
+                    first_problem = f"at x = {x:g}: {e}"
+            if ok:
+                current.append((float(x), float(y)))
+            elif current:
+                segments.append(current)
+                current = []
+        if current:
+            segments.append(current)
+        if not segments:
+            raise Error(f"plot.func(): the function gave no numbers between {xmin} and {xmax} ({first_problem}).")
+        add("func", {"kind": "line", "segments": segments, "label": label})
+
+    def setter(name, key):
+        def set_text(args):
+            check_count(name, args, 1, 1, f"one string: plot.{name}(\"text\")")
+            setattr(fig(), key, None if args[0] is None else text_arg(name, args[0], "text"))
+        return set_text
+
+    def grid(args):
+        check_count("grid", args, 0, 1, "true or false: plot.grid(false)")
+        if args and not isinstance(args[0], bool):
+            raise Error(f"plot.grid() takes true or false, not {type_name(args[0])}.")
+        fig().grid = args[0] if args else True
+
+    # ---- finishing a figure ----
+    def finished_svg(name):
+        if not fig().series:
+            raise Error(f"plot.{name}(): there is nothing to {name} yet. Draw something first with "
+                        "plot.line, plot.scatter, plot.bar or plot.func.")
+        svg = render(fig())
+        state["figure"] = Figure()
+        return svg
+
+    def show(args):
+        check_count("show", args, 0, 0, "no arguments")
+        where = stdlib.emit_figure(finished_svg("show"))
+        if where is not None:
+            print(f"Plot saved to {where}")
+
+    def save(args):
+        check_count("save", args, 1, 1, "one file name ending in .svg: plot.save(\"chart.svg\")")
+        filename = args[0]
+        if not isinstance(filename, str) or not filename.strip():
+            raise Error("plot.save() takes a file name ending in .svg, e.g. plot.save(\"chart.svg\").")
+        if os.path.splitext(filename)[1].lower() != ".svg":
+            raise Error(f"plot.save(): '{filename}' must end in .svg (plots are saved as SVG images).")
+        svg = finished_svg("save")
+        try:
+            stdlib.emit_figure(svg, filename)
+        except OSError as e:
+            raise Error(f"plot.save(): could not write '{filename}': {e.strerror or e}.")
+        print(f"Plot saved to {filename}")
+        if stdlib.is_capturing():  # web IDE: show it too
+            stdlib.emit_figure(svg)
+
+    def clear(args):
+        check_count("clear", args, 0, 0, "no arguments")
+        state["figure"] = Figure()
+
+    return {
+        "line": line, "scatter": scatter, "bar": bar, "func": func,
+        "title": setter("title", "title"), "xlabel": setter("xlabel", "xlabel"),
+        "ylabel": setter("ylabel", "ylabel"), "grid": grid,
+        "show": show, "save": save, "clear": clear,
+    }
+
+
+# ---- drawing ----------------------------------------------------------------------
+def _f(v):
+    """Compact coordinate text."""
+    return f"{v:.2f}".rstrip("0").rstrip(".")
+
+
+def render(figure):
+    """The figure as a standalone SVG document."""
+    series = figure.series
+    is_bar = series[0]["kind"] == "bar"
+    out = []
+
+    # Data ranges.
+    if is_bar:
+        categories = series[0]["categories"]
+        all_y = [v for s in series for v in s["values"]] + [0.0]
+        ylo, yhi, yticks, ystep = _ticks(min(all_y), max(all_y), 6, snap=True)
+    else:
+        pts = [p for s in series for seg in s.get("segments", [s.get("points")]) for p in seg]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        ylo, yhi, yticks, ystep = _ticks(min(ys), max(ys), 6, snap=True)
+        # Leave a little room so a line or point at the very top/bottom isn't hidden by the frame.
+        margin = (yhi - ylo) * 0.04
+        if min(ys) - ylo < margin * 0.5: ylo -= margin
+        if yhi - max(ys) < margin * 0.5: yhi += margin
+        only_lines = all(s["kind"] == "line" for s in series)
+        xmin, xmax = min(xs), max(xs)
+        data_crosses_x0 = xmin < 0 < xmax
+        if not only_lines or xmin == xmax:  # points: keep markers off the frame
+            xmin, xmax = _pad_flat(xmin, xmax)
+            margin = (xmax - xmin) * 0.05
+            xmin, xmax = xmin - margin, xmax + margin
+        xlo, xhi, xticks, xstep = _ticks(xmin, xmax, 7, snap=False)
+
+    # Layout.
+    ytexts = [_tick_text(t, ystep) for t in yticks]
+    left = 16 + max(_text_width(t) for t in ytexts) + 10
+    if figure.ylabel:
+        left += 22
+    top = 50 if figure.title else 22
+    rotate = False
+    bottom = 34
+    if is_bar:
+        band = (WIDTH - left - 24) / len(categories)
+        rotate = max(_text_width(c) for c in categories) > band - 6
+        if rotate:
+            longest = max(_text_width(c[:18]) for c in categories)
+            bottom = 22 + longest * 0.72
+    if figure.xlabel:
+        bottom += 22
+    right = 24
+    pw, ph = WIDTH - left - right, HEIGHT - top - bottom
+
+    def sy(v): return top + ph - (v - ylo) / (yhi - ylo) * ph
+
+    out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '
+               f'viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{FONT}" font-size="12">')
+    if figure.title:
+        out.append(f'<title>{_x(figure.title)}</title>')
+    out.append(f'<rect width="{WIDTH}" height="{HEIGHT}" fill="#ffffff"/>')
+    out.append(f'<defs><clipPath id="plot-area"><rect x="{_f(left)}" y="{top}" width="{_f(pw)}" '
+               f'height="{_f(ph)}"/></clipPath></defs>')
+
+    # Grid and y ticks.
+    for t, text in zip(yticks, ytexts):
+        y = sy(t)
+        if figure.grid and t != ylo:
+            out.append(f'<line x1="{_f(left)}" y1="{_f(y)}" x2="{_f(left + pw)}" y2="{_f(y)}" stroke="{GRID}"/>')
+        out.append(f'<text x="{_f(left - 8)}" y="{_f(y)}" text-anchor="end" dominant-baseline="middle" '
+                   f'fill="{INK_SOFT}">{text}</text>')
+
+    if is_bar:
+        band = pw / len(categories)
+        group = band * 0.72
+        width = group / len(series)
+        base = sy(0)
+        for ci, name in enumerate(categories):
+            cx = left + band * (ci + 0.5)
+            short = name if len(name) <= 18 else name[:17] + "…"
+            if rotate:
+                ty = top + ph + 12
+                out.append(f'<text x="{_f(cx)}" y="{_f(ty)}" text-anchor="end" fill="{INK_SOFT}" '
+                           f'transform="rotate(-40 {_f(cx)} {_f(ty)})">{_x(short)}</text>')
+            else:
+                out.append(f'<text x="{_f(cx)}" y="{_f(top + ph + 18)}" text-anchor="middle" '
+                           f'fill="{INK_SOFT}">{_x(short)}</text>')
+            for si, s in enumerate(series):
+                v = s["values"][ci]
+                x0 = cx - group / 2 + width * si + 1
+                y0, y1 = sorted((sy(v), base))
+                tip = f'{s["label"] + ": " if s["label"] else ""}{name} = {_num_text(v)}'
+                out.append(f'<rect x="{_f(x0)}" y="{_f(y0)}" width="{_f(max(width - 2, 1))}" '
+                           f'height="{_f(max(y1 - y0, 0.5))}" rx="2" fill="{COLORS[si]}">'
+                           f'<title>{_x(tip)}</title></rect>')
+        if ylo < 0 < yhi:
+            out.append(f'<line x1="{_f(left)}" y1="{_f(base)}" x2="{_f(left + pw)}" y2="{_f(base)}" '
+                       f'stroke="{ZERO}"/>')
+    else:
+        def sx(v): return left + (v - xlo) / (xhi - xlo) * pw
+        xtexts = [_tick_text(t, xstep) for t in xticks]
+        for t, text in zip(xticks, xtexts):
+            x = sx(t)
+            if figure.grid and abs(x - left) > 0.5:
+                out.append(f'<line x1="{_f(x)}" y1="{top}" x2="{_f(x)}" y2="{_f(top + ph)}" stroke="{GRID}"/>')
+            out.append(f'<line x1="{_f(x)}" y1="{_f(top + ph)}" x2="{_f(x)}" y2="{_f(top + ph + 4)}" '
+                       f'stroke="{AXIS}"/>')
+            out.append(f'<text x="{_f(x)}" y="{_f(top + ph + 18)}" text-anchor="middle" '
+                       f'fill="{INK_SOFT}">{text}</text>')
+        # Zero lines: the x axis (y = 0) and the y axis (x = 0) when they fall inside.
+        if ylo < 0 < yhi:
+            out.append(f'<line x1="{_f(left)}" y1="{_f(sy(0))}" x2="{_f(left + pw)}" y2="{_f(sy(0))}" '
+                       f'stroke="{ZERO}"/>')
+        if data_crosses_x0:
+            out.append(f'<line x1="{_f(sx(0))}" y1="{top}" x2="{_f(sx(0))}" y2="{_f(top + ph)}" '
+                       f'stroke="{ZERO}"/>')
+        out.append('<g clip-path="url(#plot-area)">')
+        # Lines first, then points on top of them; colours stay in series order.
+        order = sorted(range(len(series)), key=lambda i: series[i]["kind"] == "scatter")
+        for si in order:
+            s = series[si]
+            color = COLORS[si]
+            if s["kind"] == "line":
+                for seg in s["segments"]:
+                    if len(seg) == 1:
+                        x, y = seg[0]
+                        out.append(f'<circle cx="{_f(sx(x))}" cy="{_f(sy(y))}" r="2.5" fill="{color}"/>')
+                        continue
+                    path = " ".join(f"{_f(sx(x))},{_f(sy(y))}" for x, y in seg)
+                    out.append(f'<polyline points="{path}" fill="none" stroke="{color}" stroke-width="2" '
+                               f'stroke-linejoin="round" stroke-linecap="round"/>')
+            else:
+                for x, y in s["points"]:
+                    out.append(f'<circle cx="{_f(sx(x))}" cy="{_f(sy(y))}" r="4" fill="{color}" '
+                               f'stroke="#ffffff" stroke-width="1.5"><title>({x:g}, {y:g})</title></circle>')
+        out.append('</g>')
+
+    # Frame: baseline and left axis.
+    out.append(f'<line x1="{_f(left)}" y1="{_f(top + ph)}" x2="{_f(left + pw)}" y2="{_f(top + ph)}" '
+               f'stroke="{AXIS}"/>')
+    out.append(f'<line x1="{_f(left)}" y1="{top}" x2="{_f(left)}" y2="{_f(top + ph)}" stroke="{AXIS}"/>')
+
+    # Title and axis labels.
+    if figure.title:
+        out.append(f'<text x="{WIDTH / 2:g}" y="30" text-anchor="middle" font-size="17" font-weight="600" '
+                   f'fill="{INK}">{_x(figure.title)}</text>')
+    if figure.xlabel:
+        out.append(f'<text x="{_f(left + pw / 2)}" y="{HEIGHT - 12}" text-anchor="middle" font-size="13" '
+                   f'fill="{INK}">{_x(figure.xlabel)}</text>')
+    if figure.ylabel:
+        cy = top + ph / 2
+        out.append(f'<text x="18" y="{_f(cy)}" text-anchor="middle" font-size="13" fill="{INK}" '
+                   f'transform="rotate(-90 18 {_f(cy)})">{_x(figure.ylabel)}</text>')
+
+    # Legend (top right, inside the plot) for labelled series.
+    labelled = [(COLORS[i], s) for i, s in enumerate(series) if s["label"]]
+    if labelled:
+        names = [s["label"] if len(s["label"]) <= 28 else s["label"][:27] + "…" for _, s in labelled]
+        box_w = 38 + max(_text_width(n) for n in names)
+        box_h = 10 + 20 * len(labelled)
+        # Put the legend in the corner that covers the fewest data points.
+        marks = []  # pixel points sampled along everything drawn
+        if is_bar:
+            band = pw / len(categories)
+            for s in series:
+                for ci, v in enumerate(s["values"]):
+                    for i in range(5):
+                        for j in range(11):
+                            marks.append((left + band * (ci + 0.14 + 0.72 * i / 4), sy(v * j / 10)))
+        else:
+            for s in series:
+                for seg in s.get("segments", [s.get("points")]):
+                    seg = [(sx(x), sy(y)) for x, y in seg]
+                    marks.extend(seg)
+                    for (x0, y0), (x1, y1) in zip(seg, seg[1:]):
+                        marks.extend((x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8) for k in range(1, 8))
+        corners = [(left + pw - box_w - 8, top + 8), (left + 8, top + 8),
+                   (left + pw - box_w - 8, top + ph - box_h - 8), (left + 8, top + ph - box_h - 8)]
+        def covered(corner):
+            cx, cy = corner
+            return sum(1 for mx, my in marks if cx - 6 <= mx <= cx + box_w + 6 and cy - 6 <= my <= cy + box_h + 6)
+        bx, by = min(corners, key=covered)  # ties keep the earlier corner (top right first)
+        out.append(f'<rect x="{_f(bx)}" y="{_f(by)}" width="{_f(box_w)}" height="{box_h}" rx="4" '
+                   f'fill="#ffffff" fill-opacity="0.9" stroke="{GRID}"/>')
+        for i, ((color, s), name) in enumerate(zip(labelled, names)):
+            y = by + 15 + 20 * i
+            if s["kind"] == "line":
+                out.append(f'<line x1="{_f(bx + 9)}" y1="{_f(y)}" x2="{_f(bx + 27)}" y2="{_f(y)}" '
+                           f'stroke="{color}" stroke-width="2.5" stroke-linecap="round"/>')
+            elif s["kind"] == "scatter":
+                out.append(f'<circle cx="{_f(bx + 18)}" cy="{_f(y)}" r="4" fill="{color}"/>')
+            else:
+                out.append(f'<rect x="{_f(bx + 12)}" y="{_f(y - 6)}" width="12" height="12" rx="2" fill="{color}"/>')
+            out.append(f'<text x="{_f(bx + 33)}" y="{_f(y)}" dominant-baseline="middle" fill="{INK}">'
+                       f'{_x(name)}</text>')
+
+    out.append('</svg>')
+    return "\n".join(out) + "\n"

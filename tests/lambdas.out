@@ -1,0 +1,50 @@
+8
+5
+42
+<fn <lambda>>
+function
+10
+fallback
+<fn <lambda>>
+15 2
+15
+201
+20
+21
+10 20 30
+hi ann hi bob
+2 -5
+interpolated: 42
+[1, 4, 9, 16, 25]
+[2, 4]
+15
+120
+empty
+[]
+[1, 2, 3, 4, 5]
+[1, 4, 9, 16, 25]
+[1, 2, 3]
+[1, 2, 3]
+['a', 'b']
+[False, False]
+ABC
+[20, 30, 40, 50, 60]
+[[2, 4], [6]]
+50
+[1, 2, 3]
+['small', 'small', 'big', 'big', 'big']
+arity: Expected 1 arguments but got 2.
+arity: Expected 0 arguments but got 1.
+callback arity: Expected 2 arguments but got 1.
+First argument to map() must be an array, not string.
+Second argument to filter() must be a function, not int.
+reduce() takes 3 arguments: an array, a function, an initial value.
+First argument to reduce() must be an array, not null.
+caught outside map: Array index out of bounds: 5
+after map error
+[1, 'err', 3]
+nested: Array index out of bounds: 5
+6
+caller: Array index out of bounds: 9
+caller: Division by zero.
+done

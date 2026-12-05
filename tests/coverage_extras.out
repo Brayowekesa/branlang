@@ -1,0 +1,4 @@
+True True True float
+0.0 True 60.0
+0.0 True 45.0
+math.acos(): the input must be between -1 and 1, but got 2.

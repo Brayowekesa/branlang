@@ -1,0 +1,3 @@
+show("before")
+static fn loose():
+  return 1

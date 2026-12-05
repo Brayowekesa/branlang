@@ -1,0 +1,19 @@
+Hello Bran, you are 3 years old
+Tab:	end
+new line "quoted" back\slash {literal}
+Math: 7 BRAN nested 3
+7.0
+27
+42
+[1, 20, 3]
+abcd
+42! 18 3 2 3.0
+int float string bool null array object function
+function
+[0, 1, 2, 3, 4] [2, 3, 4] [10, 7, 4, 1]
+[1, 2, 3] [3, 1, 2] [2, 1, 3] cba
+a, b, c 123 4
+caught: Cannot convert string 'abc' to int.
+caught: sort() can only sort arrays whose items can be compared (e.g. all numbers or all strings).
+[1:1][2:4][3:9]
+[6] 1

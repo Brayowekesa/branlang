@@ -1,0 +1,47 @@
+// Projectile motion, with and without air drag
+// Throw a ball at 30 m/s and 45 degrees. Compare the perfect textbook path with a path that feels air resistance.
+import "math"
+import "solve"
+import "plot"
+
+mem g = 9.81                  // gravity (m/s^2)
+mem speed = 30                // launch speed (m/s)
+mem angle = math.radians(45)  // launch angle
+mem drag = 0.02               // air drag strength (per metre)
+
+// The state is [x, y, vx, vy]: position and velocity.
+// Each rule returns how fast each of those is changing.
+fn no_air(t, s):
+  return [s[2], s[3], 0, -g]
+
+fn with_air(t, s):
+  mem v = math.sqrt(s[2] ** 2 + s[3] ** 2)
+  return [s[2], s[3], -drag * v * s[2], -g - drag * v * s[3]]
+
+mem start = [0, 0, speed * math.cos(angle), speed * math.sin(angle)]
+
+// Keep only the part of the path above the ground
+fn path(result):
+  mem xs = []
+  mem ys = []
+  for s in result.y:
+    when s[1] >= 0:
+      push(xs, s[0])
+      push(ys, s[1])
+  return {"x": xs, "y": ys}
+
+mem ideal = path(solve.simulate(no_air, start, [0, 5], 500))
+mem real = path(solve.simulate(with_air, start, [0, 5], 500))
+
+// The textbook range for the no-drag case: speed^2 sin(2 angle) / g
+show("Textbook range:     {round(speed ** 2 * math.sin(2 * angle) / g, 1)} m")
+show("Simulated, no air:  {round(ideal.x[len(ideal.x) - 1], 1)} m")
+show("Simulated, air:     {round(real.x[len(real.x) - 1], 1)} m")
+show("Highest point: {round(max(ideal.y), 1)} m without air, {round(max(real.y), 1)} m with air")
+
+plot.line(ideal.x, ideal.y, "no air")
+plot.line(real.x, real.y, "with air drag")
+plot.name("Projectile paths")
+plot.xlabel("distance (m)")
+plot.ylabel("height (m)")
+plot.show()

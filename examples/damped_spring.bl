@@ -1,0 +1,29 @@
+// Damped spring: a bouncing mass that slowly settles
+// A mass on a spring with friction. We simulate three amounts of damping and draw how each one settles.
+import "math"
+import "solve"
+import "plot"
+
+mem mass = 1.0       // kg
+mem k = 20           // spring stiffness (N/m)
+
+// The state is [position, velocity]. The spring pulls back, damping c slows it down.
+fn spring(c):
+  return fn(t, s) => [s[1], (-k * s[0] - c * s[1]) / mass]
+
+// How quickly it would bounce with no damping
+mem w = math.sqrt(k / mass)
+show("Natural frequency: {round(w, 3)} rad/s = {round(w / (2 * math.pi), 3)} Hz")
+show("Critical damping (just stops bouncing): c = {round(2 * math.sqrt(k * mass), 2)} N s/m")
+
+// Pull the mass 10 cm and let go, for three damping values
+for c in [0.5, 2, 8.94]:
+  mem result = solve.simulate(spring(c), [0.1, 0], [0, 6], 600)
+  mem position = map(result.y, fn(s) => s[0])
+  show("c = {c}: position after 6 s is {round(position[600] * 100, 3)} cm")
+  plot.line(result.t, position, "damping c = {c}")
+
+plot.name("Damped spring")
+plot.xlabel("time (s)")
+plot.ylabel("position (m)")
+plot.show()

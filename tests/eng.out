@@ -1,0 +1,55 @@
+--- constants (SI units) ---
+9.80665 299792458 6.62607015e-34 1.380649e-23 6.02214076e+23 1.602176634e-19
+8.8541878188e-12 1.25663706127e-06 8.314462618 6.6743e-11 101325
+True 299792458 True True
+True True 8.314462618
+c from eps0 and mu0: 299792458.0
+--- circuits ---
+50.0 5.0 47.0 0.0
+650 4.0 0.3
+8.0 5.0
+3.0 110.0 3000.0 575.0
+Z series: 100-0.415j
+Z parallel: 8.983+28.594j
+I: 2.0934-0.6577j V: 6+8j
+divider: 9.102-2.859j
+current r=0 !! eng.current(): the resistance is 0, so the current would be infinite.
+resistance i=0 !! eng.resistance(): the current is 0, so the resistance would be infinite.
+parallel none !! eng.parallel() needs at least one resistance, e.g. eng.parallel(100, 220).
+parallel [] !! eng.parallel() needs at least one resistance, e.g. eng.parallel(100, 220).
+parallel text !! eng.parallel(): resistance 2 must be a number, not a string ("220").
+parallel cancel !! eng.parallel(): the branches cancel out (1/r1 + 1/r2 + ... is 0), so the total is infinite.
+power complex !! eng.power(): the current is complex; for AC phasors use v * math.conj(i) (the real part is the power in watts).
+divider zero !! eng.voltage_divider(): r1 + r2 is 0, so no divider can be formed.
+voltage count !! eng.voltage() takes two numbers: eng.voltage(amps, ohms), but got 1 argument.
+--- decibels ---
+30.0 3.01029995664 -3.01029995664 20.0 6.02059991328
+1000.0 1.99526231497 0.1 1.0
+db(0) !! eng.db(): the ratio must be greater than 0, but got 0.
+db_voltage(-1) !! eng.db_voltage(): the ratio must be greater than 0, but got -1.
+from_db text !! eng.from_db(): the decibels must be a number, not a string ("3 dB").
+--- convert ---
+62.1371192237 5280.0 30.48
+914.4 1.0 2.5
+2.20462262185 1.0 2500.0 0.5
+1.5 86400.0 1.5
+27.7777777778 96.56064 1.852
+212.0 0.0 -273.15 -40.0
+310.15 80.33 20.0
+101.325 14.503773773 206.842718795 101325.0
+3600000.0 4.184 1.602176634e-19 0.116222222222
+745.699871582 2.68204417919 3.14159265359 90.0
+words: 0.9144 1.609344 98.6
+words: 120.0 3600.0 4.5359237
+['m', 'cm', 'mm', 'km', 'in', 'ft', 'yd', 'mi'] 9 ['C', 'F', 'K']
+unknown !! eng.convert(): I don't know the unit "kmh2". Did you mean "kmh"?
+typo !! eng.convert(): I don't know the unit "mlie". Did you mean "mile"?
+nonsense !! eng.convert(): I don't know the unit "zzz". eng.units() lists the units I know.
+kinds !! eng.convert(): can't convert km to kg: km is a length but kg is a mass.
+temperature kinds !! eng.convert(): can't convert C to J: C is a temperature but J is an energy.
+absolute zero !! eng.convert(): -300 C is colder than absolute zero.
+coldest: 0.0 -459.67
+value text !! eng.convert(): the value must be a number, not a string ("5").
+unit number !! eng.convert(): the unit to convert from must be a unit name in quotes, like "km", not an int.
+count !! eng.convert() takes a value and two units: eng.convert(5, "km", "mi"), but got 2 arguments.
+member !! Module 'eng' has no member 'ohms_law'.

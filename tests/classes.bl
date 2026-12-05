@@ -142,3 +142,36 @@ try:
   show(a + a)
 catch e:
   show("caught:", e)
+
+// Compound assignment, interpolation, type() and sort() with instances
+class Tally:
+  fn init(start):
+    self.n = start
+  fn bump():
+    self.n += 1
+  fn __lt__(other):
+    return self.n < other.n
+  fn __str__():
+    return "Tally({self.n})"
+mem t = new Tally(5)
+t.bump()
+t.bump()
+show("t is {t}", type(t), type(Tally), type(t.bump))
+show(join(sort([new Tally(3), new Tally(1), new Tally(2)]), " "))
+
+// throw a class instance: catch gets the instance itself
+class AppError:
+  fn init(message):
+    self.message = message
+  fn __str__():
+    return "AppError: {self.message}"
+class NotFound(AppError):
+  fn init(what):
+    super.init("{what} not found")
+    self.what = what
+fn find(name):
+  throw new NotFound(name)
+try:
+  find("config.bl")
+catch e:
+  show(type(e), e.what, "|", e)

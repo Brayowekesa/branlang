@@ -1,0 +1,8 @@
+// Number literals: scientific notation and underscores
+mem C = 100e-6
+mem avogadro = 6.02E23
+show(C, 2e3, 1.5e+2, avogadro, 1_000_000 + 1, 3.141_592)
+mem e = 5
+show(2 * e, 2*e, type(2e3))
+mem items = [1e-3, 2.5e-3]
+show(items[1] * 1e3)

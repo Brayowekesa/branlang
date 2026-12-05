@@ -1,10 +1,71 @@
 # BranLang™ 🚀
 
- <!-- Optional: Add a screenshot of your IDE here -->
+![The BranLang IDE: lab data fitted with a straight line and charted](docs/images/ide-light.png)
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
 This project includes not only the language interpreter but also a full-featured, AI-powered web IDE for writing and running BranLang code directly in your browser.
+
+## ⚡ Quickstart
+
+**1. Run it** (needs Python 3; no extra packages for the language itself):
+```bash
+git clone https://github.com/Brayowekesa/branlang.git
+cd branlang
+pip install -r requirements.txt   # only needed for the web IDE
+python app.py                     # then open http://127.0.0.1:5000
+```
+Pick something from **📚 Examples** and press **RUN** (or Ctrl+Enter). Prefer the terminal?
+`python branlang.py` opens an interactive prompt, and `python branlang.py my_file.bl` runs a file.
+
+**2. Try these.** Each one is the whole program:
+
+Solve equations and do calculus:
+```
+import "solve"
+show(solve.roots(1, -5, 6))                       // [2.0, 3.0]
+show(solve.area(fn(x) => x ** 2, 0, 3))           // 9.0
+show(solve.system([[2, 1], [1, -1]], [5, 1]))     // [2.0, 1.0]   (2x + y = 5, x - y = 1)
+```
+
+AC circuits with complex numbers:
+```
+import "math"
+mem Z = 10 + math.j * 2 * math.pi * 50 * 0.2
+show("Z = {round(Z, 2)} ohms, |Z| = {round(math.mag(Z), 2)}")   // Z = 10+62.83j ohms, |Z| = 63.62
+```
+
+Engineering helpers:
+```
+import "eng"
+show(eng.convert(100, "km/h", "mph"))   // 62.1371192237
+show(eng.parallel(100, 220))            // 68.75   (two resistors in parallel)
+show(eng.convert(98.6, "F", "C"))       // 37.0
+```
+
+Plot a graph:
+```
+import "math"
+import "plot"
+plot.graph(fn(x) => math.sin(x), 0, 2 * math.pi, "sin")
+plot.graph(fn(x) => math.cos(x), 0, 2 * math.pi, "cos")
+plot.name("Waves")
+plot.show()      // in the IDE: drawn under the output. In the terminal: saved as plot1.svg
+```
+<img src="docs/images/waves.svg" alt="Sine and cosine chart" width="480">
+
+Optional Gen Z mode:
+```
+mem speed = 120
+vibe("speed check:", speed)                  // vibe prints, like show
+vibecheck(speed < 200, "way too fast fr")    // throws the message if the check fails
+yeet "something broke"                        // yeet = throw
+```
+
+**3. Stuck?** Open **📖 Cheat sheet** in the IDE. It lists every function in plain English, has a
+search box, and clicking a function puts it into your code.
+
+![Dark mode with the cheat sheet open](docs/images/ide-dark-cheatsheet.png)
 
 ## ✨ Features
 
@@ -12,7 +73,7 @@ BranLang is a fully-featured scripting language that supports:
 
 *   **Clean Syntax:** Indentation-based blocks and intuitive keywords make for readable and elegant code.
 *   **Rich Data Types:**
-    *   Numbers (Integers and Floats)
+    *   Numbers (Integers and Floats), including scientific notation (`100e-6`, `6.02E23`) and `1_000_000`
     *   Strings
     *   Booleans (`true`, `false`)
 *   **Powerful Data Structures:**
@@ -25,10 +86,17 @@ BranLang is a fully-featured scripting language that supports:
     *   `for item in my_list` for easy iteration over arrays.
 *   **First-Class Functions:** Define functions with `fn`, accept parameters, and `return` values.
 *   **Closures:** Nested functions capture and update variables from the scope they were defined in.
+*   **Errors:** `try`/`catch` and `throw` with any value (see [Errors](#errors-try-catch-and-throw)).
 *   **Classes:** `class`, `new`, `self`, inheritance with `super`, private `_properties` and operator overloading (see below).
-*   **Built-in Standard Library:** Includes functions for math (`sqrt`, `round`), array manipulation (`len`, `push`, `pop`), and I/O (`show`, `askInt`).
+*   **Strings:** escape sequences (`\n`, `\t`, `\"`, `\\`) and interpolation: `"Hello {name}, next year you'll be {age + 1}"`.
+*   **Compound assignment:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=` on variables, object properties and array items.
+*   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](#built-in-functions)).
+*   **Plotting:** line, scatter, bar and function charts as SVG with `import "plot"` (see [Plotting](#plotting)).
+*   **Math and engineering modules:** `math` (with complex numbers), `solve`, `stats` and `matrix` (see [Math and engineering](#math-and-engineering)).
+*   **Engineering helpers:** constants, circuits, decibels and unit conversion with `import "eng"` (see [Engineering helpers](#engineering-helpers-eng)).
 *   **AI-Augmented Web IDE:**
     *   A beautiful web-based editor with syntax highlighting.
+    *   A menu of ready-to-run examples, a searchable cheat sheet, and charts you can download as SVG or PNG.
     *   AI-powered code completion (press `Tab` to complete your code) using Google Gemini.
     *   Light and Dark mode support.
 
@@ -39,7 +107,7 @@ The easiest way to get started with BranLang is through its web-based IDE.
 ### Prerequisites
 
 *   Python 3.x
-*   A Google AI API Key (for the AI features)
+*   Optional: a Google AI API key, only for AI code completion (Tab). Everything else works without one.
 
 ### Running the IDE
 
@@ -54,7 +122,7 @@ The easiest way to get started with BranLang is through its web-based IDE.
     pip install -r requirements.txt
     ```
 
-3.  **Set Up Your API Key:**
+3.  **Optional: set up your API key** (skip this if you don't need AI completion):
     *   Create a file named `.env` in the root of the project directory.
     *   Add your Google AI API key to this file:
       ```
@@ -71,12 +139,48 @@ The easiest way to get started with BranLang is through its web-based IDE.
 
 5.  **Open Your Browser:** Navigate to **`http://127.0.0.1:5000`**. You should now see the BranLang IDE, ready for you to code!
 
-### Creating `requirements.txt`
+### Using the IDE
+
+*   **Run:** press **▶ RUN**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) from anywhere on the page.
+    Text in the STDIN box is fed to `ask()` calls, one line each.
+*   **📚 Examples:** pick a program from the menu above the editor to load it. If you have changed the
+    code in the editor, the IDE asks before replacing it.
+*   **Charts:** every `plot.show()` draws a chart under the output. Each has **Download SVG** and
+    **Download PNG** buttons (`branlang-plot-1.svg`, `branlang-plot-1.png`, ...; the PNG is twice the size, for slides and reports).
+*   **📖 Cheat sheet:** opens a side panel listing every built-in function and module function in plain English,
+    with a search box (try `average`, `roots` or `chart`). Click an entry to put it into your code at the cursor;
+    if it needs a module, the `import` line is added at the top for you. Press `Esc` to close it.
+*   **Tab** asks the AI to finish your code (needs a Google API key, see above).
+*   The layout stacks the editor above the output on narrow windows and phones.
+
+### Examples
+
+All in the `examples/` folder, all in the IDE's Examples menu, and all runnable from the command line
+(`python branlang.py examples/rc_circuit.bl`):
+
+| Example | What it shows |
+| --- | --- |
+| `engineering.bl` | The full tour: equations, calculus, an AC circuit, force vectors, lab data and two charts |
+| `rc_circuit.bl` | A capacitor charging through a resistor: `solve.simulate` compared with the exact formula |
+| `ac_impedance.bl` | A series RLC circuit with complex numbers: impedance, phase, resonance and a frequency sweep chart |
+| `projectile.bl` | A thrown ball with and without air drag (a system of equations), charting both paths |
+| `damped_spring.bl` | A mass on a spring settling down for three amounts of damping |
+| `lab_data.bl` | Measured points, `stats.best_fit`, a chart of the points with the fitted line, and a bar chart of the gaps |
+| `genz_mode.bl` | The Gen Z layer: `vibe`, `vibecheck`, `yeet` with `try`/`catch`, `genz.rate` and `genz.hype` |
+
+To add your own, drop a `.bl` file in `examples/`. Its first comment line is the title shown in the menu and
+the second is the short description. The test suite runs every example, so a broken one is caught.
+
+The IDE's server also offers `GET /examples` (the list: `id`, `title`, `description`), `GET /examples/<id>`
+(one example with its `code`) and `GET /reference` (the cheat sheet as JSON).
+
+### `requirements.txt`
 ```text
 Flask==3.0.0
 python-dotenv==1.0.0
-google-generativeai>=0.8.3
+requests>=2.31
 ```
+The language itself needs no packages; these are only for the web IDE.
 
 ## Running BranLang Files
 
@@ -93,6 +197,277 @@ and `vm.py` (stack-based VM). It supports everything the AST interpreter does, i
 closures (nested functions that capture and update variables of the scope they were defined in),
 and produces identical output on the whole test suite.
 
+## Interactive prompt (REPL)
+
+Run `python branlang.py` with no file (add `--ast` for the interpreter):
+
+```
+bran> mem nums = [3, 1, 2]
+bran> sort(nums)
+[1, 2, 3]
+bran> fn square(x):
+...       return x * x
+...
+bran> square(7)
+49
+```
+
+*   Variables, functions and classes persist between inputs.
+*   An expression on its own (or a function call) prints its value, unless it is `null`.
+*   A line ending in `:` starts a block; finish it with an empty line. Open brackets also continue the input.
+*   Errors are reported and the session carries on. Type `exit` (or press Ctrl-D) to quit.
+
+## Error messages
+
+Uncaught errors say where they happened, including inside imported modules:
+
+```
+BranLang Error (line 6): Division by zero.
+BranLang Error (line 2 in my_utils.bl): Undefined variable 'x'.
+```
+
+Mistakes such as `"a" - 1` or `5 % 0` are ordinary BranLang errors, so `try`/`catch` can handle them.
+
+## Strings
+
+```
+mem name = "Bran"
+show("Hello {name}!\nYou have {len(name)} letters.")   # any expression works inside {}
+show("Literal braces: \{like this\}")
+```
+
+*   Escapes: `\n` newline, `\t` tab, `\r`, `\0`, `\"` quote, `\\` backslash, `\{` and `\}` literal braces.
+*   Each `{...}` is converted the same way as `"" + value`; class instances use their `__str__` method.
+*   String methods: `text.upper()`, `.lower()`, `.trim()`, `.contains(s)`, `.split(sep)`, `.replace(a, b)`.
+
+## Anonymous functions
+
+```
+mem double = fn(x) => x * 2
+mem make_adder = fn(n) => fn(x) => x + n   # captures n
+show(double(4), make_adder(10)(5))         # 8 15
+show(map([1, 2, 3], fn(x) => x * x))       # [1, 4, 9]
+```
+
+`fn(params) => expression` is a function value whose body is a single expression (its return value).
+Like named functions, it captures the variables around it. Use a named `fn name(...):` for multi-line bodies.
+
+## Built-in functions
+
+| Group | Functions |
+| --- | --- |
+| Math | `sqrt(x)`, `pow(x, y)`, `abs(x)`, `round(x, digits)`, `max(...)`, `min(...)` |
+| Types | `str(x)`, `int(x)`, `float(x)`, `type(x)` (`"int"`, `"float"`, `"complex"`, `"string"`, `"bool"`, `"null"`, `"array"`, `"object"`, `"function"`, `"class"`, or the class name for an instance) |
+| Arrays | `len(x)`, `push(arr, item)`, `pop(arr)`, `range(end)` / `range(start, end, step)` (end not included), `sort(arr)`, `reverse(arr or string)`, `join(arr, sep)` |
+| Higher-order (array and function in either order) | `map(arr, f)`, `filter(arr, f)` (items where `f(item)` is truthy), `reduce(arr, f, initial)` (`f(acc, item)`, left to right) |
+| Files | `read_file(path)`, `write_file(path, content)` |
+
+`sort` and `reverse` return a new array and leave the original unchanged. `int("3.7")` gives `3`;
+converting text that isn't a number raises an error you can `catch`.
+
+## Plotting
+
+Draw charts with the built-in `plot` module. No extra installs are needed.
+
+```
+import "plot"
+plot.func(fn(x) => x * x - 2, -3, 3, "x² - 2")   # draw a function from x = -3 to 3
+plot.scatter([1, 2, 3], [0.5, 2.1, 6.8], "measured")
+plot.title("My first plot")
+plot.show()
+```
+
+*   On the command line, `plot.show()` saves the chart as `plot1.svg` (then `plot2.svg`, ...) and prints where it went. Open the file in any web browser.
+    In the web IDE the chart appears below the output.
+*   Draw: `plot.line(x, y)`, `plot.scatter(x, y)`, `plot.bar(labels, values)`, `plot.func(f, xmin, xmax)`.
+    Each takes an optional last argument, a label for the legend. Several calls draw on the same chart in different colours.
+*   Decorate: `plot.title(text)`, `plot.xlabel(text)`, `plot.ylabel(text)`, `plot.grid(false)` to hide the grid.
+*   Finish: `plot.show()`, or `plot.save("chart.svg")` to choose the file name. Both start a new, empty chart.
+    `plot.clear()` throws away the current chart.
+*   `plot.func` skips points where the function fails or gives no number (like `1 / x` at 0), leaving a gap.
+
+## Math and engineering
+
+A full tour that uses every module (equations, calculus, an AC circuit, vectors, lab data and two charts)
+is in `examples/engineering.bl`: run `python branlang.py examples/engineering.bl`.
+
+Four built-in modules make math and engineering problems short to write. Load one with
+`import "name"` (no `.bl`); it becomes an object whose functions you call with a dot.
+They are pure Python (no extra installs) and work on both engines.
+
+```
+import "math"
+import "solve"
+
+show(math.sqrt(2), math.sin(math.pi / 6))            # 1.4142135623730951 0.5
+show(solve.integrate(fn(x) => x ** 2, 0, 3))         # 9.0
+```
+
+**math** - angles are in **radians**; convert with `math.deg(r)` and `math.rad(d)`.
+
+```
+show(math.deg(math.atan(1)), math.linspace(0, 1, 5))  # 45.0 [0.0, 0.25, 0.5, 0.75, 1.0]
+```
+
+**Complex numbers** - write them with `math.j` (or `math.complex(re, im)`); `+ - * / **` just work.
+
+```
+mem z = 4 + 3 * math.j
+show(z * 2, math.mag(z), math.phase_deg(z))           # 8+6j 5.0 36.8698976458
+show(math.polar(10, 30), round(z / 3, 2))              # 8.66025403784+5j 1.33+1j
+```
+
+**solve** - equations, roots, linear systems, derivatives, integrals and differential equations.
+
+```
+show(solve.quadratic(1, 2, 5))                         # [-1+2j, -1-2j]
+show(solve.root(fn(x) => x ** 3 - 2 * x - 5, 2, 3))    # 2.09455148154
+show(solve.linear([[2, 1], [1, 3]], [3, 5]))           # [0.8, 1.4]   (2x + y = 3, x + 3y = 5)
+show(solve.diff(fn(x) => x ** 3, 2))                   # 12.0
+
+// Newton's cooling: dT/dt = -0.1 (T - 20), starting at 90 degrees, for 30 minutes
+mem cooling = solve.ode(fn(t, T) => -0.1 * (T - 20), 90, 0, 30, 300)
+show(cooling.y[300])                                   # 23.4850947866
+```
+
+**stats** - `variance` and `std` are *population* statistics (divide by n); pass `true` as a
+second argument for the *sample* versions (divide by n - 1).
+
+```
+import "stats"
+mem marks = [62, 75, 75, 81, 90]
+show(stats.mean(marks), stats.median(marks), stats.std(marks))   # 76.6 75 9.13454979734
+show(stats.fit_line([1, 2, 3, 4], [2.1, 3.9, 6.2, 7.8]))         # {'slope': 1.94, 'intercept': 0.15, 'r2': 0.995661375661}
+```
+
+**matrix** - a matrix is an array of rows, a vector is a plain array. Functions never change their inputs.
+
+```
+import "matrix"
+mem A = [[2, 1], [1, 3]]
+show(matrix.det(A), matrix.inverse(A))                 # 5 [[0.6, -0.2], [-0.2, 0.4]]
+show(matrix.mul(A, [1, 2]), matrix.cross([1, 0, 0], [0, 1, 0]))   # [4, 7] [0, 0, 1]
+```
+
+**Example: an AC circuit.** A 100 ohm resistor, 0.5 H inductor and 20 uF capacitor in series on 230 V, 50 Hz:
+
+```
+import "math"
+mem w = 2 * math.pi * 50
+mem Z = 100 + math.j * w * 0.5 + 1 / (math.j * w * 20e-6)
+mem I = 230 / Z
+show("Z =", round(Z, 2), "ohm")                                        # Z = 100-2.08j ohm
+show("I =", round(math.mag(I), 3), "A at", round(math.phase_deg(I), 2), "deg")   # I = 2.3 A at 1.19 deg
+```
+
+| Module | Functions |
+| --- | --- |
+| `math` | `pi`, `e`, `tau`, `inf`, `sqrt`, `cbrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `exp`, `log(x)` (natural) / `log(x, base)`, `log10`, `log2`, `floor`, `ceil`, `deg(rad)`, `rad(deg)`, `hypot(a, b, ...)`, `factorial(n)`, `gcd(a, b, ...)`, `lcm(a, b, ...)`, `linspace(start, stop, n)` (includes both ends), `clamp(x, low, high)` |
+| complex (in `math`) | `j`, `complex(re, im)`, `re(z)`, `im(z)`, `mag(z)`, `phase(z)` (radians), `phase_deg(z)`, `polar(mag, angle_deg)`, `conj(z)`, `csqrt(x)` (square root that allows negatives); `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh` also accept complex numbers |
+| `solve` | `quadratic(a, b, c)` (array of real or complex roots), `root(f, a, b)` (root between a and b, where f changes sign) / `root(f, guess)`, `linear(A, b)` (solves A x = b), `diff(f, x)` (derivative), `integrate(f, a, b)`, `ode(f, y0, t0, t1, steps)` or `ode(f, y0, [t0, t1], steps)` (steps optional, default 100; dy/dt = f(t, y); returns `{"t": [...], "y": [...]}`; y0 may be an array for a system of equations) |
+| `stats` | `sum`, `mean`, `median`, `mode` (smallest value on a tie), `variance(data)` / `variance(data, true)`, `std(data)` / `std(data, true)`, `min`, `max`, `range`, `percentile(data, p)` (p from 0 to 100), `correlation(x, y)`, `fit_line(x, y)` (least squares: `{"slope", "intercept", "r2"}`) |
+| `matrix` | `identity(n)`, `zeros(rows, cols)`, `add(a, b)`, `sub(a, b)`, `scale(m, k)`, `mul(a, b)` (matrix x matrix, matrix x vector, vector x matrix), `transpose(m)`, `det(m)`, `inverse(m)`, `dot(u, v)`, `cross(u, v)` (3-vectors), `norm(v)` (length), `shape(m)` |
+
+*   **Rounding:** results of approximate methods (`root`, `diff`, `integrate`, `ode`, `linear`, `inverse`, stats,
+    `sin`/`cos`/`tan`, `deg`, `polar`, ...) are rounded to 12 significant digits (`diff` to 10), which hides
+    floating-point noise: `solve.integrate(fn(x) => x ** 2, 0, 3)` is `9.0`, not `8.999999999999998`.
+*   **Complex numbers** print as `4+3j`; `type(z)` is `"complex"`, `abs(z)` is the magnitude and `round(z, 2)`
+    rounds both parts. They cannot be compared with `<` or `>`. `math.sqrt(-4)` is an error; use `math.csqrt(-4)` (`0+2j`).
+*   **Errors** are specific and can be caught, e.g. `solve.linear(): the matrix has 3 rows but b has 2 values.`
+*   **Limits:** `integrate` needs finite limits and a function defined at both ends (it evaluates them);
+    `ode` uses fixed-step RK4, so add steps for fast-changing solutions; `diff` gives the first derivative only.
+
+## Engineering helpers (eng)
+
+`import "eng"` gives physical constants, circuit formulas, decibels and unit conversion.
+Results are rounded to 12 significant digits, like the other modules.
+
+```
+import "eng"
+import "math"
+show(eng.parallel(100, 220), eng.series(100, 220))       # 68.75 320
+show(eng.voltage_divider(12, 1000, 2000), eng.current(9, 450), eng.power(230, 2))   # 8.0 0.02 460
+show(eng.convert(5, "km", "mi"), eng.convert(98.6, "F", "C"))   # 3.10685596119 37.0
+show(eng.convert(3, "feet", "meters"), eng.db(2), eng.gravity)  # 0.9144 3.01029995664 9.80665
+
+// impedances work too: a resistor in parallel with a 0.5 H inductor at 50 Hz
+mem Z = eng.parallel(100, math.j * 2 * math.pi * 50 * 0.5)
+show(round(Z, 2), round(math.mag(Z), 2))                  # 71.16+45.3j 84.36
+
+eng.convert(1, "km", "kg")
+# error: eng.convert(): can't convert km to kg: km is a length but kg is a mass.
+```
+
+| Group | Members |
+| --- | --- |
+| Constants (SI units) | `g` / `gravity` (9.80665 m/s²), `c` / `light_speed` (m/s), `h` / `planck` (J·s), `k_B` / `boltzmann` (J/K), `N_A` / `avogadro` (1/mol), `e_charge` / `electron_charge` (C), `eps0` (F/m), `mu0` (N/A²), `R` / `gas_constant` (J/(mol·K)), `G` (m³/(kg·s²)), `atm` (101325 Pa) |
+| Circuits | `parallel(r1, r2, ...)` or `parallel([r1, r2, ...])`, `series(...)` (same forms), `voltage_divider(vin, r1, r2)` (voltage across r2), `current(volts, ohms)`, `voltage(amps, ohms)`, `resistance(volts, amps)`, `power(volts, amps)`. All but `power` accept complex impedances made with `math.j`. |
+| Decibels | `db(power_ratio)` (10·log10), `db_voltage(ratio)` (20·log10), `from_db(db)` (back to a power ratio) |
+| Units | `convert(value, "from", "to")`, `units()` (the table below, by kind) |
+
+| Kind | Units for `eng.convert` |
+| --- | --- |
+| length | `m`, `cm`, `mm`, `km`, `in`, `ft`, `yd`, `mi` |
+| mass | `kg`, `g`, `mg`, `lb`, `oz`, `t` (tonne) |
+| time | `s`, `ms`, `min`, `h`, `day` |
+| speed | `m/s`, `km/h`, `mph`, `knot` |
+| temperature | `C`, `F`, `K` |
+| pressure | `Pa`, `kPa`, `bar`, `atm`, `psi` |
+| energy | `J`, `kJ`, `cal`, `kcal`, `Wh`, `kWh`, `eV` |
+| power | `W`, `kW`, `hp` (mechanical horsepower) |
+| angle | `deg`, `rad` |
+
+*   Unit names ignore case (`"KM"`, `"kwh"` and `"c"` work; no two units differ only by case), and everyday
+    words work too: `"meters"`, `"feet"`, `"inches"`, `"pounds"`, `"hours"`, `"celsius"`, `"fahrenheit"`, `"kelvin"`, `"kph"`, ...
+*   Temperatures convert properly (`100 C` is `212 F`, not a simple scale); a temperature below absolute zero is an error.
+*   Mistakes give friendly errors: `I don't know the unit "mlie". Did you mean "mile"?`, or mixing kinds as above.
+*   `cal` is the small calorie (4.184 J); food "Calories" are `kcal`.
+
+## Friendly names
+
+Many module functions also have a plain-English name. Both names always work; the docs and the
+IDE's cheat sheet use the English one.
+
+| Module | English name = original |
+| --- | --- |
+| `solve` | `roots` = `quadratic`, `zero` = `root`, `system` = `linear`, `slope` = `diff`, `area` = `integrate`, `simulate` = `ode` |
+| `stats` | `average` = `mean`, `middle` = `median`, `most_common` = `mode`, `spread` = `std`, `best_fit` = `fit_line` |
+| `matrix` | `times` = `mul`, `flip` = `transpose`, `size` = `shape`, `length` = `norm` |
+| `plot` | `graph` = `func`, `points` = `scatter`, `bars` = `bar`, `name` = `title` |
+| `math` | `degrees` = `deg`, `radians` = `rad`, `round_up` = `ceil`, `round_down` = `floor` |
+| `eng` | `gravity` = `g`, `light_speed` = `c`, `planck` = `h`, `boltzmann` = `k_B`, `avogadro` = `N_A`, `electron_charge` = `e_charge`, `gas_constant` = `R` |
+
+**Gen Z mode (optional).** `yeet` is another spelling of `throw`, `vibe(...)` prints like `show`, and
+`vibecheck(condition, "message")` throws the message when the condition is false. `import "genz"` adds
+`genz.rate(score)` (a 0-10 score becomes `"absolute W"`, `"valid"`, `"mid"`, `"kinda sus"` or `"L"`) and
+`genz.hype()` (a random cheer), and makes uncaught errors read playfully (`bruh moment (line 3): ...`).
+
+```
+import "genz"
+vibecheck(len("abc") == 3, "length is off")
+vibe(genz.rate(9.5))        # absolute W
+yeet "no cap, this broke"   # stops the program with a playful error
+```
+
+## Errors: try, catch and throw
+
+```
+fn check_age(age):
+  when age < 0:
+    throw "Age cannot be negative: {age}"
+  return age
+
+try:
+  check_age(-5)
+catch e:
+  show("caught:", e)      # caught: Age cannot be negative: -5
+```
+
+*   `throw` accepts any value: a string, a number, an object (`throw {"code": 404}`) or a class instance.
+    `catch e` receives the thrown value unchanged, so `e.code` works.
+*   Errors raised by the language itself (division by zero, `int("abc")`, ...) arrive as message strings.
+*   A `throw` nobody catches stops the program with `BranLang Error: <value>` (instances use `__str__`).
+
 ## Classes
 
 ```
@@ -103,7 +478,7 @@ class Vec:
   fn __add__(other):      # operator overloading
     return new Vec(self.x + other.x, self.y + other.y)
   fn __str__():           # used by show() and string concatenation
-    return "Vec(" + self.x + ", " + self.y + ")"
+    return "Vec({self.x}, {self.y})"
 
 class Vec3(Vec):          # inheritance
   fn init(x, y, z):
@@ -119,6 +494,11 @@ show(new Vec(1, 2) + new Vec(3, 4))   # Vec(4, 6)
 *   Overloadable operators: `__add__`, `__sub__`, `__mul__`, `__div__`, `__mod__`, `__pow__`, `__neg__`,
     `__eq__`, `__ne__`, `__lt__`, `__gt__`, `__le__`, `__ge__`, `__str__`, plus `__radd__`, `__rsub__`,
     `__rmul__` and `__rdiv__` for when the instance is on the right (e.g. `2 * v`).
+*   `static fn name(...)` declares a static method, called on the class: `Math2.square(3)`. Static methods
+    have no `self`/`super` (a compile-time error), are inherited by subclasses (`Sub.square(3)`), follow the
+    same `_private` rule, and can only be called on the class: `obj.square(3)` is an error.
+*   `len(obj)` calls the class's `__len__()`, which must return a non-negative int.
+*   `for item in obj` loops over what the class's `__iter__()` returns (an array, or an object's keys).
 *   Classes are only supported by the VM engine (the default), not by `--ast`.
 
 ## Running the Tests
@@ -130,3 +510,9 @@ Each `tests/<name>.bl` is run and its output compared with `tests/<name>.out`
 python run_tests.py        # bytecode VM
 python run_tests.py --ast  # AST interpreter (skips tests marked `// vm-only` on their first line)
 ```
+
+The suite also runs `tests/check_reference.py`, which fails if a built-in or module member (or one of
+its plain-English names) is missing from the cheat sheet in `stdlib/reference.py`, or if a module member
+is never used in any `tests/*.bl` file.
+It also runs every program in `examples/` (in a temporary folder, so their charts don't litter the repo)
+and fails if any of them stops with an error.

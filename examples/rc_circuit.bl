@@ -1,0 +1,38 @@
+// RC circuit: charging a capacitor
+// A 9 V battery charges a capacitor through a resistor. We simulate it step by step and compare with the exact formula.
+import "math"
+import "solve"
+import "plot"
+
+// The parts
+mem V = 9            // battery voltage (volts)
+mem R = 1000         // resistor (ohms)
+mem C = 0.001        // capacitor (farads), that's 1000 uF
+mem tau = R * C      // time constant: how fast it charges (seconds)
+show("Time constant tau = R x C =", tau, "s")
+
+// The rule: the capacitor voltage v rises at the rate (V - v) / (R C)
+fn rate(t, v):
+  return (V - v) / tau
+
+// Simulate 5 time constants, starting from an empty capacitor (0 V)
+mem sim = solve.simulate(rate, 0, 0, 5 * tau, 200)
+
+// The exact answer from the textbook: v(t) = V (1 - e^(-t / tau))
+fn exact(t):
+  return V * (1 - math.exp(-t / tau))
+
+// Compare a few moments in time (every 40 steps is one time constant)
+for k from 1 to 5:
+  mem simulated = sim.y[k * 40]
+  show("After {k} tau: simulated {round(simulated, 4)} V, exact {round(exact(k * tau), 4)} V")
+
+show("After one time constant the capacitor is {round(100 * exact(tau) / V, 1)}% full.")
+
+// Draw both: they should sit on top of each other
+plot.line(sim.t, sim.y, "simulated")
+plot.graph(exact, 0, 5 * tau, "exact formula")
+plot.name("Charging a capacitor (RC circuit)")
+plot.xlabel("time (s)")
+plot.ylabel("capacitor voltage (V)")
+plot.show()
