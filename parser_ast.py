@@ -1,6 +1,6 @@
 # parser_ast.py
-from lexer import TokenType, Token
-from common import ParserError
+from lexer import Lexer, TokenType, Token
+from common import ParserError, BranError, note_location
 
 class AST: pass
 class BinOp(AST):
@@ -32,6 +32,7 @@ class When(AST):
 class Loop(AST):
     def __init__(self, condition, body): self.condition, self.body = condition, body
 class FnDef(AST):
+    is_static = False  # set for 'static fn' methods in a class body
     def __init__(self, name_node, params, body): self.name_node, self.params, self.body = name_node, params, body
 class FnCall(AST):
     def __init__(self, callee, args): self.callee, self.args = callee, args
@@ -49,6 +50,9 @@ class MemberAccess(AST):
     def __init__(self, callee, member): self.callee, self.member = callee, member
 class MemberAssign(AST): 
     def __init__(self, callee, member, value): self.callee, self.member, self.value = callee, member, value
+class MemberCompoundAssign(AST):
+    # obj.key op= value; obj and key are evaluated only once
+    def __init__(self, callee, member, op, value): self.callee, self.member, self.op, self.value = callee, member, op, value
 class For(AST): 
     def __init__(self, var_name_node, start, end, step, body): self.var_name_node, self.start, self.end, self.step, self.body = var_name_node, start, end, step, body
 class ForEach(AST): 
@@ -66,17 +70,38 @@ class SelfNode(AST):
 class SuperAccess(AST):
     def __init__(self, token, method): self.token, self.method = token, method
 class ContinueNode(AST): pass
+class Throw(AST):
+    def __init__(self, expr): self.expr = expr
+class Lambda(AST):
+    # fn(params) => expression. Shaped like FnDef (body is `return expression`)
+    # so both engines can treat it as an anonymous function definition.
+    def __init__(self, token, params, expr):
+        self.name_node = VarAccess(Token(TokenType.ID, '<lambda>', token.line, token.col))
+        self.params, self.expr = params, expr
+        self.body = Block([Return(expr)])
+
+COMPOUND_OPS = {
+    TokenType.PLUS_ASSIGN: TokenType.PLUS, TokenType.MINUS_ASSIGN: TokenType.MINUS,
+    TokenType.MUL_ASSIGN: TokenType.MUL, TokenType.DIV_ASSIGN: TokenType.DIV,
+    TokenType.MOD_ASSIGN: TokenType.MOD, TokenType.POW_ASSIGN: TokenType.POW,
+}
 
 class Parser:
-    def __init__(self, tokens):
+    def __init__(self, tokens, file=None):
         self.tokens, self.pos = tokens, 0; self.current_token = self.tokens[self.pos]
-    def error(self, message): raise ParserError(f"{message} (at {self.current_token})")
+        self.file = file  # source file name, reported with runtime errors (None for the main script)
+        self.in_class_body = False  # 'static fn' is only allowed directly in a class body
+    def error(self, message):
+        raise note_location(ParserError(f"{message} (at {self.current_token})"), self.current_token.line, self.file)
     def advance(self):
         self.pos += 1
         if self.pos < len(self.tokens):
             self.current_token = self.tokens[self.pos]
         else:
             self.current_token = Token(TokenType.EOF)
+
+    def peek_type(self):
+        return self.tokens[self.pos + 1].type if self.pos + 1 < len(self.tokens) else TokenType.EOF
 
     def eat(self, token_type):
         if self.current_token.type == token_type: self.advance()
@@ -100,6 +125,11 @@ class Parser:
         if self.current_token.type == TokenType.DEDENT: self.eat(TokenType.DEDENT)
         return Block(statements)
     def statement(self):
+        line = self.current_token.line
+        node = self._statement()
+        node.line, node.file = line, self.file  # used to report where runtime errors happen
+        return node
+    def _statement(self):
         token_type = self.current_token.type
         if token_type == TokenType.IMPORT: return self.import_statement()
         if token_type == TokenType.MEM: return self.mem_declaration()
@@ -118,11 +148,13 @@ class Parser:
         if token_type == TokenType.TRY: return self.try_statement()
         if token_type == TokenType.BREAK: self.eat(TokenType.BREAK); return BreakNode()
         if token_type == TokenType.CONTINUE: self.eat(TokenType.CONTINUE); return ContinueNode()
-        if token_type == TokenType.FN: return self.fn_definition()
+        if token_type == TokenType.FN and self.peek_type() != TokenType.LPAREN: return self.fn_definition()
         if token_type == TokenType.CLASS: return self.class_definition()
+        if token_type == TokenType.STATIC: return self.static_method()
         if token_type == TokenType.RETURN: self.eat(TokenType.RETURN); return Return(self.expression())
+        if token_type == TokenType.THROW: self.eat(TokenType.THROW); return Throw(self.expression())
         expr = self.expression()
-        if isinstance(expr, (VarAssign, MemberAssign, FnCall)): return expr
+        if isinstance(expr, (VarAssign, MemberAssign, MemberCompoundAssign, FnCall)): return expr
         self.error("Invalid statement. Standalone expressions are not allowed.")
 
     def try_statement(self):
@@ -184,17 +216,38 @@ class Parser:
             self.eat(TokenType.LPAREN)
             superclass = VarAccess(self.current_token); self.eat(TokenType.ID)
             self.eat(TokenType.RPAREN)
+        outer, self.in_class_body = self.in_class_body, True
         body = self.block()
+        self.in_class_body = outer
         for stmt in body.statements:
             if not isinstance(stmt, FnDef):
                 raise ParserError(f"Only methods (fn ...) are allowed in the body of class '{name_node.name}'.")
         return ClassDef(name_node, superclass, body.statements)
+    def static_method(self):
+        if not self.in_class_body: self.error("'static' can only be used on methods inside a class body")
+        self.eat(TokenType.STATIC)
+        if self.current_token.type != TokenType.FN: self.error("Expected 'fn' after 'static'")
+        node = self.fn_definition(); node.is_static = True
+        return node
     def fn_definition(self):
-        self.eat(TokenType.FN); name_node = VarAccess(self.current_token); self.eat(TokenType.ID); self.eat(TokenType.LPAREN); params = []
+        self.eat(TokenType.FN); name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
+        params = self.fn_params()
+        outer, self.in_class_body = self.in_class_body, False  # 'static' isn't allowed inside a method body
+        body = self.block()
+        self.in_class_body = outer
+        return FnDef(name_node, params, body)
+    def fn_params(self):
+        self.eat(TokenType.LPAREN); params = []
         if self.current_token.type == TokenType.ID:
             params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)
             while self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA); params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)
-        self.eat(TokenType.RPAREN); body = self.block(); return FnDef(name_node, params, body)
+        self.eat(TokenType.RPAREN); return params
+    def lambda_expression(self):
+        token = self.current_token; self.eat(TokenType.FN)
+        params = self.fn_params()
+        if self.current_token.type != TokenType.ARROW: self.error("Expected '=>' after the parameters of an anonymous function.")
+        self.eat(TokenType.ARROW)
+        return Lambda(token, params, self.expression())
     def expression(self): return self.coalesce()
     def coalesce(self):
         node = self.assignment()
@@ -208,6 +261,13 @@ class Parser:
             if isinstance(left, VarAccess): return VarAssign(left, right)
             if isinstance(left, MemberAccess): return MemberAssign(left.callee, left.member, right)
             self.error("Invalid assignment target.")
+        if self.current_token.type in COMPOUND_OPS:
+            tok = self.current_token; self.advance()
+            op = Token(COMPOUND_OPS[tok.type], tok.value[:-1], tok.line, tok.col)
+            right = self.assignment()
+            if isinstance(left, VarAccess): return VarAssign(left, BinOp(left, op, right))
+            if isinstance(left, MemberAccess): return MemberCompoundAssign(left.callee, left.member, op, right)
+            self.error(f"Invalid target for '{tok.value}'.")
         return left
     def logic_or(self):
         node = self.logic_and()
@@ -265,6 +325,7 @@ class Parser:
         return args
     def primary(self):
         token = self.current_token
+        if token.type == TokenType.FN: return self.lambda_expression()
         if token.type == TokenType.SELF: self.advance(); return SelfNode(token)
         if token.type == TokenType.SUPER:
             self.advance(); self.eat(TokenType.DOT)
@@ -313,6 +374,7 @@ class Parser:
         if token.type == TokenType.NUMBER: self.advance(); return Number(token)
         if token.type in (TokenType.TRUE, TokenType.FALSE): self.advance(); return Boolean(token)
         if token.type == TokenType.STRING: self.advance(); return String(token)
+        if token.type == TokenType.TEMPLATE: self.advance(); return self.template(token)
         if token.type == TokenType.NULL: self.advance(); return NullNode(token)
         if token.type == TokenType.ID:
             self.advance()
@@ -327,3 +389,30 @@ class Parser:
             num_type = 'int' if ask_type == TokenType.ASKINT else 'float' if ask_type == TokenType.ASKFLOAT else None
             return Ask(prompt, numeric_type=num_type)
         self.error(f"Unexpected token in expression: {token.type.name}")
+    def template(self, token):
+        """Turn "a {x} b" into "" + "a " + x + " b"; + with a string converts the other side."""
+        plus = Token(TokenType.PLUS, '+', token.line, token.col)
+        node = String(Token(TokenType.STRING, ''))
+        for part in token.value:
+            if isinstance(part, str):
+                node = BinOp(node, plus, String(Token(TokenType.STRING, part)))
+                continue
+            source, line, col = part
+            try:
+                sub = Parser(Lexer(source).get_tokens())
+                expr = sub.expression(); sub.skip_newlines()
+                if sub.current_token.type != TokenType.EOF: sub.error("Unexpected extra input")
+            except BranError as e:
+                raise ParserError(f"In {{{source}}} at line {line}:{col}: {e}")
+            node = BinOp(node, plus, expr)
+        return node
+
+
+def callee_label(node):
+    """How a called expression reads in error messages: square, math.sine, self.update, ..."""
+    if isinstance(node, VarAccess): return node.name
+    if isinstance(node, SelfNode): return "self"
+    if isinstance(node, MemberAccess) and isinstance(node.member, String):
+        return f"{callee_label(node.callee)}.{node.member.value}"
+    if isinstance(node, MemberAccess): return f"{callee_label(node.callee)}[...]"
+    return "expression"

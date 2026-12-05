@@ -1,0 +1,81 @@
+// throw: any value can be thrown, and catch receives it unchanged
+try:
+    throw "plain message"
+catch e:
+    show("caught:", e, type(e))
+
+try:
+    throw {"code": 404, "reason": "not found"}
+catch e:
+    show("code {e.code}: {e.reason}")
+
+// Thrown from a nested function call; the stack unwinds to the handler
+fn check_age(age):
+    when age < 0:
+        throw "Age cannot be negative: {age}"
+    return age
+
+fn register(age):
+    mem checked = check_age(age)
+    return "registered at {checked}"
+
+try:
+    show(register(30))
+    show(register(-5))
+    show("never printed")
+catch e:
+    show("caught:", e)
+
+// Built-in errors still arrive as message strings, and can be re-thrown
+fn safe_int(text):
+    try:
+        return int(text)
+    catch e:
+        throw "safe_int failed -> " + e
+
+try:
+    safe_int("abc")
+catch e:
+    show(e)
+
+// Throw inside a loop inside try: break out cleanly and keep going
+mem total = 0
+try:
+    for i from 1 to 10:
+        when i == 4:
+            throw i
+        total += i
+catch stopped_at:
+    show("stopped at {stopped_at}, total {total}")
+
+// Nested try: inner handler catches first, can re-throw to the outer one
+try:
+    try:
+        throw 1
+    catch e:
+        throw e + 1
+catch e:
+    show("outer got", e)
+
+// Closures still see their variables after an error passes through
+fn make_counter():
+    mem n = 0
+    fn tick():
+        n += 1
+        when n == 3:
+            throw "counter hit {n}"
+        return n
+    return tick
+mem tick = make_counter()
+try:
+    loop (true):
+        tick()
+catch e:
+    show(e, "- next:", tick())
+
+// Throwing null and numbers works too
+try:
+    throw null
+catch e:
+    show("null?", e == null)
+show("done")

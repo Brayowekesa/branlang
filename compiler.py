@@ -1,7 +1,7 @@
 # compiler.py - compiles the BranLang AST into bytecode for the VM
 from parser_ast import *
 from lexer import TokenType
-from common import CompileError
+from common import CompileError, note_location
 from bytecode import Op, ObjFunction, ASK_KINDS
 
 BINARY_OPS = {
@@ -16,7 +16,7 @@ BINARY_OPS = {
 # Nodes that leave nothing on the stack; any other statement is an expression
 # whose value is popped.
 STATEMENT_NODES = (VarDecl, ConstDecl, Show, When, Loop, For, ForEach, FnDef, Return,
-                   BreakNode, ContinueNode, ImportNode, TryCatch, Block, ClassDef)
+                   BreakNode, ContinueNode, ImportNode, TryCatch, Block, ClassDef, Throw)
 
 MAX_LOCALS = 256
 MAX_U16 = 0xFFFF
@@ -51,8 +51,10 @@ class LoopContext:
 
 class Compiler:
     def __init__(self, name="<script>", arity=0, enclosing=None, kind='function'):
-        # kind: 'script', 'function', 'method' or 'init' (a class constructor)
+        # kind: 'script', 'function', 'method', 'init' (a class constructor) or
+        # 'static' (a static method: called on the class, has no 'self')
         self.function = ObjFunction(name, arity)
+        self.function.is_static = kind == 'static'
         self.enclosing = enclosing
         self.is_script = enclosing is None
         self.kind = 'script' if self.is_script else kind
@@ -65,6 +67,7 @@ class Compiler:
         self.upvalues = []
         self.loops = []
         self.try_depth = 0
+        self.current_line = None  # line of the statement being compiled
 
     # ---- entry point -------------------------------------------------
     def compile(self, node):
@@ -191,9 +194,21 @@ class Compiler:
         visitor(node)
 
     def statement(self, node):
-        self.visit(node)
+        line, outer_line = getattr(node, 'line', None), self.current_line
+        self.function.file = self.function.file or getattr(node, 'file', None)
+        if line:
+            self.current_line = line
+            self.chunk.mark_line(line)
+        try:
+            self.visit(node)
+        except CompileError as e:
+            raise note_location(e, line, getattr(node, 'file', None))
         if not isinstance(node, STATEMENT_NODES):
             self.emit(Op.POP)
+        if line:
+            # Code after this statement (e.g. the end of an enclosing loop) belongs to the enclosing one.
+            self.current_line = outer_line
+            self.chunk.mark_line(outer_line)
 
     def visit_Block(self, node):
         for stmt in node.statements:
@@ -245,6 +260,15 @@ class Compiler:
         self.visit(node.callee)
         self.visit(node.member)
         self.visit(node.value)
+        self.emit(Op.SET_INDEX)
+
+    def visit_MemberCompoundAssign(self, node):
+        # obj, key -> obj, key, obj, key -> obj, key, current -> obj, key, new -> SET_INDEX
+        self.visit(node.callee)
+        self.visit(node.member)
+        self.emit(Op.DUP2, Op.GET_INDEX)
+        self.visit(node.value)
+        self.emit(BINARY_OPS[node.op.type])
         self.emit(Op.SET_INDEX)
 
     def visit_Ask(self, node):
@@ -435,6 +459,10 @@ class Compiler:
         self.end_scope()
         self.patch_jump(end_jump)
 
+    def visit_Throw(self, node):
+        self.visit(node.expr)
+        self.emit(Op.THROW)
+
     def visit_ImportNode(self, node):
         self.emit_u16(Op.IMPORT, self.name_constant(node.filename))
 
@@ -453,6 +481,10 @@ class Compiler:
             self.emit_u16(Op.DEFINE_GLOBAL, self.name_constant(name))
         elif redeclared:
             self.declare_variable(name)  # overwrite the existing local of the same name
+
+    def visit_Lambda(self, node):
+        # fn(params) => expr: push the closure as a value; no name is bound.
+        self.compile_function(node, 'function')
 
     def compile_function(self, node, kind):
         """Compile a function or method body and emit a CLOSURE that pushes it."""
@@ -502,7 +534,13 @@ class Compiler:
             if method_name in seen:
                 raise CompileError(f"Method '{method_name}' is defined twice in class '{name}'.")
             seen.add(method_name)
-            self.compile_function(method, 'init' if method_name == 'init' else 'method')
+            if method.is_static:
+                if method_name == 'init':
+                    raise CompileError(f"The constructor 'init' of class '{name}' cannot be static.")
+                kind = 'static'
+            else:
+                kind = 'init' if method_name == 'init' else 'method'
+            self.compile_function(method, kind)
             self.emit_u16(Op.METHOD, self.name_constant(method_name))
         self.emit(Op.POP)
 
@@ -510,14 +548,25 @@ class Compiler:
             self.end_scope()
         self.classes.pop()
 
+    def check_not_static(self, keyword):
+        """Reject self/super whose nearest enclosing method is a static method."""
+        compiler = self
+        while compiler is not None and compiler.kind not in ('method', 'init', 'static'):
+            compiler = compiler.enclosing
+        if compiler is not None and compiler.kind == 'static':
+            raise CompileError(f"Cannot use '{keyword}' in static method '{compiler.function.name}'; "
+                               f"static methods have no instance.")
+
     def visit_SelfNode(self, node):
         if not self.classes:
             raise CompileError("Cannot use 'self' outside of a class method.")
+        self.check_not_static('self')
         self.load_variable("self")
 
     def visit_SuperAccess(self, node):
         if not self.classes:
             raise CompileError("Cannot use 'super' outside of a class method.")
+        self.check_not_static('super')
         if not self.classes[-1].has_superclass:
             raise CompileError(f"Cannot use 'super' in class '{self.classes[-1].name}', which has no superclass.")
         self.load_variable("self")
@@ -530,7 +579,7 @@ class Compiler:
         self.visit(node.callee)
         for arg in node.args:
             self.visit(arg)
-        self.chunk.call_names[len(self.chunk.code)] = getattr(node.callee, 'name', 'expression')
+        self.chunk.call_names[len(self.chunk.code)] = callee_label(node.callee)
         self.emit(Op.CALL, len(node.args))
 
     def visit_Return(self, node):

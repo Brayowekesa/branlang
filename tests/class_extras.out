@@ -1,0 +1,38 @@
+--- static methods ---
+9
+25
+42
+stored: 25
+closure in static: 2
+40
+function
+inherited: 36
+own: 8
+error: 'square' is a static method of class 'Math2'; call it on the class: Math2.square(...)
+error: Cannot access private static method '_secret' outside of a class.
+error: Use 'new Math2(...)' to create an instance before accessing 'scaled'.
+error: Use 'new Math2(...)' to create an instance before accessing 'nothing'.
+error: Expected 1 arguments but got 2.
+--- len() via __len__ ---
+0
+3
+2 3 1
+error: __len__ of class 'BadLen' must return a non-negative int, but returned int '-1'.
+error: __len__ of class 'FloatLen' must return a non-negative int, but returned float '2.5'.
+error: len() needs a __len__ method, but class 'NoLen' has none.
+--- for ... in via __iter__ ---
+item a
+item b
+item c
+i 1
+i 3
+i 4
+closure 10
+closure 20
+closure 30
+key host
+key port
+error: __iter__ of class 'BadIter' must return an array or object, but returned int.
+error: Cannot loop over a 'NoLen' instance: its class has no __iter__ method.
+error inside __iter__: len() needs a __len__ method, but class 'NoLen' has none.
+done

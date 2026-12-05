@@ -1,0 +1,3 @@
+import "genz"
+vibe("about to fail")
+yeet "no cap, this broke"

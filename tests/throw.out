@@ -1,0 +1,10 @@
+caught: plain message string
+code 404: not found
+registered at 30
+caught: Age cannot be negative: -5
+safe_int failed -> Cannot convert string 'abc' to int.
+stopped at 4, total 6
+outer got 2
+counter hit 3 - next: 4
+null? True
+done

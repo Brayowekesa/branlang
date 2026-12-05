@@ -1,0 +1,23 @@
+// throw, lambdas and map/filter/reduce working together (both engines)
+// throw from inside a lambda passed to map, caught outside
+try:
+    show(map([1, 2, 0, 4], fn(x) => 10 / x))
+catch e:
+    show("caught:", e)
+fn fail_on(n):
+    when n == 3:
+        throw {"bad": n}
+    return n * n
+try:
+    map([1, 2, 3], fail_on)
+catch e:
+    show("bad item", e.bad)
+// try inside the callback
+fn safe(n):
+    try:
+        return fail_on(n)
+    catch e:
+        return -1
+show(map([2, 3, 4], safe))
+show(reduce(filter(range(10), fn(n) => n % 2 == 0), fn(a, b) => a + b, 0))
+show(join(map(["a", "b"], fn(s) => "<{s.upper()}>"), " "))

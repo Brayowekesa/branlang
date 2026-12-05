@@ -1,0 +1,2 @@
+show("before")
+show("bad \q escape")

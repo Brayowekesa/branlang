@@ -1,0 +1,31 @@
+// vm-only
+// static methods, __len__, __iter__, lambdas and throw working together
+class Bag:
+  fn init():
+    self._items = []
+  static fn of(list):
+    mem b = new Bag()
+    for x in list:
+      b.add(x)
+    return b
+  fn add(x):
+    when type(x) != "int":
+      throw "Bag only takes ints, got {type(x)}"
+    push(self._items, x)
+  fn __len__():
+    return len(self._items)
+  fn __iter__():
+    return self._items
+  fn scaled(k):
+    return map(self._items, fn(x) => x * k)
+mem bag = Bag.of([3, 1, 2])
+show(len(bag), bag.scaled(10), map(sort(bag.scaled(1)), str))
+mem total = 0
+for x in bag:
+  total += x
+show("total {total}")
+try:
+  bag.add("four")
+catch e:
+  show(e)
+show(map([[1], [1, 2]], len), len(Bag.of([])))
