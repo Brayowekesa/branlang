@@ -37,6 +37,12 @@ def run_code():
             # Plots shown before the error are still returned.
             return jsonify({"ok": False, "error": message, "output": buf.getvalue(), "plots": plots}), 400
 
+@app.route('/reference')
+def reference():
+    # Cheat sheet for the IDE's Quick Reference drawer.
+    from stdlib.reference import REFERENCE
+    return jsonify(REFERENCE)
+
 @app.route('/complete', methods=['POST'])
 def complete():
     api_key = os.getenv("GOOGLE_API_KEY")
