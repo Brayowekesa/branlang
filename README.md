@@ -1,10 +1,71 @@
 # BranLang™ 🚀
 
- <!-- Optional: Add a screenshot of your IDE here -->
+![The BranLang IDE: lab data fitted with a straight line and charted](docs/images/ide-light.png)
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
 This project includes not only the language interpreter but also a full-featured, AI-powered web IDE for writing and running BranLang code directly in your browser.
+
+## ⚡ Quickstart
+
+**1. Run it** (needs Python 3; no extra packages for the language itself):
+```bash
+git clone https://github.com/Brayowekesa/branlang.git
+cd branlang
+pip install -r requirements.txt   # only needed for the web IDE
+python app.py                     # then open http://127.0.0.1:5000
+```
+Pick something from **📚 Examples** and press **RUN** (or Ctrl+Enter). Prefer the terminal?
+`python branlang.py` opens an interactive prompt, and `python branlang.py my_file.bl` runs a file.
+
+**2. Try these.** Each one is the whole program:
+
+Solve equations and do calculus:
+```
+import "solve"
+show(solve.roots(1, -5, 6))                       // [2.0, 3.0]
+show(solve.area(fn(x) => x ** 2, 0, 3))           // 9.0
+show(solve.system([[2, 1], [1, -1]], [5, 1]))     // [2.0, 1.0]   (2x + y = 5, x - y = 1)
+```
+
+AC circuits with complex numbers:
+```
+import "math"
+mem Z = 10 + math.j * 2 * math.pi * 50 * 0.2
+show("Z = {round(Z, 2)} ohms, |Z| = {round(math.mag(Z), 2)}")   // Z = 10+62.83j ohms, |Z| = 63.62
+```
+
+Engineering helpers:
+```
+import "eng"
+show(eng.convert(100, "km/h", "mph"))   // 62.1371192237
+show(eng.parallel(100, 220))            // 68.75   (two resistors in parallel)
+show(eng.convert(98.6, "F", "C"))       // 37.0
+```
+
+Plot a graph:
+```
+import "math"
+import "plot"
+plot.graph(fn(x) => math.sin(x), 0, 2 * math.pi, "sin")
+plot.graph(fn(x) => math.cos(x), 0, 2 * math.pi, "cos")
+plot.name("Waves")
+plot.show()      // in the IDE: drawn under the output. In the terminal: saved as plot1.svg
+```
+<img src="docs/images/waves.svg" alt="Sine and cosine chart" width="480">
+
+Optional Gen Z mode:
+```
+mem speed = 120
+vibe("speed check:", speed)                  // vibe prints, like show
+vibecheck(speed < 200, "way too fast fr")    // throws the message if the check fails
+yeet "something broke"                        // yeet = throw
+```
+
+**3. Stuck?** Open **📖 Cheat sheet** in the IDE. It lists every function in plain English, has a
+search box, and clicking a function puts it into your code.
+
+![Dark mode with the cheat sheet open](docs/images/ide-dark-cheatsheet.png)
 
 ## ✨ Features
 
@@ -12,7 +73,7 @@ BranLang is a fully-featured scripting language that supports:
 
 *   **Clean Syntax:** Indentation-based blocks and intuitive keywords make for readable and elegant code.
 *   **Rich Data Types:**
-    *   Numbers (Integers and Floats)
+    *   Numbers (Integers and Floats), including scientific notation (`100e-6`, `6.02E23`) and `1_000_000`
     *   Strings
     *   Booleans (`true`, `false`)
 *   **Powerful Data Structures:**
@@ -293,7 +354,7 @@ show(matrix.mul(A, [1, 2]), matrix.cross([1, 0, 0], [0, 1, 0]))   # [4, 7] [0, 0
 ```
 import "math"
 mem w = 2 * math.pi * 50
-mem Z = 100 + math.j * w * 0.5 + 1 / (math.j * w * 0.00002)
+mem Z = 100 + math.j * w * 0.5 + 1 / (math.j * w * 20e-6)
 mem I = 230 / Z
 show("Z =", round(Z, 2), "ohm")                                        # Z = 100-2.08j ohm
 show("I =", round(math.mag(I), 3), "A at", round(math.phase_deg(I), 2), "deg")   # I = 2.3 A at 1.19 deg

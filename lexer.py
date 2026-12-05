@@ -65,13 +65,29 @@ class Lexer:
         if peek_pos > len(self.text) - 1: return None
         return self.text[peek_pos]
 
+    def char_at(self, offset):
+        i = self.pos + offset
+        return self.text[i] if i < len(self.text) else ''
+
     def number(self):
+        """Numbers: 42, 3.14, .5, scientific notation (2e-6, 6.02E23) and
+        underscores between digits for readability (1_000_000)."""
         result, is_float = '', False
-        while self.current_char is not None and (self.current_char.isdigit() or self.current_char == '.'):
+        while self.current_char is not None and (self.current_char.isdigit() or self.current_char == '.'
+                                                 or (self.current_char == '_' and self.char_at(1).isdigit() and result)):
             if self.current_char == '.':
                 if is_float: break
                 is_float = True
-            result += self.current_char; self.advance()
+            if self.current_char != '_': result += self.current_char
+            self.advance()
+        # Exponent: e or E, an optional sign, then digits. ("2e" alone is not an exponent.)
+        if self.current_char in ('e', 'E') and (self.char_at(1).isdigit() or
+                                                (self.char_at(1) in '+-' and self.char_at(2).isdigit())):
+            result += 'e'; self.advance()
+            if self.current_char in '+-': result += self.current_char; self.advance()
+            while self.current_char is not None and self.current_char.isdigit():
+                result += self.current_char; self.advance()
+            is_float = True
         return float(result) if is_float else int(result)
 
     def string(self):
