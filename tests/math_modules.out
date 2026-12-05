@@ -1,0 +1,102 @@
+--- math ---
+3.141592653589793 2.718281828459045 4.0 3.0 -2.0
+1.0 1.0 True
+1.0 3.0 3.0 -2.0 10.0
+2 3 -3 180.0 True
+30.0 5.0 3628800 6 60
+[0.0, 0.25, 0.5, 0.75, 1.0] [0.0, 5.0, 10.0] 10 0
+0.5 0.0 0.0 1.0 1e-06
+0.0 1.0 0.0 True
+sqrt(-4) !! math.sqrt(): cannot take the square root of a negative number (-4). Use math.csqrt(x) for a complex result.
+log(0) !! math.log(): the logarithm is only defined for positive numbers, but got 0.
+log base 1 !! math.log(): the base must be positive and not 1, but got 1.
+asin(2) !! math.asin(): the input must be between -1 and 1, but got 2.
+factorial(-1) !! math.factorial(): n must be at least 0, but it is -1.
+factorial(2.5) !! math.factorial(): n must be a whole number, not 2.5.
+sin text !! math.sin(): the argument must be a number, not a string ("90").
+clamp !! math.clamp(): low (10) must not be greater than high (0).
+cos no args !! math.cos() takes one number, but got 0 arguments.
+--- complex numbers ---
+4+3j complex 4+3j z = 4+3j as text: 4+3j
+4.0 3.0 5.0 5.0 36.8698976458 4-3j
+5+3j 5+3j 3+3j -3-3j 8+6j 8+6j 2+1.5j 1.6-1.2j
+25+0j 2-1j 7+24j -4-3j -1+0j
+2.5-1j 3+0j 0+0j [4+3j, 0+1j, -1-1j]
+8.66025403784+5j 0+2j -1+0j 0+2j 1+1j
+-1+0j True True False
+1.23-7.89j 0+1.17520119364j 0+3.14159265359j
+7 0 7 7
+compare !! Complex numbers have no order, so <, >, <= and >= don't work on them. Compare their sizes instead: math.mag(z).
+divide by 0j !! Division by zero.
+int(z) !! Cannot convert complex '4+3j' to int.
+mag text !! math.mag(): the argument must be a number, not a string ("x").
+--- solve ---
+[1.0, 2.0] [-1.0] [-1+2j, -1-2j] [0+2j, 0-2j]
+[-1.0, 3.0] [1e-08, 100000000.0]
+1.41421356237 1.41421356237
+0.739085133215 3.0
+5.0 3.0
+[0.8, 1.4] [8.0, 7.0]
+[5.0, 3.0, -2.0]
+12.0 1.0 2.718281828
+9.0 2.0
+1.77245385091 1.7724538509055159 1.0
+-2.0 0.0 0.0
+101 0 1.0 0.135335283604 0.1353352832366127
+-1.0 True
+quadratic a=0 !! solve.quadratic(): a is 0, so this is not a quadratic. The linear equation b*x + c = 0 has the single root x = -c/b = 3.
+no sign change !! solve.root(): f(a) and f(b) have the same sign (f(-1) = 2 and f(1) = 2), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.root(f, guess).
+jump, not a root !! solve.root(): f changes sign near x = 1.5708, but f(1.5708) = -2.61194e+15 is not close to 0: the function jumps there (like tan(x) or 1/x) instead of crossing zero.
+no root from guess !! solve.root(): could not find a root starting from the guess 3 (the search did not settle on a point where f(x) = 0). Try a different guess, or an interval where f changes sign: solve.root(f, a, b).
+root not a function !! solve.root(): the first argument must be a function (e.g. fn(x) => x * x), not an int.
+f returns text !! solve.root(): f must return a number, but f(0) returned a string ("x").
+linear sizes !! solve.linear(): the matrix has 3 rows but b has 2 values.
+linear singular !! solve.linear(): the matrix is singular (some rows depend on the others), so there is no unique solution.
+linear not square !! solve.linear(): A must be square (as many rows as columns) to have a unique solution, but it is 2x3.
+linear ragged !! solve.linear(): every row of A must have the same length, but row 0 has 2 values and row 1 has 1.
+ode bad rate !! solve.ode(): y0 has 2 values, so f(t, y) must return an array of 2 rates, but f(0, y) returned an array with 1 item.
+ode steps !! solve.ode(): steps must be at least 1, but it is 0.
+integrate error inside f !! Division by zero.
+--- stats ---
+40 5.0 4.5 4
+4.0 2.0 4.57142857143 2.1380899353
+2 9 7 2 1
+2 4.5 7.6 9
+0.2 0.6 0
+1.0 -1.0
+{'slope': 2.0, 'intercept': 1.0, 'r2': 1.0} {'slope': 2.05, 'intercept': -0.0666666666667, 'r2': 0.999801744647}
+mean of empty !! stats.mean(): data is empty; it needs at least 1 number.
+mean of text !! stats.mean(): data must contain only numbers, but item 1 is a string ("two").
+std sample of one !! stats.std(): the sample version needs at least 2 numbers, but data has 1.
+std flag !! stats.std(): the second argument must be true (sample) or false (population), not a string ("yes").
+percentile 150 !! stats.percentile(): p must be between 0 and 100, but got 150.
+correlation lengths !! stats.correlation(): x and y must have the same length, but x has 3 values and y has 2.
+fit_line flat x !! stats.fit_line(): all the x values are the same, so no line y = slope*x + intercept fits them.
+--- matrix ---
+[[1, 0, 0], [0, 1, 0], [0, 0, 1]] [[0, 0, 0], [0, 0, 0]] [[0, 0], [0, 0]]
+[[2, 4], [6, 8]] [[0, 2], [3, 3]] [[0.5, 1.0], [1.5, 2.0]] [4, 6]
+[[7, 10], [15, 22]] [3, 7] [4, 6] [[2, 4], [6, 8]]
+[[4, 5], [10, 11]]
+[[1, 4], [2, 5], [3, 6]] -2 0
+-2.5 0 [[-2.0, 1.0], [1.5, -0.5]] [[0.6, -0.7], [-0.2, 0.4]]
+[[0.5, 0.0], [0.0, 0.25]] [[1.0, 0.0], [0.0, 1.0]]
+32 [0, 0, 1] 5.0 1.41421356237
+[2, 2] [1, 3] [3] [0]
+A unchanged: [[1, 2], [3, 4]]
+mul shapes !! matrix.mul(): cannot multiply a 2x3 matrix by a 2x2 matrix: the first one's columns (3) must equal the second one's rows (2).
+mul vector length !! matrix.mul(): cannot multiply a 2x2 matrix by a vector of length 3: the vector needs 2 values (one per column).
+mul two vectors !! matrix.mul(): both arguments are vectors. Use matrix.dot(a, b) for the dot product or matrix.cross(a, b) for the cross product.
+add shapes !! matrix.add(): the matrices have different shapes (2x2 and 2x3).
+ragged !! matrix.det(): the matrix is ragged: row 0 has 2 values but row 1 has 1. Every row must have the same length.
+det not square !! matrix.det(): the matrix must be square (as many rows as columns), but it is 2x3.
+inverse singular !! matrix.inverse(): the matrix is singular (some rows depend on the others), so it has no inverse.
+cross 2D !! matrix.cross(): the cross product needs two 3-value vectors [x, y, z], but got lengths 2 and 2.
+dot lengths !! matrix.dot(): the vectors have different lengths (2 and 3).
+transpose vector !! matrix.transpose(): the argument must be a matrix (an array of rows like [[1, 2], [3, 4]]), but it is a vector (a flat array).
+text entry !! matrix.norm(): every item of the vector must be a number, but item 1 is a string ("a").
+--- engineering examples ---
+impedance: 100.0215322483506 ohm at -1.1888946155 deg
+current: 2.2995048649016554 A at 1.1888946155 deg
+mesh currents: [6.89655172414-2.75862068966j, 1.37931034483+3.44827586207j]
+projectile lands between t = 3.72 and 3.73 s, about 55.9 m away
+resultant: [20, 45, 0] magnitude 49.244289009 N; moment: [0, 0, 100] N*m

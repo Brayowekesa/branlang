@@ -290,6 +290,10 @@ def render(figure):
         pts = [p for s in series for seg in s.get("segments", [s.get("points")]) for p in seg]
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
         ylo, yhi, yticks, ystep = _ticks(min(ys), max(ys), 6, snap=True)
+        # Leave a little room so a line or point at the very top/bottom isn't hidden by the frame.
+        margin = (yhi - ylo) * 0.04
+        if min(ys) - ylo < margin * 0.5: ylo -= margin
+        if yhi - max(ys) < margin * 0.5: yhi += margin
         only_lines = all(s["kind"] == "line" for s in series)
         xmin, xmax = min(xs), max(xs)
         data_crosses_x0 = xmin < 0 < xmax

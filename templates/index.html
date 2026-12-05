@@ -52,18 +52,22 @@
 <body>
     <header class="header"><h1>BranLang™ IDE</h1><div class="theme-switcher"><span>Dark Mode</span><label class="switch"><input type="checkbox" id="theme-toggle"><span class="slider"></span></label></div></header>
     <main class="ide-container">
-        <div class="editor-pane"><div class="editor-header"><h2>Code Editor</h2><button id="run-button">▶ RUN</button></div><textarea id="code-editor">// Welcome to the BranLang™ IDE!
-// This code tests all major features.
+        <div class="editor-pane"><div class="editor-header"><h2>Code Editor</h2><button id="run-button">▶ RUN</button></div><textarea id="code-editor">// Welcome to BranLang! Press RUN to try it.
+import "math"
+import "solve"
+import "plot"
 
-show("--- File I/O and Modules Test ---")
-import "my_utils.bl"
+show("Roots of x^2 - 5x + 6:", solve.quadratic(1, -5, 6))
+show("Area under x^2 from 0 to 3:", solve.integrate(fn(x) => x ** 2, 0, 3))
 
-mem content = "The square of 8 is " + square(8)
-write_file("output.txt", content)
-show("Wrote to output.txt")
+mem z = 4 + 3 * math.j
+show("Complex z = {z}, |z| = {math.mag(z)}")
 
-mem read_content = read_file("output.txt")
-show("Read back:", read_content)</textarea></div>
+plot.func(fn(x) => math.sin(x), 0, 2 * math.pi, "sin(x)")
+plot.func(fn(x) => math.cos(x), 0, 2 * math.pi, "cos(x)")
+plot.title("Sine and cosine")
+plot.show()
+</textarea></div>
         <div class="io-pane"><div class="io-box"><h3>STDIN</h3><textarea id="stdin-area" placeholder="Provide all input here, one line per ask() call."></textarea></div><div class="io-box"><h3>Output</h3><pre id="output">Click RUN to see the output.</pre></div><div id="plots"></div></div>
     </main>
     <script>
