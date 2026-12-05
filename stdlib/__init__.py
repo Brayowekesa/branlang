@@ -17,7 +17,7 @@ import importlib
 import os
 import threading
 
-MODULE_NAMES = ()  # e.g. ("math", "plot"); each needs stdlib/<name>.py
+MODULE_NAMES = ("plot",)  # each needs stdlib/<name>.py
 
 
 class ModuleContext:
@@ -52,6 +52,11 @@ class capture_figures:
     def __exit__(self, *exc):
         _local.figures = self.previous
         return False
+
+
+def is_capturing():
+    """Whether figures are being captured (web IDE) rather than saved to files."""
+    return getattr(_local, 'figures', None) is not None
 
 
 def emit_figure(svg, filename=None):
