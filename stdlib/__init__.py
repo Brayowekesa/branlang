@@ -17,7 +17,19 @@ import importlib
 import os
 import threading
 
-MODULE_NAMES = ("math", "solve", "stats", "matrix", "plot")  # each needs stdlib/<name>.py
+MODULE_NAMES = ("math", "solve", "stats", "matrix", "plot", "genz")  # each needs stdlib/<name>.py
+
+# Plain-English names for module functions. Both names work; the English one is
+# what the docs, cheat sheet and examples use. (alias -> original member)
+ALIASES = {
+    "solve": {"roots": "quadratic", "zero": "root", "system": "linear", "slope": "diff",
+              "area": "integrate", "simulate": "ode"},
+    "stats": {"average": "mean", "middle": "median", "most_common": "mode", "spread": "std",
+              "best_fit": "fit_line"},
+    "matrix": {"times": "mul", "flip": "transpose", "size": "shape", "length": "norm"},
+    "plot": {"graph": "func", "points": "scatter", "bars": "bar", "name": "title"},
+    "math": {"degrees": "deg", "radians": "rad", "round_up": "ceil", "round_down": "floor"},
+}
 
 
 class Module(dict):
@@ -46,7 +58,25 @@ def is_builtin_module(name):
 def load(name, Error, call, is_callable):
     """The members of built-in module `name` (a fresh dict each time)."""
     module = importlib.import_module(f"stdlib.{name}")
-    return dict(module.build(ModuleContext(Error, call, is_callable)))
+    members = dict(module.build(ModuleContext(Error, call, is_callable)))
+    for alias, original in ALIASES.get(name, {}).items():
+        members.setdefault(alias, members[original])
+    return members
+
+
+# ---- per-run state ---------------------------------------------------------
+def reset_run_state():
+    """Called at the start of each program run (CLI, web IDE): forget run-level switches."""
+    _local.genz = False
+
+
+def genz_enabled():
+    """True after `import "genz"` in the current run: errors are worded playfully."""
+    return getattr(_local, 'genz', False)
+
+
+def enable_genz():
+    _local.genz = True
 
 
 # ---- figures (used by the plot module) -----------------------------------

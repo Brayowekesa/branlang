@@ -14,6 +14,8 @@ def run(source_code, stdin_text=None, engine=None, disassemble=False):
     engine = engine or DEFAULT_ENGINE
     if engine not in ENGINES:
         raise ValueError(f"Unknown engine '{engine}' (expected one of {ENGINES})")
+    import stdlib
+    stdlib.reset_run_state()
     try:
         lexer = Lexer(source_code)
         tokens = lexer.get_tokens()

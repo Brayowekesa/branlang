@@ -56,4 +56,7 @@ def describe(error):
     """The text shown for an uncaught error, e.g. 'BranLang Error (line 3): Division by zero.'"""
     line, file = getattr(error, 'line', None), getattr(error, 'file', None)
     where = " in ".join(part for part in (f"line {line}" if line else "", file or "") if part)
+    import stdlib
+    if stdlib.genz_enabled():  # import "genz": same information, more drama
+        return f"bruh moment 💀 ({where}): {error}" if where else f"bruh moment 💀: {error}"
     return f"BranLang Error ({where}): {error}" if where else f"BranLang Error: {error}"

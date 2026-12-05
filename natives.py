@@ -148,7 +148,20 @@ def make_builtins(Error, call, is_callable):
         for item in list(args[0]): acc = call(args[1], [acc, item])
         return acc
 
+    # ---- Gen Z built-ins -------------------------------------------------
+    def _vibe(args):
+        """vibe(...) prints its values, like show(...)."""
+        print(*[format_complex(a) if isinstance(a, complex) else a for a in args])
+
+    def _vibecheck(args):
+        """vibecheck(condition, message): throw message when condition is false (an assert)."""
+        if not 1 <= len(args) <= 2: raise Error("vibecheck() takes a condition and an optional message.")
+        if not args[0]:
+            raise Error(str(args[1]) if len(args) == 2 else "vibe check failed")
+        return True
+
     return {
+        "vibe": _vibe, "vibecheck": _vibecheck,
         "sqrt": lambda args: math.sqrt(args[0]),
         "pow": lambda args: math.pow(args[0], args[1]),
         "max": lambda args: max(args[0] if len(args) == 1 and isinstance(args[0], list) else args),

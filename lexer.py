@@ -31,7 +31,7 @@ KEYWORDS = {
     'try': TokenType.TRY, 'catch': TokenType.CATCH, 'ask': TokenType.ASK, 'askInt': TokenType.ASKINT, 'askFloat': TokenType.ASKFLOAT, 'null': TokenType.NULL,
     'true': TokenType.TRUE, 'false': TokenType.FALSE, 'in': TokenType.IN,
     'class': TokenType.CLASS, 'new': TokenType.NEW, 'self': TokenType.SELF, 'super': TokenType.SUPER, 'static': TokenType.STATIC,
-    'throw': TokenType.THROW,
+    'throw': TokenType.THROW, 'yeet': TokenType.THROW,  # yeet: the Gen Z spelling of throw
 }
 
 # Escape sequences allowed in strings. \{ and \} give literal braces.
