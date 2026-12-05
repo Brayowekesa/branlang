@@ -1,0 +1,7 @@
+text minus number -> Unsupported operand type(s) for -: 'string' and 'int'
+modulo by zero -> Division by zero.
+sqrt of negative -> Math domain error: the input is outside what this function accepts (e.g. sqrt of a negative number).
+array plus number -> Can only concatenate array (not "int") to array
+compare text and number -> '<' not supported between instances of 'string' and 'int'
+null times number -> Unsupported operand type(s) for *: 'null' and 'int'
+still running

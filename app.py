@@ -8,6 +8,8 @@ load_dotenv()
 
 # Use centralized runner from branlang.py
 from branlang import run
+from common import BranError, describe
+import stdlib
 
 app = Flask(__name__, template_folder='templates')
 
@@ -23,13 +25,23 @@ def run_code():
     stdin_text = data.get('stdin', None)  # None => interactive mode, "" => batch zero-lines
 
     buf = io.StringIO()
-    try:
-        with contextlib.redirect_stdout(buf):
-            # pass stdin_text exactly as provided; branlang.run interprets None vs ""
-            run(source, stdin_text=stdin_text)
-        return jsonify({"ok": True, "output": buf.getvalue()})
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e), "output": buf.getvalue()}), 400
+    # Plots made with plot.show() are captured as SVG text instead of being saved to files.
+    with stdlib.capture_figures() as plots:
+        try:
+            with contextlib.redirect_stdout(buf):
+                # pass stdin_text exactly as provided; branlang.run interprets None vs ""
+                run(source, stdin_text=stdin_text)
+            return jsonify({"ok": True, "output": buf.getvalue(), "plots": plots})
+        except Exception as e:
+            message = describe(e) if isinstance(e, BranError) else str(e)
+            # Plots shown before the error are still returned.
+            return jsonify({"ok": False, "error": message, "output": buf.getvalue(), "plots": plots}), 400
+
+@app.route('/reference')
+def reference():
+    # Cheat sheet for the IDE's Quick Reference drawer.
+    from stdlib.reference import REFERENCE
+    return jsonify(REFERENCE)
 
 @app.route('/complete', methods=['POST'])
 def complete():

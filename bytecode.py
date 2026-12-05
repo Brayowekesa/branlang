@@ -1,4 +1,5 @@
 # bytecode.py - opcodes, chunks and runtime function objects for the BranLang VM
+import bisect
 from enum import IntEnum
 
 
@@ -67,6 +68,9 @@ class Op(IntEnum):
     INHERIT = 52        # pop subclass, copy methods from the superclass below it
     METHOD = 53         # u16 name constant: pop a closure, add it to the class below it
     GET_SUPER = 54      # u16 name constant: pop superclass and instance, push bound method
+    DUP2 = 55           # duplicate the top two values (obj, key) for compound assignment
+    # Errors
+    THROW = 56          # pop a value and throw it (catch receives the value itself)
 
 
 # Size in bytes of each opcode's operand (opcodes not listed take none).
@@ -88,6 +92,19 @@ class Chunk:
         self.constants = []
         self._constant_index = {}
         self.call_names = {}  # bytecode offset of a CALL -> callee name, for error messages
+        # Source lines: code from line_offsets[i] up to the next offset belongs to line_numbers[i].
+        self.line_offsets, self.line_numbers = [], []
+
+    def mark_line(self, line):
+        offset = len(self.code)
+        if self.line_offsets and self.line_offsets[-1] == offset:
+            self.line_numbers[-1] = line
+        else:
+            self.line_offsets.append(offset); self.line_numbers.append(line)
+
+    def line_at(self, offset):
+        i = bisect.bisect_right(self.line_offsets, offset) - 1
+        return self.line_numbers[i] if i >= 0 else None
 
     def write(self, byte):
         self.code.append(byte)
@@ -110,6 +127,8 @@ class ObjFunction:
         self.arity = arity
         self.upvalue_count = 0
         self.in_class = False  # compiled inside a class body: may use private _properties
+        self.file = None  # source file, for error messages (None for the main script)
+        self.is_static = False  # a 'static fn' method: METHOD stores it on the class itself
         self.chunk = Chunk()
 
     def __repr__(self):
@@ -128,6 +147,7 @@ class Upvalue:
 
 class Closure:
     __slots__ = ('function', 'upvalues')
+    bran_type = "function"
 
     def __init__(self, function, upvalues=()):
         self.function, self.upvalues = function, list(upvalues)

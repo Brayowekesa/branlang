@@ -1,0 +1,20 @@
+// Plain-English names and the Gen Z layer (yeet, vibe, vibecheck, import "genz")
+import "solve"
+import "stats"
+import "plot"
+vibe("roots:", solve.roots(1, -5, 6), "| area:", solve.area(fn(x) => x ** 2, 0, 3))
+vibe("average:", stats.average([1, 2, 3]), "| complex:", solve.roots(1, 2, 5))
+try:
+    yeet "too fast fr"
+catch e:
+    vibe("caught:", e)
+vibecheck(1 + 1 == 2, "math is broken")
+try:
+    vibecheck(2 > 3, "2 is not bigger than 3, bestie")
+catch e:
+    vibe(e)
+import "genz"
+vibe(genz.rate(9.5), genz.rate(5), type(genz.hype()))
+mem speed = 120
+vibe("checking speed")
+vibe("speed ok?", speed < 200)

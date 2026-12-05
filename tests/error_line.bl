@@ -1,0 +1,9 @@
+// An uncaught runtime error reports the line where it happened
+fn average(values):
+    mem total = 0
+    for v in values:
+        total += v
+    return total / len(values)
+
+show(average([2, 4]))
+show(average([]))

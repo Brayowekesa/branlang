@@ -1,0 +1,29 @@
+object function
+Plot saved to tests/_plot_test.svg
+svg: True True
+escaped title: True
+raw title absent: False
+escaped xlabel: True
+legend: True True True
+1/x has a gap: 3
+zero line: True
+Plot saved to tests/_plot_test.svg
+bars: 5 True False
+Plot saved to tests/_plot_test.svg
+Plot saved to tests/_plot_test.svg
+tick 4: True
+error: plot.show(): there is nothing to show yet. Draw something first with plot.line, plot.scatter, plot.bar or plot.func.
+lengths -> plot.line(): x has 3 values but y has 2; they must be the same length.
+not numbers -> plot.scatter(): x[1] is string 'two', but every item must be a number.
+not array -> plot.line(): x must be an array of numbers, not int.
+empty -> plot.line(): the arrays are empty, so there is nothing to draw.
+bar sizes -> plot.bar(): got 1 label(s) but 2 value(s); there must be one value per label.
+func arg -> plot.func(): the first argument must be a function, not int.
+func range -> plot.func(): xmin (3) must be smaller than xmax (1).
+no numbers -> plot.func(): the function gave no numbers between 0 and 1 (it returned string 'hi' at x = 0).
+save ext -> plot.save(): 'chart.png' must end in .svg (plots are saved as SVG images).
+grid -> plot.grid() takes true or false, not string.
+mix bar -> plot.bar(): a bar chart can't share a figure with lines or points. Call plot.show() (or plot.clear()) first to start a new figure.
+save empty -> plot.save(): there is nothing to save yet. Draw something first with plot.line, plot.scatter, plot.bar or plot.func.
+kept
+done

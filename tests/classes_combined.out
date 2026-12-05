@@ -1,0 +1,4 @@
+3 [30, 10, 20] ['1', '2', '3']
+total 6
+Bag only takes ints, got string
+[1, 2] 0
