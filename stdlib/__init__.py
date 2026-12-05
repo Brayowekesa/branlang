@@ -17,7 +17,7 @@ import importlib
 import os
 import threading
 
-MODULE_NAMES = ("math", "solve", "stats", "matrix", "plot", "genz")  # each needs stdlib/<name>.py
+MODULE_NAMES = ("math", "solve", "stats", "matrix", "plot", "genz", "eng")  # each needs stdlib/<name>.py
 
 # Plain-English names for module functions. Both names work; the English one is
 # what the docs, cheat sheet and examples use. (alias -> original member)
@@ -29,6 +29,8 @@ ALIASES = {
     "matrix": {"times": "mul", "flip": "transpose", "size": "shape", "length": "norm"},
     "plot": {"graph": "func", "points": "scatter", "bars": "bar", "name": "title"},
     "math": {"degrees": "deg", "radians": "rad", "round_up": "ceil", "round_down": "floor"},
+    "eng": {"gravity": "g", "light_speed": "c", "planck": "h", "boltzmann": "k_B",
+            "avogadro": "N_A", "electron_charge": "e_charge", "gas_constant": "R"},
 }
 
 

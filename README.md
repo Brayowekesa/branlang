@@ -32,6 +32,7 @@ BranLang is a fully-featured scripting language that supports:
 *   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](#built-in-functions)).
 *   **Plotting:** line, scatter, bar and function charts as SVG with `import "plot"` (see [Plotting](#plotting)).
 *   **Math and engineering modules:** `math` (with complex numbers), `solve`, `stats` and `matrix` (see [Math and engineering](#math-and-engineering)).
+*   **Engineering helpers:** constants, circuits, decibels and unit conversion with `import "eng"` (see [Engineering helpers](#engineering-helpers-eng)).
 *   **AI-Augmented Web IDE:**
     *   A beautiful web-based editor with syntax highlighting.
     *   AI-powered code completion (press `Tab` to complete your code) using Google Gemini.
@@ -279,6 +280,78 @@ show("I =", round(math.mag(I), 3), "A at", round(math.phase_deg(I), 2), "deg")  
 *   **Limits:** `integrate` needs finite limits and a function defined at both ends (it evaluates them);
     `ode` uses fixed-step RK4, so add steps for fast-changing solutions; `diff` gives the first derivative only.
 
+## Engineering helpers (eng)
+
+`import "eng"` gives physical constants, circuit formulas, decibels and unit conversion.
+Results are rounded to 12 significant digits, like the other modules.
+
+```
+import "eng"
+import "math"
+show(eng.parallel(100, 220), eng.series(100, 220))       # 68.75 320
+show(eng.voltage_divider(12, 1000, 2000), eng.current(9, 450), eng.power(230, 2))   # 8.0 0.02 460
+show(eng.convert(5, "km", "mi"), eng.convert(98.6, "F", "C"))   # 3.10685596119 37.0
+show(eng.convert(3, "feet", "meters"), eng.db(2), eng.gravity)  # 0.9144 3.01029995664 9.80665
+
+// impedances work too: a resistor in parallel with a 0.5 H inductor at 50 Hz
+mem Z = eng.parallel(100, math.j * 2 * math.pi * 50 * 0.5)
+show(round(Z, 2), round(math.mag(Z), 2))                  # 71.16+45.3j 84.36
+
+eng.convert(1, "km", "kg")
+# error: eng.convert(): can't convert km to kg: km is a length but kg is a mass.
+```
+
+| Group | Members |
+| --- | --- |
+| Constants (SI units) | `g` / `gravity` (9.80665 m/s²), `c` / `light_speed` (m/s), `h` / `planck` (J·s), `k_B` / `boltzmann` (J/K), `N_A` / `avogadro` (1/mol), `e_charge` / `electron_charge` (C), `eps0` (F/m), `mu0` (N/A²), `R` / `gas_constant` (J/(mol·K)), `G` (m³/(kg·s²)), `atm` (101325 Pa) |
+| Circuits | `parallel(r1, r2, ...)` or `parallel([r1, r2, ...])`, `series(...)` (same forms), `voltage_divider(vin, r1, r2)` (voltage across r2), `current(volts, ohms)`, `voltage(amps, ohms)`, `resistance(volts, amps)`, `power(volts, amps)`. All but `power` accept complex impedances made with `math.j`. |
+| Decibels | `db(power_ratio)` (10·log10), `db_voltage(ratio)` (20·log10), `from_db(db)` (back to a power ratio) |
+| Units | `convert(value, "from", "to")`, `units()` (the table below, by kind) |
+
+| Kind | Units for `eng.convert` |
+| --- | --- |
+| length | `m`, `cm`, `mm`, `km`, `in`, `ft`, `yd`, `mi` |
+| mass | `kg`, `g`, `mg`, `lb`, `oz`, `t` (tonne) |
+| time | `s`, `ms`, `min`, `h`, `day` |
+| speed | `m/s`, `km/h`, `mph`, `knot` |
+| temperature | `C`, `F`, `K` |
+| pressure | `Pa`, `kPa`, `bar`, `atm`, `psi` |
+| energy | `J`, `kJ`, `cal`, `kcal`, `Wh`, `kWh`, `eV` |
+| power | `W`, `kW`, `hp` (mechanical horsepower) |
+| angle | `deg`, `rad` |
+
+*   Unit names ignore case (`"KM"`, `"kwh"` and `"c"` work; no two units differ only by case), and everyday
+    words work too: `"meters"`, `"feet"`, `"inches"`, `"pounds"`, `"hours"`, `"celsius"`, `"fahrenheit"`, `"kelvin"`, `"kph"`, ...
+*   Temperatures convert properly (`100 C` is `212 F`, not a simple scale); a temperature below absolute zero is an error.
+*   Mistakes give friendly errors: `I don't know the unit "mlie". Did you mean "mile"?`, or mixing kinds as above.
+*   `cal` is the small calorie (4.184 J); food "Calories" are `kcal`.
+
+## Friendly names
+
+Many module functions also have a plain-English name. Both names always work; the docs and the
+IDE's cheat sheet use the English one.
+
+| Module | English name = original |
+| --- | --- |
+| `solve` | `roots` = `quadratic`, `zero` = `root`, `system` = `linear`, `slope` = `diff`, `area` = `integrate`, `simulate` = `ode` |
+| `stats` | `average` = `mean`, `middle` = `median`, `most_common` = `mode`, `spread` = `std`, `best_fit` = `fit_line` |
+| `matrix` | `times` = `mul`, `flip` = `transpose`, `size` = `shape`, `length` = `norm` |
+| `plot` | `graph` = `func`, `points` = `scatter`, `bars` = `bar`, `name` = `title` |
+| `math` | `degrees` = `deg`, `radians` = `rad`, `round_up` = `ceil`, `round_down` = `floor` |
+| `eng` | `gravity` = `g`, `light_speed` = `c`, `planck` = `h`, `boltzmann` = `k_B`, `avogadro` = `N_A`, `electron_charge` = `e_charge`, `gas_constant` = `R` |
+
+**Gen Z mode (optional).** `yeet` is another spelling of `throw`, `vibe(...)` prints like `show`, and
+`vibecheck(condition, "message")` throws the message when the condition is false. `import "genz"` adds
+`genz.rate(score)` (a 0-10 score becomes `"absolute W"`, `"valid"`, `"mid"`, `"kinda sus"` or `"L"`) and
+`genz.hype()` (a random cheer), and makes uncaught errors read playfully (`bruh moment (line 3): ...`).
+
+```
+import "genz"
+vibecheck(len("abc") == 3, "length is off")
+vibe(genz.rate(9.5))        # absolute W
+yeet "no cap, this broke"   # stops the program with a playful error
+```
+
 ## Errors: try, catch and throw
 
 ```
@@ -340,3 +413,7 @@ Each `tests/<name>.bl` is run and its output compared with `tests/<name>.out`
 python run_tests.py        # bytecode VM
 python run_tests.py --ast  # AST interpreter (skips tests marked `// vm-only` on their first line)
 ```
+
+The suite also runs `tests/check_reference.py`, which fails if a built-in or module member (or one of
+its plain-English names) is missing from the cheat sheet in `stdlib/reference.py`, or if a module member
+is never used in any `tests/*.bl` file.

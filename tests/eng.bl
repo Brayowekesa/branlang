@@ -1,0 +1,71 @@
+// eng module: constants, circuits, decibels and unit conversion
+import "eng"
+import "math"
+
+fn attempt(label, action):
+    try:
+        show(label, "->", action())
+    catch e:
+        show(label, "!!", e)
+
+show("--- constants (SI units) ---")
+show(eng.g, eng.c, eng.h, eng.k_B, eng.N_A, eng.e_charge)
+show(eng.eps0, eng.mu0, eng.R, eng.G, eng.atm)
+show(eng.gravity == eng.g, eng.light_speed, eng.planck == eng.h, eng.boltzmann == eng.k_B)
+show(eng.avogadro == eng.N_A, eng.electron_charge == eng.e_charge, eng.gas_constant)
+show("c from eps0 and mu0:", round(1 / math.sqrt(eng.eps0 * eng.mu0)))
+
+show("--- circuits ---")
+show(eng.parallel(100, 100), eng.parallel([10, 20, 20]), eng.parallel(47), eng.parallel(0, 100))
+show(eng.series(100, 220, 330), eng.series([1.5, 2.5]), eng.series(0.1, 0.2))
+show(eng.voltage_divider(12, 1000, 2000), eng.voltage_divider(5, 0, 10))
+show(eng.current(12, 4), eng.voltage(0.5, 220), eng.resistance(9, 0.003), eng.power(230, 2.5))
+mem w = 2 * math.pi * 50
+mem ZL = math.j * w * 0.1
+mem ZC = 1 / (math.j * w * 0.0001)
+show("Z series:", round(eng.series(100, ZL, ZC), 3))
+show("Z parallel:", round(eng.parallel(100, ZL), 3))
+show("I:", round(eng.current(230, eng.series(100, ZL)), 4), "V:", eng.voltage(2, 3 + 4 * math.j))
+show("divider:", round(eng.voltage_divider(10, ZL, 100), 3))
+attempt("current r=0", fn() => eng.current(5, 0))
+attempt("resistance i=0", fn() => eng.resistance(5, 0))
+attempt("parallel none", fn() => eng.parallel())
+attempt("parallel []", fn() => eng.parallel([]))
+attempt("parallel text", fn() => eng.parallel(100, "220"))
+attempt("parallel cancel", fn() => eng.parallel(2 * math.j, -2 * math.j))
+attempt("power complex", fn() => eng.power(230, 1 + math.j))
+attempt("divider zero", fn() => eng.voltage_divider(5, 10, -10))
+attempt("voltage count", fn() => eng.voltage(1))
+
+show("--- decibels ---")
+show(eng.db(1000), eng.db(2), eng.db(0.5), eng.db_voltage(10), eng.db_voltage(2))
+show(eng.from_db(30), eng.from_db(3), eng.from_db(-10), eng.from_db(eng.db_voltage(1)))
+attempt("db(0)", fn() => eng.db(0))
+attempt("db_voltage(-1)", fn() => eng.db_voltage(-1))
+attempt("from_db text", fn() => eng.from_db("3 dB"))
+
+show("--- convert ---")
+show(eng.convert(100, "km", "mi"), eng.convert(1, "mi", "ft"), eng.convert(12, "in", "cm"))
+show(eng.convert(1, "yd", "mm"), eng.convert(5280, "ft", "mi"), eng.convert(250, "cm", "m"))
+show(eng.convert(1, "kg", "lb"), eng.convert(16, "oz", "lb"), eng.convert(2.5, "t", "kg"), eng.convert(500, "mg", "g"))
+show(eng.convert(90, "min", "h"), eng.convert(1, "day", "s"), eng.convert(1500, "ms", "s"))
+show(eng.convert(100, "km/h", "m/s"), eng.convert(60, "mph", "km/h"), eng.convert(1, "knot", "km/h"))
+show(eng.convert(100, "C", "F"), eng.convert(32, "F", "C"), eng.convert(0, "K", "C"), eng.convert(-40, "C", "F"))
+show(eng.convert(98.6, "F", "K"), eng.convert(300, "K", "F"), eng.convert(20, "C", "C"))
+show(eng.convert(1, "atm", "kPa"), eng.convert(1, "bar", "psi"), eng.convert(30, "psi", "kPa"), eng.convert(1, "atm", "Pa"))
+show(eng.convert(1, "kWh", "J"), eng.convert(1, "kcal", "kJ"), eng.convert(1, "eV", "J"), eng.convert(100, "cal", "Wh"))
+show(eng.convert(1, "hp", "W"), eng.convert(2, "kW", "hp"), eng.convert(180, "deg", "rad"), eng.convert(math.pi / 2, "rad", "deg"))
+show("words:", eng.convert(3, "feet", "meters"), eng.convert(1, "Mile", "KM"), eng.convert(37, "celsius", "fahrenheit"))
+show("words:", eng.convert(2, "hours", "minutes"), eng.convert(1, "kwh", "kj"), eng.convert(10, "pounds", "kilograms"))
+show(eng.units().length, len(eng.units()), eng.units().temperature)
+attempt("unknown", fn() => eng.convert(1, "kmh2", "mi"))
+attempt("typo", fn() => eng.convert(1, "km", "mlie"))
+attempt("nonsense", fn() => eng.convert(1, "zzz", "m"))
+attempt("kinds", fn() => eng.convert(1, "km", "kg"))
+attempt("temperature kinds", fn() => eng.convert(1, "C", "J"))
+attempt("absolute zero", fn() => eng.convert(-300, "C", "K"))
+show("coldest:", eng.convert(-459.67, "F", "K"), eng.convert(0, "K", "F"))
+attempt("value text", fn() => eng.convert("5", "km", "m"))
+attempt("unit number", fn() => eng.convert(5, 1000, "m"))
+attempt("count", fn() => eng.convert(5, "km"))
+attempt("member", fn() => eng.ohms_law)
