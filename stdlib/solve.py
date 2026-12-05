@@ -225,8 +225,13 @@ def build(ctx):
 
     def _ode(args):
         name = "solve.ode"
+        # Also accept the time span as one array: solve.ode(f, y0, [t0, t1], steps)
+        if 3 <= len(args) <= 4 and isinstance(args[2], list):
+            if len(args[2]) != 2:
+                raise E(f"{name}(): the time span must be [t0, t1], but got {check.plural(len(args[2]), 'value')}.")
+            args = [args[0], args[1], args[2][0], args[2][1]] + list(args[3:])
         check.count(E, name, args, (4, 5),
-                    "solve.ode(f, y0, t0, t1, steps) for dy/dt = f(t, y), with steps optional (default 100)")
+                    "solve.ode(f, y0, t0, t1, steps) or solve.ode(f, y0, [t0, t1], steps) for dy/dt = f(t, y), with steps optional (default 100)")
         f = check.function(E, ctx, name, args[0])
         y0 = args[1]
         t0 = check.real(E, name, args[2], "t0 (the start time)")

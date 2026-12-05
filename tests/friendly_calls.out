@@ -4,3 +4,5 @@ Module 'math' has no member 'sine'. Did you mean 'sin'?
 'data.missing' is null, so it can't be called. Is the name spelled right?
 'n' is int, not a function, so it can't be called.
 3.141592653589793
+0.367879441202 0.367879441202 0.367879441202 101
+solve.ode(): the time span must be [t0, t1], but got 3 values.

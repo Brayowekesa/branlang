@@ -1,5 +1,6 @@
 // Friendlier calls: map/filter/reduce in either order; clear errors for misspelled names
 import "math"
+import "solve"
 show(map(fn(x) => x * 2, [1, 2, 3]), map([1, 2, 3], fn(x) => x + 1))
 show(filter(fn(n) => n > 1, [1, 2, 3]), reduce(fn(a, b) => a + b, [1, 2, 3], 0))
 mem data = {"a": 1}
@@ -17,3 +18,13 @@ try:
 catch e:
     show(e)
 show(math.pi)
+
+// solve.ode also takes the time span as one array
+mem a = solve.ode(fn(t, y) => -y, 1, 0, 1, 100)
+mem b = solve.ode(fn(t, y) => -y, 1, [0, 1], 100)
+mem c = solve.ode(fn(t, y) => -y, 1, [0, 1])
+show(a.y[100], b.y[100], c.y[len(c.y) - 1], len(a.t))
+try:
+    solve.ode(fn(t, y) => -y, 1, [0, 1, 2])
+catch e:
+    show(e)
