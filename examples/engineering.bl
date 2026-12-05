@@ -1,4 +1,5 @@
-// BranLang math & engineering tour: run with  python branlang.py examples/engineering.bl
+// Engineering tour: every module in one program
+// Equations, calculus, an AC circuit, force vectors, lab data and two charts. Run it with: python branlang.py examples/engineering.bl
 import "math"
 import "solve"
 import "stats"
@@ -6,14 +7,14 @@ import "matrix"
 import "plot"
 
 show("--- Solving equations ---")
-show("Roots of x^2 - 5x + 6:", solve.quadratic(1, -5, 6))
-show("Roots of x^2 + 2x + 5:", solve.quadratic(1, 2, 5))
-show("Root of x^3 - x - 2 near 1.5:", solve.root(fn(x) => x ** 3 - x - 2, 1.5))
-show("2x + y = 5, x - y = 1  ->  [x, y] =", solve.linear([[2, 1], [1, -1]], [5, 1]))
+show("Roots of x^2 - 5x + 6:", solve.roots(1, -5, 6))
+show("Roots of x^2 + 2x + 5:", solve.roots(1, 2, 5))
+show("Root of x^3 - x - 2 near 1.5:", solve.zero(fn(x) => x ** 3 - x - 2, 1.5))
+show("2x + y = 5, x - y = 1  ->  [x, y] =", solve.system([[2, 1], [1, -1]], [5, 1]))
 
 show("--- Calculus ---")
-show("Area under x^2 from 0 to 3:", solve.integrate(fn(x) => x ** 2, 0, 3))
-show("Slope of x^2 at x = 2:", solve.diff(fn(x) => x ** 2, 2))
+show("Area under x^2 from 0 to 3:", solve.area(fn(x) => x ** 2, 0, 3))
+show("Slope of x^2 at x = 2:", solve.slope(fn(x) => x ** 2, 2))
 
 show("--- AC circuit: resistor + inductor + capacitor in series ---")
 mem f = 50                       // Hz
@@ -27,28 +28,28 @@ show("--- Forces (vectors) ---")
 mem f1 = [10, 5, 0]
 mem f2 = [-3, 8, 0]
 mem net = matrix.add(f1, f2)
-show("Net force:", net, "magnitude:", round(matrix.norm(net), 3))
+show("Net force:", net, "magnitude:", round(matrix.length(net), 3))
 
 show("--- Lab data ---")
 mem load = [0, 1, 2, 3, 4, 5]
 mem stretch = [0.0, 2.1, 3.9, 6.2, 7.8, 10.1]
-mem fit = stats.fit_line(load, stretch)
+mem fit = stats.best_fit(load, stretch)
 show("Spring: stretch = {round(fit.slope, 3)} * load + {round(fit.intercept, 3)}  (r2 = {round(fit.r2, 4)})")
-show("Mean stretch:", round(stats.mean(stretch), 3), "std:", round(stats.std(stretch), 3))
+show("Mean stretch:", round(stats.average(stretch), 3), "std:", round(stats.spread(stretch), 3))
 
 show("--- Charts ---")
-plot.scatter(load, stretch, "measured")
-plot.func(fn(x) => fit.slope * x + fit.intercept, 0, 5, "best fit")
-plot.title("Spring test")
+plot.points(load, stretch, "measured")
+plot.graph(fn(x) => fit.slope * x + fit.intercept, 0, 5, "best fit")
+plot.name("Spring test")
 plot.xlabel("load (N)")
 plot.ylabel("stretch (mm)")
 plot.show()
 
 // Cooling coffee: dT/dt = -k (T - room)
-mem cooling = solve.ode(fn(t, T) => -0.1 * (T - 20), 90, 0, 30)
+mem cooling = solve.simulate(fn(t, T) => -0.1 * (T - 20), 90, 0, 30)
 plot.line(cooling.t, cooling.y, "coffee temperature")
-plot.func(fn(t) => 20, 0, 30, "room")
-plot.title("Newton's law of cooling")
+plot.graph(fn(t) => 20, 0, 30, "room")
+plot.name("Newton's law of cooling")
 plot.xlabel("time (min)")
 plot.ylabel("temperature (C)")
 plot.show()

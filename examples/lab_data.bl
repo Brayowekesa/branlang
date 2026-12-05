@@ -1,0 +1,37 @@
+// Lab data: fit a straight line to measurements
+// Readings from a spring test. Find the average, spread and best straight line, then chart the points with the line.
+import "stats"
+import "plot"
+
+// What we measured: load hung on the spring (N) and how far it stretched (mm)
+mem load = [0, 1, 2, 3, 4, 5, 6]
+mem stretch = [0.1, 2.0, 4.1, 5.8, 8.2, 9.9, 12.1]
+
+show("Average stretch: {round(stats.average(stretch), 2)} mm")
+show("Spread (std):    {round(stats.spread(stretch), 2)} mm")
+
+// The best straight line through the points: stretch = slope * load + intercept
+mem fit = stats.best_fit(load, stretch)
+show("Best fit: stretch = {round(fit.slope, 3)} x load + {round(fit.intercept, 3)}")
+show("How well it fits (r2, 1 is perfect): {round(fit.r2, 4)}")
+show("Spring stiffness is about {round(1000 / fit.slope, 1)} N/m")
+
+// Predict a load we didn't measure
+show("Predicted stretch at 10 N: {round(fit.slope * 10 + fit.intercept, 1)} mm")
+
+// Chart: the measured points and the fitted line
+plot.points(load, stretch, "measured")
+plot.graph(fn(x) => fit.slope * x + fit.intercept, 0, 6, "best fit")
+plot.name("Spring test")
+plot.xlabel("load (N)")
+plot.ylabel("stretch (mm)")
+plot.show()
+
+// A bar chart of how far each point is from the line
+mem gaps = []
+for i in range(len(load)):
+  push(gaps, round(stretch[i] - (fit.slope * load[i] + fit.intercept), 3))
+plot.bars(map(load, fn(x) => "{x} N"), gaps, "measured - fitted")
+plot.name("How far each point is from the line")
+plot.ylabel("gap (mm)")
+plot.show()

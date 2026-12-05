@@ -43,6 +43,50 @@ def reference():
     from stdlib.reference import REFERENCE
     return jsonify(REFERENCE)
 
+# ---- Examples menu -------------------------------------------------------
+# Each examples/<id>.bl starts with two comment lines: the title, then a one-line description.
+EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'examples')
+EXAMPLE_ORDER = ("engineering", "rc_circuit", "ac_impedance", "projectile", "damped_spring",
+                 "lab_data", "genz_mode")  # menu order; any other examples follow alphabetically
+
+
+def example_ids():
+    found = sorted(f[:-3] for f in os.listdir(EXAMPLES_DIR) if f.endswith('.bl'))
+    return [i for i in EXAMPLE_ORDER if i in found] + [i for i in found if i not in EXAMPLE_ORDER]
+
+
+def example_path(example_id):
+    """The file for an example id, or None. Only ids listed from examples/ are accepted,
+    so a request can never read a file outside that folder."""
+    return os.path.join(EXAMPLES_DIR, example_id + '.bl') if example_id in example_ids() else None
+
+
+def example_info(example_id):
+    comments = []
+    with open(example_path(example_id), encoding='utf-8') as f:
+        for line in f:
+            if not line.startswith('//') or len(comments) == 2:
+                break
+            comments.append(line[2:].strip())
+    title = comments[0] if comments else example_id.replace('_', ' ').capitalize()
+    description = comments[1] if len(comments) > 1 else ''
+    return {"id": example_id, "title": title, "description": description}
+
+
+@app.route('/examples')
+def examples():
+    return jsonify([example_info(i) for i in example_ids()])
+
+
+@app.route('/examples/<example_id>')
+def example(example_id):
+    path = example_path(example_id)
+    if path is None:
+        return jsonify({"error": f"No example called '{example_id}'."}), 404
+    with open(path, encoding='utf-8') as f:
+        return jsonify({**example_info(example_id), "code": f.read()})
+
+
 @app.route('/complete', methods=['POST'])
 def complete():
     api_key = os.getenv("GOOGLE_API_KEY")
