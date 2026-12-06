@@ -2,7 +2,7 @@
 
 ![The BranLang IDE: lab data fitted with a straight line and charted](docs/images/ide-light.png)
 
-**Version 0.1.0**, the first release (see [CHANGELOG.md](CHANGELOG.md)).
+**Version 0.2.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
