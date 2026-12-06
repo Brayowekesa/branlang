@@ -2,7 +2,7 @@
 import sys
 from lexer import Lexer, Token, TokenType
 from parser_ast import Parser, Block, FnCall, VarAccess
-from common import BranError, LexerError, ParserError, describe
+from common import BranError, LexerError, ParserError, describe, to_text
 
 PROMPT, CONTINUE_PROMPT = "bran> ", "...   "
 ECHO = "__repl_echo"  # built-in the REPL adds to print the value of an expression
@@ -13,7 +13,7 @@ CLOSERS = {TokenType.RPAREN, TokenType.RBRACKET, TokenType.RBRACE}
 def echo(args):
     """Print a value typed at the prompt (nothing for null, like Python)."""
     if args and args[0] is not None:
-        print(args[0])
+        print(to_text(args[0]))
 
 
 def echo_call(expr):
@@ -113,7 +113,8 @@ def main(engine='vm'):
             import readline  # noqa: F401  (arrow keys and history, where available)
         except ImportError:
             pass
-        print(f"BranLang REPL ({engine} engine). Blocks end with an empty line. Type exit to quit.")
+        from version import VERSION
+        print(f"BranLang {VERSION} REPL ({engine} engine). Blocks end with an empty line. Type exit to quit.")
     session = Session(engine)
     while True:
         try:

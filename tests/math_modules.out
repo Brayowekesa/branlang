@@ -1,12 +1,12 @@
 --- math ---
 3.141592653589793 2.718281828459045 4.0 3.0 -2.0
-1.0 1.0 True
+1.0 1.0 true
 1.0 3.0 3.0 -2.0 10.0
-2 3 -3 180.0 True
+2 3 -3 180.0 true
 30.0 5.0 3628800 6 60
 [0.0, 0.25, 0.5, 0.75, 1.0] [0.0, 5.0, 10.0] 10 0
 0.5 0.0 0.0 1.0 1e-06
-0.0 1.0 0.0 True
+0.0 1.0 0.0 true
 sqrt(-4) !! math.sqrt(): cannot take the square root of a negative number (-4). Use math.csqrt(x) for a complex result.
 log(0) !! math.log(): the logarithm is only defined for positive numbers, but got 0.
 log base 1 !! math.log(): the base must be positive and not 1, but got 1.
@@ -23,7 +23,7 @@ cos no args !! math.cos() takes one number, but got 0 arguments.
 25+0j 2-1j 7+24j -4-3j -1+0j
 2.5-1j 3+0j 0+0j [4+3j, 0+1j, -1-1j]
 8.66025403784+5j 0+2j -1+0j 0+2j 1+1j
--1+0j True True False
+-1+0j true true false
 1.23-7.89j 0+1.17520119364j 0+3.14159265359j
 7 0 7 7
 compare !! Complex numbers have no order, so <, >, <= and >= don't work on them. Compare their sizes instead: math.mag(z).
@@ -43,7 +43,7 @@ mag text !! math.mag(): the argument must be a number, not a string ("x").
 1.77245385091 1.7724538509055159 1.0
 -2.0 0.0 0.0
 101 0 1.0 0.135335283604 0.1353352832366127
--1.0 True
+-1.0 true
 quadratic a=0 !! solve.quadratic(): a is 0, so this is not a quadratic. The linear equation b*x + c = 0 has the single root x = -c/b = 3.
 no sign change !! solve.root(): f(a) and f(b) have the same sign (f(-1) = 2 and f(1) = 2), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.root(f, guess).
 jump, not a root !! solve.root(): f changes sign near x = 1.5708, but f(1.5708) = -2.61194e+15 is not close to 0: the function jumps there (like tan(x) or 1/x) instead of crossing zero.

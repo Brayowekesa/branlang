@@ -1,5 +1,5 @@
 --- Object Literal & Member Access ---
-Player object: {'name': 'Alex', 'score': 100, 'is_active': True, 'inventory': ['sword', 'shield']}
+Player object: {'name': 'Alex', 'score': 100, 'is_active': true, 'inventory': ['sword', 'shield']}
 Player name (dot): Alex
 Player score (bracket): 100
 Player first item: sword

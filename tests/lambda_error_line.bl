@@ -1,0 +1,6 @@
+// An error inside a lambda reports the lambda's own line on both engines
+show("start")
+fn run(g):
+  return g(1)
+mem broken = fn(n) => n / 0
+show(run(broken))

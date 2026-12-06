@@ -1,0 +1,23 @@
+// Runtime hints for words from other languages, and valid code that uses those words as names.
+try:
+  total = 5
+catch e:
+  show(e)
+try:
+  print("hi")
+catch e:
+  show(e)
+try:
+  show(nope)
+catch e:
+  show(e)
+
+// These words are only hints: as ordinary names they still work.
+mem if = 3
+fn let(a):
+  return a * 2
+show(if, let(4))
+let(5)
+mem total = 1
+total = 2
+show(total)

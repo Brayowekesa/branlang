@@ -237,6 +237,8 @@ class Compiler:
         self.visit(node.expr)
         if node.op.type == TokenType.MINUS:
             self.emit(Op.NEGATE)
+        elif node.op.type == TokenType.NOT:
+            self.emit(Op.NOT)
 
     def visit_ArrayLiteral(self, node):
         for element in node.elements:

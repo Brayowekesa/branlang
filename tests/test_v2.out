@@ -6,9 +6,9 @@ pow(3, 3) is 27.0
 round(3, 2) is 3
 
 --- Booleans & Logic ---
-Lights on? True
-Engine running? False
-Ready to go? True
+Lights on? true
+Engine running? false
+Ready to go? true
 
 --- 'otherwise when' Chain Test ---
 Grade: B

@@ -7,15 +7,87 @@ class InterpreterError(BranError): pass
 class VMError(BranError): pass
 class CompileError(VMError): pass
 
+class LimitError(BranError):
+    """A safe-mode limit (the web playground's time limit) stopped the program.
+    try/catch cannot catch it, and it is shown without a line number so both
+    engines report it with exactly the same text."""
+
+def to_text(value):
+    """How BranLang writes a value: show(), str(), "text" + value, interpolation, join().
+    BranLang words, not Python's: true / false / null (not True / False / None),
+    also inside arrays and objects. Strings inside arrays and objects keep their quotes."""
+    if isinstance(value, str): return value
+    if value is None: return "null"
+    if isinstance(value, bool): return "true" if value else "false"
+    if isinstance(value, complex):
+        from stdlib._complex import format_complex
+        return format_complex(value)
+    if isinstance(value, (list, dict)): return _nested_text(value, set())
+    return str(value)
+
+
+def _nested_text(value, seen):
+    if isinstance(value, str): return repr(value)
+    if isinstance(value, (list, dict)):
+        if id(value) in seen:  # an array that contains itself
+            return "[...]" if isinstance(value, list) else "{...}"
+        seen = seen | {id(value)}
+        if isinstance(value, list):
+            return "[" + ", ".join(_nested_text(item, seen) for item in value) + "]"
+        return "{" + ", ".join(f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in value.items()) + "}"
+    if value is None or isinstance(value, (bool, complex)): return to_text(value)
+    return repr(value)
+
+
 class Thrown:
     """Mixin for errors raised by a `throw` statement. `value` is what was thrown
     (catch receives it unchanged); the message is its text, fixed at throw time."""
     def __init__(self, value):
-        super().__init__(str(value))
+        super().__init__(to_text(value))
         self.value = value
 
 class InterpreterThrown(Thrown, InterpreterError): pass
 class VMThrown(Thrown, VMError): pass
+
+# ---- hints for people coming from other languages -----------------------
+# Words from Python, JavaScript or MATLAB that are not BranLang. The parser and
+# both engines use these to point at the BranLang way instead of a bare error.
+_DECLARE_HINT = "Variables are declared with 'mem', like: mem x = 5"
+FOREIGN_KEYWORD_HINTS = {
+    "let": _DECLARE_HINT, "var": _DECLARE_HINT, "val": _DECLARE_HINT,
+    "if": "Conditions use 'when', like: when x > 0:",
+    "elif": "Use 'otherwise when', like: otherwise when x < 0:",
+    "elseif": "Use 'otherwise when', like: otherwise when x < 0:",
+    "else": "Use 'otherwise', like: otherwise:",
+    "while": "Loops with a condition use 'loop', like: loop (x < 5):",
+    "def": "Functions start with 'fn', like: fn area(r):",
+    "function": "Functions start with 'fn', like: fn area(r):",
+    "func": "Functions start with 'fn', like: fn area(r):",
+}
+_PRINT_WORDS = {"print", "println", "printf", "console", "echo", "puts", "disp", "fprintf"}
+
+
+def foreign_keyword_message(word, next_name=None):
+    """Error text for a statement that starts with another language's keyword.
+    next_name is the name after it, so `let total = 0` suggests `mem total = ...`."""
+    hint = FOREIGN_KEYWORD_HINTS[word]
+    if hint is _DECLARE_HINT and next_name:
+        hint = f"Variables are declared with 'mem', like: mem {next_name} = ..."
+    return f"'{word}' is not a BranLang keyword. {hint}"
+
+
+def undefined_variable_message(name):
+    """Error text for reading a name that doesn't exist."""
+    message = f"Undefined variable '{name}'."
+    if name in _PRINT_WORDS:
+        message += " To print something, use show(...), like: show(\"hi\")"
+    return message
+
+
+def undeclared_assignment_message(name):
+    """Error text for `x = value` when x was never declared with mem."""
+    return f"Undefined variable '{name}'. Declare it first with: mem {name} = ..."
+
 
 # ---- error locations and messages ---------------------------------------
 # Python errors that BranLang code can trigger (e.g. "a" - 1, 5 % 0, sqrt(-1)).
@@ -55,7 +127,9 @@ def note_location(error, line=None, file=None):
 def describe(error):
     """The text shown for an uncaught error, e.g. 'BranLang Error (line 3): Division by zero.'"""
     line, file = getattr(error, 'line', None), getattr(error, 'file', None)
-    where = " in ".join(part for part in (f"line {line}" if line else "", file or "") if part)
+    if isinstance(error, LimitError):
+        line = file = None  # the place where a limit is noticed differs between the engines
+    where =" in ".join(part for part in (f"line {line}" if line else "", file or "") if part)
     import stdlib
     if stdlib.genz_enabled():  # import "genz": same information, more drama
         return f"bruh moment 💀 ({where}): {error}" if where else f"bruh moment 💀: {error}"

@@ -2,6 +2,7 @@
 from lexer import Lexer, TokenType
 from parser_ast import Parser, VarAccess, MemberAccess
 from common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
+from common import undefined_variable_message, undeclared_assignment_message, to_text
 from natives import make_builtins, not_callable_message
 from parser_ast import callee_label
 import stdlib
@@ -21,12 +22,12 @@ class Environment:
             if is_constant: raise InterpreterError(f"Cannot assign to constant '{name}'.")
             self.values[name] = (value, False); return
         if self.enclosing is not None: self.enclosing.assign(name, value); return
-        raise InterpreterError(f"Undefined variable '{name}'.")
+        raise InterpreterError(undeclared_assignment_message(name))
     def get(self, name):
         if name in self.values:
             val, _ = self.values[name]; return val
         if self.enclosing is not None: return self.enclosing.get(name)
-        raise InterpreterError(f"Undefined variable '{name}'.")
+        raise InterpreterError(undefined_variable_message(name))
 
 class Callable:
     def __call__(self, interpreter, arguments): raise NotImplementedError
@@ -37,9 +38,12 @@ class BranFunction(Callable):
         if len(self.declaration.params) != len(arguments): raise InterpreterError(f"Expected {len(self.declaration.params)} arguments but got {len(arguments)}.")
         for param, arg_val in zip(self.declaration.params, arguments):
             env.define(param.name, arg_val)
+        if interpreter._limits is not None: interpreter._limits.tick()  # safe mode: time limit
         try:
             interpreter.execute_block(self.declaration.body, env)
         except ReturnValue as ret: return ret.value
+        except RecursionError:  # same error as the VM's frame limit, so try/catch can handle it
+            raise InterpreterError("Maximum recursion depth exceeded.") from None
         return None
     def __repr__(self): return f"<fn {self.declaration.name_node.name}>"
 class BuiltInFunction(Callable):
@@ -60,6 +64,7 @@ class Interpreter:
         self._interactive_mode = stdin_text is None
         self._stdin_lines = stdin_text.splitlines() if stdin_text is not None else []
         self._stdin_index = 0
+        self._limits = stdlib.limits()  # safe mode (web playground): time limit, else None
         self._define_builtins()
     def _define_builtins(self):
         call = lambda fn, args: fn(self, args)  # hook for map/filter/reduce and stdlib modules
@@ -95,7 +100,7 @@ class Interpreter:
         return self._binary(node.op.type, self.visit(node.left), self.visit(node.right))
     def _binary(self, op, left, right):
         if op == TokenType.PLUS:
-            if isinstance(left, str) or isinstance(right, str): return str(left) + str(right)
+            if isinstance(left, str) or isinstance(right, str): return to_text(left) + to_text(right)
             if isinstance(left, list) and isinstance(right, list): return left + right
             return left + right
         if op == TokenType.MINUS: return left - right
@@ -114,7 +119,10 @@ class Interpreter:
         if op == TokenType.AND: return bool(left and right)
         if op == TokenType.OR: return bool(left or right)
         if op == TokenType.NULL_COALESCE: return left if left is not None else right
-    def visit_UnaryOp(self, node): val = self.visit(node.expr); return -val if node.op.type == TokenType.MINUS else val
+    def visit_UnaryOp(self, node):
+        val = self.visit(node.expr)
+        if node.op.type == TokenType.NOT: return not val  # same truth rule as `when`
+        return -val if node.op.type == TokenType.MINUS else val
     def visit_Number(self, node): return node.value
     def visit_String(self, node): return node.value
     def visit_Boolean(self, node): return node.value
@@ -163,6 +171,7 @@ class Interpreter:
 
         if isinstance(iterable, list):
             for item in iterable:
+                if self._limits is not None: self._limits.tick()
                 try:
                     env = Environment(enclosing=self.globals)
                     env.define(node.var_name_node.name, item)
@@ -173,6 +182,7 @@ class Interpreter:
         elif isinstance(iterable, dict):
             # iterate over keys of the object
             for key in iterable.keys():
+                if self._limits is not None: self._limits.tick()
                 try:
                     env = Environment(enclosing=self.globals)
                     env.define(node.var_name_node.name, key)
@@ -183,12 +193,13 @@ class Interpreter:
         else:
             raise InterpreterError("ForEach only works on arrays and objects.")
 
-    def visit_Show(self, node): print(*[self.visit(expr) for expr in node.expressions])
+    def visit_Show(self, node): print(*[to_text(self.visit(expr)) for expr in node.expressions])
     def visit_When(self, node):
         if self.visit(node.condition): return self.visit(node.true_block)
         elif node.false_block: return self.visit(node.false_block)
     def visit_Loop(self, node):
         while self.visit(node.condition):
+            if self._limits is not None: self._limits.tick()
             try: self.visit(node.body)
             except ContinueException: continue
             except BreakException: break
@@ -197,6 +208,7 @@ class Interpreter:
         i = start
         # Create a new environment for each iteration to ensure proper scoping
         while (step > 0 and i <= end) or (step < 0 and i >= end):
+            if self._limits is not None: self._limits.tick()
             try:
                 env = Environment(enclosing=self.globals)
                 env.define(var_name, i)
@@ -246,6 +258,8 @@ class Interpreter:
         if filename in self._module_cache:
             env = self._module_cache[filename]
         else:
+            if stdlib.is_safe_mode():
+                raise InterpreterError(stdlib.blocked_message(f"Importing a file ('{filename}')"))
             try:
                 with open(filename, 'r', encoding='utf-8') as f: code = f.read()
             except FileNotFoundError: raise InterpreterError(f"Module not found: '{filename}'")

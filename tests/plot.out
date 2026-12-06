@@ -1,17 +1,17 @@
 object function
 Plot saved to tests/_plot_test.svg
-svg: True True
-escaped title: True
-raw title absent: False
-escaped xlabel: True
-legend: True True True
+svg: true true
+escaped title: true
+raw title absent: false
+escaped xlabel: true
+legend: true true true
 1/x has a gap: 3
-zero line: True
+zero line: true
 Plot saved to tests/_plot_test.svg
-bars: 5 True False
+bars: 5 true false
 Plot saved to tests/_plot_test.svg
 Plot saved to tests/_plot_test.svg
-tick 4: True
+tick 4: true
 error: plot.show(): there is nothing to show yet. Draw something first with plot.line, plot.scatter, plot.bar or plot.func.
 lengths -> plot.line(): x has 3 values but y has 2; they must be the same length.
 not numbers -> plot.scatter(): x[1] is string 'two', but every item must be a number.

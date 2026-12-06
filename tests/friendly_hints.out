@@ -1,0 +1,5 @@
+Undefined variable 'total'. Declare it first with: mem total = ...
+Undefined variable 'print'. To print something, use show(...), like: show("hi")
+Undefined variable 'nope'.
+3 8
+2

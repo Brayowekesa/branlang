@@ -79,16 +79,29 @@ def run_single_test(test_name, engine='vm'):
 
     return True, "PASSED"
 
-def run_reference_check():
-    """tests/check_reference.py: every built-in and module member is in the cheat sheet
-    (stdlib/reference.py) and used in some tests/*.bl file. Returns (passed, details)."""
+# Checks that run once per test run, as extra tests (tests/<script>, with a short description).
+#   check_reference.py          every built-in and module member is in the cheat sheet
+#                               (stdlib/reference.py) and used in some tests/*.bl file
+#   check_language_doc.py       docs/LANGUAGE.md matches what tools/gen_language_doc.py writes now
+#   check_language_examples.py  every example in docs/LANGUAGE.md runs on both engines
+CHECKS = [
+    ("check_reference.py", "reference/coverage check"),
+    ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
+    ("check_language_examples.py", "docs/LANGUAGE.md examples"),
+    ("check_safe_mode.py", "safe mode check"),
+]
+
+def run_check(script, description):
+    """Runs one tests/<script>. Returns (passed, details)."""
+    env = dict(os.environ, PYTHONIOENCODING='utf-8')
     result = subprocess.run(
-        [sys.executable, str(TEST_DIR / 'check_reference.py')],
-        capture_output=True, text=True, encoding='utf-8', cwd=ROOT_DIR,
+        [sys.executable, str(TEST_DIR / script)],
+        capture_output=True, text=True, encoding='utf-8', cwd=ROOT_DIR, env=env, input="",
     )
     if result.returncode == 0:
         return True, "PASSED"
-    return False, "FAILED: reference/coverage check.\n" + result.stdout + result.stderr
+    return False, f"FAILED: {description}.\n" + result.stdout + result.stderr
+
 
 
 def run_example(path, engine='vm'):
@@ -133,15 +146,15 @@ def run_tests(engine='vm'):
                 print(details)
             failed_tests.append(test_name)
 
-    print("--- Running: check_reference.py ... ", end="")
-    passed, details = run_reference_check()
-    print(details.split('\n')[0])
-    if passed:
-        passed_count += 1
-    else:
-        print(details)
-        failed_tests.append("check_reference")
-
+    for script, description in CHECKS:
+        print(f"--- Running: {script} ... ", end="")
+        passed, details = run_check(script, description)
+        print(details.split('\n')[0])
+        if passed:
+            passed_count += 1
+        else:
+            print(details)
+            failed_tests.append(script[:-len(".py")])
 
     # The example programs (examples/*.bl, also in the web IDE's menu) must run without errors.
     examples = sorted((ROOT_DIR / "examples").glob("*.bl"))
@@ -153,7 +166,7 @@ def run_tests(engine='vm'):
             passed_count += 1
         else:
             failed_tests.append(f"examples/{example.name}")
-    total = len(test_cases) + 1 + len(examples)  # + the reference check
+    total = len(test_cases) + len(CHECKS) + len(examples)
 
     print("\n" + "="*30)
     print(f"Test Summary: {passed_count}/{total} passed.")

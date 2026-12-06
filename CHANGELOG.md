@@ -1,0 +1,26 @@
+# Changelog
+
+Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
+
+## v0.1.0 (2026-12-06), first release
+
+The first versioned release of BranLang Core. The language surface is frozen here: later changes to syntax or
+keywords need an entry in the roadmap's decision log.
+
+**Language.** `mem`/`const`; `when` / `otherwise when` / `otherwise`; `for ... from ... to ... step`, `for ... in`,
+`loop (...)`; `break`/`continue`; functions, closures and lambdas (`fn(x) => x * 2`); classes with inheritance,
+`static` methods and operator methods; `try`/`catch`/`throw` (alias `yeet`); string escapes and `{expr}`
+interpolation; compound assignment; scientific notation and `_` in numbers; `not` (also `!`), `&&`, `||`, `??`.
+Values print as `true`, `false` and `null`.
+
+**Two engines** with identical behaviour: the bytecode VM (default) and the AST interpreter (`--ast`).
+
+**Standard library.** `math` (with complex numbers), `solve`, `stats`, `matrix`, `plot` (SVG charts), `eng`
+(constants, circuits, units) and `genz`, with plain-English names for their functions.
+
+**Friendly errors.** Every error has a line number (and file name for imports), with no Python tracebacks. Words
+from other languages (`let`, `if`, `else`, `while`, `def`, `print`) get a hint with the BranLang word to use.
+
+**Tools.** REPL (`python branlang.py`), web IDE (`python app.py`) with examples, cheat sheet and chart download,
+and a safe mode for running it where others can reach it. Language reference in [docs/LANGUAGE.md](docs/LANGUAGE.md).
+Tests run on Python 3.11, 3.12 and 3.13 on every push.

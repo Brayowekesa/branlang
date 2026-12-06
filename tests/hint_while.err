@@ -1,0 +1,1 @@
+BranLang Error (line 3): 'while' is not a BranLang keyword. Loops with a condition use 'loop', like: loop (x < 5):

@@ -1,0 +1,111 @@
+# BranLang Roadmap
+
+This is the permanent direction of the project. Change it only on purpose: a change to this file needs the
+project owner's approval and an entry in the decision log at the bottom. Work that does not fit a milestone
+here is either proposed here first or not done.
+
+How the code is built is in [ARCHITECTURE.md](ARCHITECTURE.md). Rules for AI coding assistants are in [AGENTS.md](AGENTS.md).
+
+## Vision
+
+BranLang is a simple, friendly language for **math, engineering and plotting**. Commands read like plain English,
+with an optional Gen Z flavour on top. It should not feel like Python or MATLAB, but it should get real work
+done, and it runs in a terminal, a REPL and a web IDE.
+
+The project has two layers, and they grow separately:
+
+- **BranLang Core**: the general-purpose language. It covers syntax, the two engines (VM and AST interpreter), built-ins,
+  and the pure-computation stdlib (`math`, `solve`, `stats`, `matrix`, `plot`, `eng`, `genz`). Core uses no
+  dependencies beyond Python's standard library, is safe to run anywhere, and changes slowly.
+- **BranLang Engineering**: an ecosystem of extensions on top of Core. It covers instruments, Modbus, sensors, PLCs,
+  monitoring, control and IoT. Extensions are libraries loaded with `import`, never changes to the core language.
+
+## Principles (do not change without a decision-log entry)
+
+1. Plain English first; Gen Z aliases are optional extras, never the only way.
+2. One language, two engines, identical behaviour. The test suite proves it on every change.
+3. Core stays independent: no hardware, network or third-party dependencies in Core.
+4. Extensions use the stdlib `build(ctx)` contract and ship a simulated backend.
+5. No Python tracebacks for users: every error is a BranLang error with a line number.
+6. Every user-facing name is in the cheat sheet, covered by a test, and documented.
+7. Safety before reach: anything that touches files, network or hardware is opt-in, and stays off in a shared web IDE.
+
+## Milestones
+
+Versions: **v0.1.0** is the first release, at the end of M2 (the Core language is frozen there). Each later
+milestone that changes what users can do raises the minor version (v0.2.0, v0.3.0, ...); fixes raise the patch
+version (v0.1.1). v1.0.0 is decided separately, once Core has been stable in real use. The version lives in
+`version.py` (`python branlang.py --version`). The milestones are ordered; a later one does not start
+until the one before it is done, except where marked as parallel.
+
+### M0. Core foundation — done
+Lexer, parser, AST interpreter and bytecode VM; closures, classes (inheritance, static members, dunder methods),
+lambdas, `map`/`filter`/`reduce`, `throw`/`try`/`catch`, string interpolation and escapes, compound assignment,
+scientific notation, REPL, error line numbers, friendly error messages.
+
+### M1. Math, engineering and plotting stdlib — done
+`math` (with complex numbers), `solve` (roots, systems, derivatives, integrals, ODEs), `stats`, `matrix`,
+`plot` (SVG), `eng` (constants, units, circuits), `genz`. Plain-English aliases. Web IDE with examples menu,
+chart download (SVG/PNG), cheat sheet. Golden tests on both engines, reference coverage check,
+fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
+
+### M2. Stabilise Core (next)
+- Repository clean-up — done (2026-12-06). Stray root files moved to `scratch/` (nothing deleted);
+  `output.txt`, which the tests rewrite, is no longer tracked. `my_utils.bl` stays: the tests import it.
+- Continuous integration — done (2026-12-05).
+- Friendlier first-contact errors — done (2026-12-05). `let`/`var`, `if`/`elif`/`else`, `while`, `def`/`function`,
+  `print`/`console.log` and assigning to an undeclared name now suggest the BranLang word. Only the messages
+  changed; the syntax is the same, and these words still work as ordinary names.
+- A written language reference — done (2026-12-06). [docs/LANGUAGE.md](docs/LANGUAGE.md) covers every statement,
+  operator and built-in. The built-ins are generated from `stdlib/reference.py` by `tools/gen_language_doc.py`, and
+  the tests fail if the file is stale or any of its examples stops working on either engine.
+- Language polish before the freeze — done (2026-12-06): `true`/`false`/`null` print the BranLang way (not Python's
+  `True`/`False`/`None`), a `not` operator (also `!`), and errors inside lambdas report the lambda's line on both engines.
+- Freeze the Core language surface for the first versioned release — done (2026-12-06), as **v0.1.0**. From now on,
+  any change to syntax or keywords needs a decision-log entry approved by the owner.
+
+### M3. Safe web IDE
+- A sandbox mode for `/run`: no `read_file`/`write_file`/file imports, time and memory limits, output size limit — done (2026-12-06).
+- Sandbox mode is the default whenever the IDE is not bound to localhost — done (2026-12-06).
+- Before public hosting, still needed: a limit on how many programs run at once, request rate limiting
+  (e.g. a reverse proxy), running the server as an unprivileged user or in a container, and a decision on
+  whether `/complete` (which spends the owner's Gemini quota) stays on in safe mode.
+- Only after this milestone may the IDE be hosted publicly.
+
+### M4. Extension system and `branpkg`
+- One registry for extensions (an `extensions/` folder plus installed packages), loaded with `import "name"`
+  through the same `build(ctx)` contract as stdlib.
+- A capability flag per extension (`files`, `network`, `hardware`) that the sandbox checks.
+- `branpkg`: install, list and remove extensions and `.bl` libraries.
+- A template extension with a simulated backend and tests, to copy when writing new ones.
+
+### M5. BranLang Engineering, first extensions (built on M4)
+Each extension ships with a simulator, tests that run in CI without hardware, and an example.
+1. `daq`: reading and logging sensor data from files, simulated sources and serial devices.
+2. `serial`: serial/USB instruments (pyserial), SCPI-style commands.
+3. `modbus`: Modbus TCP and RTU client (read and write registers and coils).
+4. `control`: control-system simulation (transfer functions, PID, step response) and plots. Pure computation,
+   so it can start in parallel with M4.
+5. `monitor`: live charts of streaming values in the web IDE.
+6. Later: PLC links, IoT protocols (MQTT), as separate extensions.
+
+### Later / open
+- Performance work on the VM (only with benchmarks that show the need).
+- Packaging BranLang itself (`pip install branlang`, a `branlang` command).
+- Editor support (syntax highlighting for VS Code).
+
+## Decision log
+
+Add newest entries at the top. Each entry: date, decision, reason, who approved.
+
+- **2026-12-06.** First release is **v0.1.0**, and the Core language surface is frozen there; versioning rules are in
+  "Milestones" above. Before the freeze: `true`/`false`/`null` print in BranLang spelling, `not`/`!` is added
+  (new keyword `not`, opcode 57), and lambda errors report the lambda's line. M3 (safe web IDE) was started while
+  M2 waited on these decisions. Approved by the project owner.
+- **2026-12-05.** Split into BranLang Core and BranLang Engineering. Engineering features (instruments, Modbus,
+  DAQ, PLC, monitoring, control, IoT) are built as extensions, keeping Core independent. A permanent roadmap and
+  architecture guide (this file, ARCHITECTURE.md, AGENTS.md) are added so that assistants cannot change the
+  direction without reading them. Approved by the project owner.
+- **2026-12.** Style: plain-English names are the main way; Gen Z names and messages are optional extras on top.
+  Approved by the project owner.
+- **2026-12.** `branpkg` (package manager) postponed until after the stdlib and IDE work. Approved by the project owner.

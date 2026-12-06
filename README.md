@@ -2,6 +2,8 @@
 
 ![The BranLang IDE: lab data fitted with a straight line and charted](docs/images/ide-light.png)
 
+**Version 0.1.0**, the first release (see [CHANGELOG.md](CHANGELOG.md)).
+
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
 This project includes not only the language interpreter but also a full-featured, AI-powered web IDE for writing and running BranLang code directly in your browser.
@@ -62,7 +64,8 @@ vibecheck(speed < 200, "way too fast fr")    // throws the message if the check 
 yeet "something broke"                        // yeet = throw
 ```
 
-**3. Stuck?** Open **📖 Cheat sheet** in the IDE. It lists every function in plain English, has a
+**3. Stuck?** The [language reference](docs/LANGUAGE.md) describes every statement, operator and built-in,
+with an example for each. In the IDE, open **📖 Cheat sheet**. It lists every function in plain English, has a
 search box, and clicking a function puts it into your code.
 
 ![Dark mode with the cheat sheet open](docs/images/ide-dark-cheatsheet.png)
@@ -89,6 +92,7 @@ BranLang is a fully-featured scripting language that supports:
 *   **Errors:** `try`/`catch` and `throw` with any value (see [Errors](#errors-try-catch-and-throw)).
 *   **Classes:** `class`, `new`, `self`, inheritance with `super`, private `_properties` and operator overloading (see below).
 *   **Strings:** escape sequences (`\n`, `\t`, `\"`, `\\`) and interpolation: `"Hello {name}, next year you'll be {age + 1}"`.
+*   **Logic:** `not` (or `!`), `&&`, `||` and `??`: `when not done && tries < 3:`. Values print the BranLang way: `true`, `false`, `null`.
 *   **Compound assignment:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=` on variables, object properties and array items.
 *   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](#built-in-functions)).
 *   **Plotting:** line, scatter, bar and function charts as SVG with `import "plot"` (see [Plotting](#plotting)).
@@ -138,6 +142,19 @@ The easiest way to get started with BranLang is through its web-based IDE.
     ```
 
 5.  **Open Your Browser:** Navigate to **`http://127.0.0.1:5000`**. You should now see the BranLang IDE, ready for you to code!
+
+### Safe mode
+
+`python app.py` listens on `127.0.0.1` only, and there programs run with your own permissions, like on the
+command line. Whenever the IDE could be reached by other people (`BRANLANG_HOST` set to another address such as
+`0.0.0.0`, or the app served by `flask run`, gunicorn or another server) it switches to **safe mode**: each program
+runs in a separate, limited process; `read_file`, `write_file` and importing `.bl` files give a catchable error;
+`plot.save` shows the chart instead of writing a file; and a program is stopped after 5 seconds, 512 MB of memory
+or 100,000 characters of output (the rest is cut off with a note). `BRANLANG_SAFE_MODE=1` or `0` forces it on or off;
+`BRANLANG_TIME_LIMIT`, `BRANLANG_MEMORY_LIMIT_MB` and `BRANLANG_OUTPUT_LIMIT` change the limits; `BRANLANG_PORT`
+sets the port. The Flask debugger is off unless `FLASK_DEBUG=1`, and never runs on an address other than localhost.
+Safe mode keeps the server's files and secrets away from programs, but read
+[ARCHITECTURE.md](ARCHITECTURE.md#7-security-model) before hosting the IDE publicly.
 
 ### Using the IDE
 
@@ -227,6 +244,17 @@ BranLang Error (line 2 in my_utils.bl): Undefined variable 'x'.
 ```
 
 Mistakes such as `"a" - 1` or `5 % 0` are ordinary BranLang errors, so `try`/`catch` can handle them.
+
+If you type a word from another language, the error tells you the BranLang word to use instead:
+
+| You typed | BranLang says |
+|---|---|
+| `let total = 0` (or `var`) | use `mem total = ...` |
+| `x = 5` without declaring `x` | declare it first with `mem x = ...` |
+| `if` / `elif` / `else` | use `when` / `otherwise when` / `otherwise` |
+| `while x < 5:` | use `loop (x < 5):` |
+| `def` / `function` | use `fn` |
+| `print(...)` / `console.log(...)` | use `show(...)` |
 
 ## Strings
 
@@ -514,5 +542,21 @@ python run_tests.py --ast  # AST interpreter (skips tests marked `// vm-only` on
 The suite also runs `tests/check_reference.py`, which fails if a built-in or module member (or one of
 its plain-English names) is missing from the cheat sheet in `stdlib/reference.py`, or if a module member
 is never used in any `tests/*.bl` file.
+It also checks that `docs/LANGUAGE.md` is up to date with its generator (`tests/check_language_doc.py`) and
+runs every example in it on both engines (`tests/check_language_examples.py`).
 It also runs every program in `examples/` (in a temporary folder, so their charts don't litter the repo)
 and fails if any of them stops with an error.
+
+GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
+The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
+
+## Project direction and contributing
+
+- [docs/LANGUAGE.md](docs/LANGUAGE.md): the language reference. Every statement, operator and built-in, with a
+  working example for each. It is generated by `python tools/gen_language_doc.py` from `docs/language_template.md`
+  (the hand-written part) and `stdlib/reference.py` (the built-ins); edit those, not LANGUAGE.md.
+- [ROADMAP.md](ROADMAP.md): the long-term plan. It covers **BranLang Core** (the language) and **BranLang Engineering**
+  (extensions for instruments, Modbus, sensors, PLCs and IoT), the milestones, and a log of decisions.
+- [ARCHITECTURE.md](ARCHITECTURE.md): how the code is built, and the rules that must always hold.
+- [AGENTS.md](AGENTS.md): rules for AI coding assistants. Assistants must read the architecture and roadmap
+  before changing anything, and must ask before changing the direction.
