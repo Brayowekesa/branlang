@@ -49,7 +49,7 @@ scientific notation, REPL, error line numbers, friendly error messages.
 chart download (SVG/PNG), cheat sheet. Golden tests on both engines, reference coverage check,
 fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 
-### M2. Stabilise Core (next)
+### M2. Stabilise Core — done (v0.1.0)
 - Repository clean-up — done (2026-12-06). Stray root files moved to `scratch/` (nothing deleted);
   `output.txt`, which the tests rewrite, is no longer tracked. `my_utils.bl` stays: the tests import it.
 - Continuous integration — done (2026-12-05).
@@ -64,15 +64,15 @@ fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 - Freeze the Core language surface for the first versioned release — done (2026-12-06), as **v0.1.0**. From now on,
   any change to syntax or keywords needs a decision-log entry approved by the owner.
 
-### M3. Safe web IDE
+### M3. Safe web IDE — done
 - A sandbox mode for `/run`: no `read_file`/`write_file`/file imports, time and memory limits, output size limit — done (2026-12-06).
 - Sandbox mode is the default whenever the IDE is not bound to localhost — done (2026-12-06).
-- Before public hosting, still needed: a limit on how many programs run at once, request rate limiting
-  (e.g. a reverse proxy), running the server as an unprivileged user or in a container, and a decision on
-  whether `/complete` (which spends the owner's Gemini quota) stays on in safe mode.
-- Only after this milestone may the IDE be hosted publicly.
+- Shared-server protection — done (2026-12-06): a cap on programs running at once, per-visitor rate limits,
+  a request size limit, AI autocomplete off in safe mode unless turned on, and a Docker image that runs as a user
+  with no rights ([DEPLOY.md](DEPLOY.md)).
+- Only after this milestone may the IDE be hosted publicly. M3 is done: hosting is allowed by following DEPLOY.md.
 
-### M4. Extension system and `branpkg`
+### M4. Extension system and `branpkg` (next)
 - One registry for extensions (an `extensions/` folder plus installed packages), loaded with `import "name"`
   through the same `build(ctx)` contract as stdlib.
 - A capability flag per extension (`files`, `network`, `hardware`) that the sandbox checks.

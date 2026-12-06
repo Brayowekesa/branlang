@@ -1,0 +1,137 @@
+# tests/check_web_guard.py - protection for a shared web IDE (roadmap M3): how many programs run at
+# once, requests per visitor, request size, AI autocomplete off in safe mode. Run by run_tests.py.
+import os
+import subprocess
+import sys
+import threading
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.chdir(ROOT)
+
+import webguard  # noqa: E402
+
+failures = []
+
+
+def check(name, condition, detail=""):
+    if not condition:
+        failures.append(f"{name} {detail}".strip())
+
+
+# ---- RateLimiter and RunSlots on their own -----------------------------------
+now = [0.0]
+limiter = webguard.RateLimiter(per_minute=60, burst=2, clock=lambda: now[0])
+check("burst 1", limiter.check("a") == (True, 0))
+check("burst 2", limiter.check("a") == (True, 0))
+allowed, wait = limiter.check("a")
+check("over the limit", not allowed and wait >= 1, (allowed, wait))
+check("other visitor unaffected", limiter.check("b")[0])
+now[0] += 1.0  # 60 a minute: one new request a second
+check("refills over time", limiter.check("a")[0])
+
+slots = webguard.RunSlots(1, wait_seconds=0.05)
+check("first slot", slots.acquire())
+check("no second slot", not slots.acquire())
+slots.release()
+check("slot free again", slots.acquire())
+slots.release()
+
+# ---- through the web IDE --------------------------------------------------------
+try:
+    import app as web
+except ImportError:
+    print("Flask is not installed: skipping the web IDE part.")
+    web = None
+
+if web is not None:
+    flask_app = web.app
+    client = flask_app.test_client()
+    flask_app.config['SAFE_MODE'] = True
+    web.configure_safety()
+    guard = web.guard()
+
+    # Too many programs at the same time: the next one waits briefly, then gets "busy".
+    guard["slots"] = webguard.RunSlots(1, wait_seconds=0.1)
+    guard["slots"].acquire()
+    r = client.post('/run', json={'code': 'show(1)'})
+    check("busy status", r.status_code == 503, r.status_code)
+    check("busy message", r.get_json()["error"] == "BranLang Error: The playground is busy right now. "
+                                                   "Try again in a few seconds.", r.get_json())
+    check("busy Retry-After", r.headers.get("Retry-After") == "5")
+    guard["slots"].release()
+    r = client.post('/run', json={'code': 'show(1)'})
+    check("runs once a slot is free", r.status_code == 200 and r.get_json()["output"] == "1\n", r.get_json())
+
+    # The slot is given back even when the program fails or is stopped.
+    r = client.post('/run', json={'code': 'show(1 / 0)'})
+    check("error run", r.status_code == 400)
+    check("slot released after an error", guard["slots"].acquire())
+    guard["slots"].release()
+
+    # Several programs at once are allowed up to the limit.
+    guard["slots"] = webguard.RunSlots(3, wait_seconds=5)
+    results = []
+    workers = [threading.Thread(target=lambda: results.append(
+        client.post('/run', json={'code': 'show("hi")'}).status_code)) for _ in range(3)]
+    for w in workers: w.start()
+    for w in workers: w.join()
+    check("parallel runs", results == [200, 200, 200], results)
+
+    # Too many runs from one visitor in a short time.
+    guard["runs"] = webguard.RateLimiter(per_minute=60, burst=2)
+    codes = [client.post('/run', json={'code': 'show(1)'}).status_code for _ in range(3)]
+    check("rate limit", codes == [200, 200, 429], codes)
+    r = client.post('/run', json={'code': 'show(1)'})
+    check("rate limit message", r.get_json()["error"].startswith("BranLang Error: Slow down a little"), r.get_json())
+    check("rate limit Retry-After", int(r.headers.get("Retry-After", "0")) >= 1)
+    other = client.post('/run', json={'code': 'show(1)'}, environ_base={'REMOTE_ADDR': '10.0.0.9'})
+    check("other visitor not limited", other.status_code == 200, other.status_code)
+    guard["runs"] = webguard.RateLimiter(per_minute=1000, burst=1000)
+
+    # A request that is far too big.
+    r = client.post('/run', json={'code': 'show(1)' + ' ' * 1_100_000})
+    check("too large status", r.status_code == 413, r.status_code)
+    check("too large message", "too large" in (r.get_json() or {}).get("error", ""), r.data[:200])
+
+    # AI autocomplete is off in safe mode unless BRANLANG_AUTOCOMPLETE=1.
+    r = client.post('/complete', json={'code': 'mem x = '})
+    check("autocomplete off", r.status_code == 403 and "turned off" in r.get_json()["error"], r.get_json())
+    flask_app.config['AUTOCOMPLETE'] = True
+    guard["completions"] = webguard.RateLimiter(per_minute=60, burst=1)
+    saved_key = os.environ.pop("GOOGLE_API_KEY", None)
+    try:
+        codes = [client.post('/complete', json={'code': 'x'}).status_code for _ in range(2)]
+    finally:
+        if saved_key is not None: os.environ["GOOGLE_API_KEY"] = saved_key
+    check("autocomplete rate limit", codes == [500, 429], codes)  # 500: no key in the test
+
+    # Full mode (python app.py on your own machine) has none of these limits.
+    flask_app.config['SAFE_MODE'] = False
+    web.configure_safety()
+    web.guard()["runs"] = webguard.RateLimiter(per_minute=1, burst=1)
+    codes = [client.post('/run', json={'code': 'show(1)'}).status_code for _ in range(3)]
+    check("full mode not rate limited", codes == [200, 200, 200], codes)
+    check("full mode no size limit", flask_app.config['MAX_CONTENT_LENGTH'] is None)
+    check("full mode autocomplete on", flask_app.config['AUTOCOMPLETE'] is True)
+
+    # Behind a reverse proxy (BRANLANG_PROXY_COUNT=1), visitors are told apart by X-Forwarded-For.
+    script = (
+        "import app as web, webguard\n"
+        "c = web.app.test_client()\n"
+        "web.guard()['runs'] = webguard.RateLimiter(per_minute=60, burst=1)\n"
+        "h = lambda ip: {'X-Forwarded-For': ip}\n"
+        "codes = [c.post('/run', json={'code': 'show(1)'}, headers=h(ip)).status_code"
+        " for ip in ('1.1.1.1', '1.1.1.1', '2.2.2.2')]\n"
+        "print(codes)\n")
+    env = dict(os.environ, BRANLANG_PROXY_COUNT="1", PYTHONIOENCODING="utf-8")
+    env.pop("BRANLANG_SAFE_MODE", None)
+    out = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, cwd=ROOT, env=env)
+    check("proxy visitors", out.stdout.strip() == "[200, 429, 200]", out.stdout + out.stderr)
+
+if failures:
+    print("Web guard check FAILED:")
+    for f in failures:
+        print("  -", f)
+    sys.exit(1)
+print("Web guard check passed.")

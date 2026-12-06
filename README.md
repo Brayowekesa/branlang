@@ -153,8 +153,10 @@ runs in a separate, limited process; `read_file`, `write_file` and importing `.b
 or 100,000 characters of output (the rest is cut off with a note). `BRANLANG_SAFE_MODE=1` or `0` forces it on or off;
 `BRANLANG_TIME_LIMIT`, `BRANLANG_MEMORY_LIMIT_MB` and `BRANLANG_OUTPUT_LIMIT` change the limits; `BRANLANG_PORT`
 sets the port. The Flask debugger is off unless `FLASK_DEBUG=1`, and never runs on an address other than localhost.
-Safe mode keeps the server's files and secrets away from programs, but read
-[ARCHITECTURE.md](ARCHITECTURE.md#7-security-model) before hosting the IDE publicly.
+Safe mode also limits how many programs run at once and how many runs one visitor can start per minute,
+and turns AI autocomplete off (it would spend your Gemini quota) unless `BRANLANG_AUTOCOMPLETE=1`.
+To host the IDE for other people, follow [DEPLOY.md](DEPLOY.md): a ready Docker image runs it in safe mode as a
+user with no rights.
 
 ### Using the IDE
 

@@ -1,0 +1,65 @@
+# Hosting the BranLang web IDE
+
+On your own computer, just run `python app.py` and open http://127.0.0.1:5000. Nothing on this page is needed for that.
+
+This page is for putting the IDE **where other people can reach it**: a server, a cloud host, a school network.
+There, visitors run their own code on your machine, so the IDE runs in **safe mode** (see ARCHITECTURE.md
+section 7), and you add a few protections around it.
+
+## What protects the server
+
+| Protection | Default | Setting |
+|---|---|---|
+| Safe mode: no files, no `.bl` imports; each program in a limited worker process | on whenever not `python app.py` on localhost | `BRANLANG_SAFE_MODE=1` / `0` |
+| Time limit per program | 5 seconds | `BRANLANG_TIME_LIMIT` |
+| Memory limit per program (Linux/macOS) | 512 MB | `BRANLANG_MEMORY_LIMIT_MB` |
+| Output limit per program | 100,000 characters | `BRANLANG_OUTPUT_LIMIT` |
+| Programs running at the same time (others wait up to 3 s, then get "busy") | number of CPUs, at least 2 | `BRANLANG_MAX_RUNS` |
+| Runs per visitor per minute | 30 (bursts of 10) | `BRANLANG_RUNS_PER_MINUTE` |
+| Request size | 1 MB | — |
+| AI autocomplete (spends **your** Gemini quota) | off | `BRANLANG_AUTOCOMPLETE=1`, then `BRANLANG_COMPLETIONS_PER_MINUTE` (6) |
+| Server runs as a user with no rights (Docker image) | yes | — |
+
+The limits on running programs and on requests are kept inside one server process. Run **one** gunicorn worker
+(with threads), as the Dockerfile does. More workers would each get their own limits.
+
+## With Docker (recommended)
+
+```bash
+docker build -t branlang-ide .
+docker run -d --name branlang -p 8000:8000 --read-only --tmpfs /tmp \
+  --memory 1g --cpus 2 --pids-limit 200 branlang-ide
+```
+
+The image runs gunicorn as a user with no password, shell or home folder. `--read-only --tmpfs /tmp` stops
+anything from changing the image's files; `--memory`, `--cpus` and `--pids-limit` cap the whole container.
+
+Never put your `.env` file in the image (`.dockerignore` leaves it out). If you turn autocomplete on, pass the key
+when starting the container: `-e BRANLANG_AUTOCOMPLETE=1 -e GOOGLE_API_KEY=...`.
+
+## Without Docker
+
+```bash
+pip install -r requirements-deploy.txt
+gunicorn --workers 1 --threads 8 --timeout 60 --bind 127.0.0.1:8000 app:app
+```
+
+Run it as a separate user account that owns nothing else on the machine.
+
+## Behind a reverse proxy (nginx, Caddy, a cloud load balancer)
+
+Put the IDE behind a proxy that handles HTTPS. Then every request seems to come from the proxy, so tell the IDE
+how many proxies are in front of it, and it reads the visitor's real address from `X-Forwarded-For`:
+
+```bash
+docker run ... -e BRANLANG_PROXY_COUNT=1 branlang-ide
+```
+
+Only set `BRANLANG_PROXY_COUNT` when a proxy you control is in front: otherwise visitors could fake the header to
+get around the per-visitor limits. The proxy can add its own rate limit too (nginx: `limit_req`).
+
+## Check it
+
+After starting, open the IDE and run `show(read_file("app.py"))`. It must answer
+"read_file() is turned off in the web playground (safe mode)...". If it prints the file, safe mode is off: stop the
+server and check `BRANLANG_SAFE_MODE`.

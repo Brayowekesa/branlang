@@ -11,6 +11,7 @@ from branlang import run
 from common import BranError, describe
 import stdlib
 import sandbox
+import webguard
 
 app = Flask(__name__, template_folder='templates')
 
@@ -51,6 +52,58 @@ app.config.update(
     SAFE_MAX_CODE=100_000,  # characters of source code accepted in safe mode
 )
 
+# ---- protection for a shared IDE (safe mode only) -------------------------
+# BRANLANG_MAX_RUNS                programs running at the same time (default: number of CPUs, at least 2)
+# BRANLANG_RUNS_PER_MINUTE         /run requests per visitor per minute (default 30)
+# BRANLANG_COMPLETIONS_PER_MINUTE  /complete requests per visitor per minute (default 6)
+# BRANLANG_AUTOCOMPLETE=1          allow AI autocomplete in safe mode (off by default: it spends your API quota)
+# BRANLANG_PROXY_COUNT=N           the app runs behind N reverse proxies: take the visitor's address from
+#                                  X-Forwarded-For (only set this when a proxy you control adds that header)
+MAX_REQUEST_BYTES = 1_000_000
+BUSY_JSON = {"ok": False, "output": "", "plots": []}
+
+
+def configure_safety():
+    """Set up the limits for the current SAFE_MODE. Called at import and again by `python app.py`."""
+    safe = app.config['SAFE_MODE']
+    app.config['MAX_CONTENT_LENGTH'] = MAX_REQUEST_BYTES if safe else None
+    autocomplete = env_flag("BRANLANG_AUTOCOMPLETE")
+    app.config['AUTOCOMPLETE'] = (not safe) if autocomplete is None else autocomplete
+    app.extensions['branlang_guard'] = {
+        "slots": webguard.RunSlots(env_number("BRANLANG_MAX_RUNS", max(2, os.cpu_count() or 2))),
+        "runs": webguard.RateLimiter(env_number("BRANLANG_RUNS_PER_MINUTE", 30), burst=10),
+        "completions": webguard.RateLimiter(env_number("BRANLANG_COMPLETIONS_PER_MINUTE", 6), burst=3),
+    }
+
+
+proxy_count = int(env_number("BRANLANG_PROXY_COUNT", 0))
+if proxy_count > 0:
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=proxy_count)
+configure_safety()
+
+
+def guard():
+    return app.extensions['branlang_guard']
+
+
+def too_many_requests(limiter, error_text):
+    """A 429 reply when this visitor is over the limit, else None. Only in safe mode."""
+    if not app.config['SAFE_MODE']:
+        return None
+    allowed, wait = limiter.check(request.remote_addr or "unknown")
+    if allowed:
+        return None
+    reply = jsonify({**BUSY_JSON, "error": error_text.format(wait=wait)})
+    reply.headers['Retry-After'] = str(wait)
+    return reply, 429
+
+
+@app.errorhandler(413)
+def request_too_large(_error):
+    return jsonify({**BUSY_JSON, "error": "BranLang Error: The request is too large for the web playground "
+                                          f"(up to {MAX_REQUEST_BYTES:,} bytes)."}), 413
+
 
 @app.route('/')
 def index():
@@ -62,7 +115,20 @@ def run_code():
     source = data.get('code', '')
     stdin_text = data.get('stdin', None)  # None => interactive mode, "" => batch zero-lines
     if app.config['SAFE_MODE']:
-        return run_code_safely(source, stdin_text)
+        limited = too_many_requests(guard()["runs"], "BranLang Error: Slow down a little: too many runs in a "
+                                                    "short time. Try again in {wait} seconds.")
+        if limited:
+            return limited
+        slots = guard()["slots"]
+        if not slots.acquire():
+            reply = jsonify({**BUSY_JSON, "error": "BranLang Error: The playground is busy right now. "
+                                                  "Try again in a few seconds."})
+            reply.headers['Retry-After'] = "5"
+            return reply, 503
+        try:
+            return run_code_safely(source, stdin_text)
+        finally:
+            slots.release()
 
     buf = io.StringIO()
     # Plots made with plot.show() are captured as SVG text instead of being saved to files.
@@ -146,6 +212,12 @@ def example(example_id):
 
 @app.route('/complete', methods=['POST'])
 def complete():
+    if not app.config['AUTOCOMPLETE']:
+        return jsonify({"error": "AI autocomplete is turned off on this server."}), 403
+    limited = too_many_requests(guard()["completions"], "Too many autocomplete requests. "
+                                                        "Try again in {wait} seconds.")
+    if limited:
+        return limited
     api_key = os.getenv("GOOGLE_API_KEY")
     if not api_key:
         return jsonify({"error": "Missing Google API Key"}), 500
@@ -192,6 +264,7 @@ if __name__ == '__main__':
     port = int(os.getenv("BRANLANG_PORT", "5000"))
     forced = env_flag("BRANLANG_SAFE_MODE")
     app.config['SAFE_MODE'] = forced if forced is not None else not is_local_host(host)
+    configure_safety()
     # The Flask debugger lets anyone who can reach it run Python code, so it is used only
     # when FLASK_DEBUG=1 asks for it, and only on localhost.
     debug = bool(env_flag("FLASK_DEBUG"))
@@ -199,5 +272,8 @@ if __name__ == '__main__':
         print("FLASK_DEBUG is ignored: the debugger is only allowed on localhost.")
         debug = False
     mode = "safe mode" if app.config['SAFE_MODE'] else "full mode: programs can use your files"
+    if app.config['SAFE_MODE']:
+        mode += f", up to {guard()['slots'].count} programs at once"
+        mode += ", AI autocomplete on" if app.config['AUTOCOMPLETE'] else ", AI autocomplete off"
     print(f"BranLang web IDE on http://{host}:{port} ({mode})")
     app.run(host=host, port=port, debug=debug)

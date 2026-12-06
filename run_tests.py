@@ -89,6 +89,7 @@ CHECKS = [
     ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
     ("check_language_examples.py", "docs/LANGUAGE.md examples"),
     ("check_safe_mode.py", "safe mode check"),
+    ("check_web_guard.py", "web IDE limits check"),
 ]
 
 def run_check(script, description):
