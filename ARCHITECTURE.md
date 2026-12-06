@@ -38,9 +38,10 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `branlang.py` | Command line: `run(source, engine)`, `python branlang.py [--ast] [file.bl]`. Without a file it starts the REPL. |
 | `repl.py` | Interactive prompt. It keeps state between inputs and prints the value of a bare expression. |
 | `app.py`, `templates/index.html` | Flask web IDE: `/run`, `/reference`, `/examples`, `/complete` (optional Gemini autocomplete). |
-| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, and every `examples/*.bl`. |
+| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, and every `examples/*.bl`. |
 | `examples/` | Engineering and math demos, also shown in the IDE's Examples menu. All of them must run without errors. |
-| `docs/` | Images and generated reports (for example `docs/TEST_RESULTS.md`). |
+| `docs/` | The language reference `docs/LANGUAGE.md` (generated; its hand-written source is `docs/language_template.md`), images and generated reports (for example `docs/TEST_RESULTS.md`). |
+| `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. |
 
 ## 3. Invariants (rules that must always hold)
 
@@ -74,6 +75,9 @@ These are the rules the project relies on. Breaking one is a bug, even if the ch
 4. **Built-in or module**: `natives.py` or `stdlib/<name>.py` (see section 5).
 5. **Tests**: `tests/<feature>.bl` with `.out` (or `.err` for error cases). Cover both engines.
 6. **Docs**: `stdlib/reference.py` entry, README section, and an example if it is a user-facing feature.
+   New syntax or a change in behaviour also goes into `docs/language_template.md` with a working example.
+   Then run `python tools/gen_language_doc.py` to regenerate `docs/LANGUAGE.md` (the tests fail if it is stale,
+   and they run every example in it on both engines).
 7. Run `python run_tests.py < /dev/null` and `python run_tests.py --ast < /dev/null`. Both must pass.
 
 ## 5. The stdlib module contract
@@ -134,6 +138,7 @@ python branlang.py                       # REPL
 python app.py                            # web IDE at http://127.0.0.1:5000
 python run_tests.py < /dev/null          # all tests + reference check + examples (VM)
 python run_tests.py --ast < /dev/null    # same on the AST engine
+python tools/gen_language_doc.py         # regenerate docs/LANGUAGE.md after editing its template or the cheat sheet
 ```
 
 Supported Python versions: 3.11, 3.12 and 3.13 (CI runs all three). Files the tests write (such as `output.txt`)

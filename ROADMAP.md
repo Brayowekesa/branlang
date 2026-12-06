@@ -53,7 +53,9 @@ fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 - Friendlier first-contact errors — done (2026-12-05). `let`/`var`, `if`/`elif`/`else`, `while`, `def`/`function`,
   `print`/`console.log` and assigning to an undeclared name now suggest the BranLang word. Only the messages
   changed; the syntax is the same, and these words still work as ordinary names.
-- A written language reference: every statement, operator and built-in, generated where possible from `stdlib/reference.py`.
+- A written language reference — done (2026-12-06). [docs/LANGUAGE.md](docs/LANGUAGE.md) covers every statement,
+  operator and built-in. The built-ins are generated from `stdlib/reference.py` by `tools/gen_language_doc.py`, and
+  the tests fail if the file is stale or any of its examples stops working on either engine.
 - Freeze the Core language surface for the first versioned release; after this, syntax changes need a decision-log entry.
 
 ### M3. Safe web IDE
