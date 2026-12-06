@@ -2,7 +2,7 @@
 from natives import make_builtins, type_name, not_callable_message
 import stdlib
 from common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
-from common import undefined_variable_message, undeclared_assignment_message
+from common import undefined_variable_message, undeclared_assignment_message, to_text
 from bytecode import Op, NativeFunction, Closure, Upvalue
 from compiler import Compiler
 
@@ -422,7 +422,7 @@ class VM:
 
                 elif op == ADD:
                     b = stack.pop(); a = stack.pop()
-                    stack.append(str(a) + str(b) if isinstance(a, str) or isinstance(b, str) else a + b)
+                    stack.append(to_text(a) + to_text(b) if isinstance(a, str) or isinstance(b, str) else a + b)
                 elif op == SUB:
                     b = stack.pop(); stack[-1] = stack[-1] - b
                 elif op == MUL:
@@ -522,7 +522,7 @@ class VM:
                     count = code[ip]; ip += 1
                     values = stack[len(stack) - count:]
                     del stack[len(stack) - count:]
-                    print(*values)
+                    print(*[to_text(v) for v in values])
                 elif op == ASK:
                     kind = code[ip]; ip += 1
                     stack.append(self._ask(stack.pop(), kind))

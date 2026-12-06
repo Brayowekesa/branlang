@@ -9,13 +9,13 @@ Rex says woof (knows 2 tricks)
 tiny Bit says woof (knows 0 tricks)
 --- operator overloading ---
 Vec(4, 6) Vec(2, 2) Vec(3, 6) Vec(2, 4) Vec(-1, -2)
-True True True False
+true true true false
 as string: Vec(1, 2)
 [Vec(1, 2), Vec(3, 4)]
 sum: Vec(5, 8)
 --- private properties ---
 Ana 42
-False
+false
 caught: Cannot access private property '_balance' outside of a class.
 caught: Cannot access private property '_balance' outside of a class.
 --- closures over self ---

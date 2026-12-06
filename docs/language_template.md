@@ -109,14 +109,14 @@ int float string bool null
 array object function
 ```
 
-`show` prints `true`, `false` and `null` as `True`, `False` and `None`, and prints the text items of an
-array or object in single quotes:
+`show` prints `true`, `false` and `null` the way you write them, also inside arrays and objects, and prints
+the text items of an array or object in single quotes:
 
 ```branlang
 show(true, false, null, [1, "two", null], {"ok": true})
 ```
 ```output
-True False None [1, 'two', None] {'ok': True}
+true false null [1, 'two', null] {'ok': true}
 ```
 
 ### Numbers
@@ -346,7 +346,7 @@ show(len("hello"), reverse("hello"), str(3.5) + "!")
 ```
 ```output
 RED,GREEN,BLUE red,green,blue
-['red', 'green', 'blue'] True red / green / blue
+['red', 'green', 'blue'] true red / green / blue
 5 olleh 3.5!
 ```
 
@@ -393,7 +393,7 @@ show(len(point))
 ```
 ```output
 3 4
-4 {'x': 6, 'y': 4, 'z': 0} None
+4 {'x': 6, 'y': 4, 'z': 0} null
 3
 ```
 
@@ -434,7 +434,7 @@ objects by their contents, `1 == 1.0` is true, and text compares in alphabetical
 show(1 == 1.0, [1, 2] == [1, 2], "apple" < "banana", 5 != 4)
 ```
 ```output
-True True True True
+true true true true
 ```
 
 ### Logic
@@ -456,7 +456,7 @@ mem nickname = null
 show(nickname ?? "no nickname")
 ```
 ```output
-True False
+true false
 no nickname
 ```
 
@@ -618,7 +618,7 @@ show(greet("Bran", "Hi"))
 12.56636
 Hello, Ada
 Hi, Bran
-None
+null
 ```
 
 Functions can call themselves (recursion):
@@ -861,7 +861,7 @@ for song in mix:
     show(song)
 ```
 ```output
-Vec(4, 6) Vec(2, 4) True
+Vec(4, 6) Vec(2, 4) true
 a is Vec(1, 2)
 2
 intro

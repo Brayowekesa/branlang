@@ -26,10 +26,10 @@ caught: Undefined variable 'undefined_thing'. Declare it first with: mem undefin
 caught: Cannot assign to constant 'LIMIT'.
 LIMIT 3
 --- strings, objects, coalesce ---
-HELLO WORLD hello world True Hello VM
+HELLO WORLD hello world true Hello VM
 ['Hello', 'World'] pad
 default 1
 {'a': 1, 'b': [99, 2]} 2
-False True True 1 1024 -7
-1.0 1 True None 2.72 9 1
+false true true 1 1024 -7
+1.0 1 true null 2.72 9 1
 <fn fib> <builtin fn len>

@@ -12,11 +12,38 @@ class LimitError(BranError):
     try/catch cannot catch it, and it is shown without a line number so both
     engines report it with exactly the same text."""
 
+def to_text(value):
+    """How BranLang writes a value: show(), str(), "text" + value, interpolation, join().
+    BranLang words, not Python's: true / false / null (not True / False / None),
+    also inside arrays and objects. Strings inside arrays and objects keep their quotes."""
+    if isinstance(value, str): return value
+    if value is None: return "null"
+    if isinstance(value, bool): return "true" if value else "false"
+    if isinstance(value, complex):
+        from stdlib._complex import format_complex
+        return format_complex(value)
+    if isinstance(value, (list, dict)): return _nested_text(value, set())
+    return str(value)
+
+
+def _nested_text(value, seen):
+    if isinstance(value, str): return repr(value)
+    if isinstance(value, (list, dict)):
+        if id(value) in seen:  # an array that contains itself
+            return "[...]" if isinstance(value, list) else "{...}"
+        seen = seen | {id(value)}
+        if isinstance(value, list):
+            return "[" + ", ".join(_nested_text(item, seen) for item in value) + "]"
+        return "{" + ", ".join(f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in value.items()) + "}"
+    if value is None or isinstance(value, (bool, complex)): return to_text(value)
+    return repr(value)
+
+
 class Thrown:
     """Mixin for errors raised by a `throw` statement. `value` is what was thrown
     (catch receives it unchanged); the message is its text, fixed at throw time."""
     def __init__(self, value):
-        super().__init__(str(value))
+        super().__init__(to_text(value))
         self.value = value
 
 class InterpreterThrown(Thrown, InterpreterError): pass

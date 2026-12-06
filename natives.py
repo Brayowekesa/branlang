@@ -6,7 +6,7 @@
 import math
 
 import stdlib
-from stdlib._complex import format_complex
+from common import to_text
 
 
 def type_name(value):
@@ -67,14 +67,13 @@ def make_builtins(Error, call, is_callable):
         if stdlib.is_safe_mode(): raise Error(stdlib.blocked_message("write_file()"))
         if len(args) != 2 or not isinstance(args[0], str): raise Error("write_file() takes two arguments: a filepath and content.")
         try:
-            with open(args[0], 'w', encoding='utf-8') as f: f.write(str(args[1]))
+            with open(args[0], 'w', encoding='utf-8') as f: f.write(to_text(args[1]))
         except Exception as e: raise Error(f"Error writing to file '{args[0]}': {e}")
 
     # ---- type conversion ---------------------------------------------
     def _str(args):
         if len(args) != 1: raise Error("str() takes exactly one argument.")
-        if isinstance(args[0], complex): return format_complex(args[0])  # 4+3j, not (4+3j)
-        return str(args[0])
+        return to_text(args[0])  # true/null, 4+3j: BranLang's spelling
 
     def _int(args):
         if len(args) != 1: raise Error("int() takes exactly one argument.")
@@ -126,7 +125,7 @@ def make_builtins(Error, call, is_callable):
         if not 1 <= len(args) <= 2 or not isinstance(args[0], list): raise Error("join() takes an array and an optional separator string.")
         sep = args[1] if len(args) == 2 else ""
         if not isinstance(sep, str): raise Error("join() separator must be a string.")
-        return sep.join(str(item) for item in args[0])
+        return sep.join(to_text(item) for item in args[0])
 
     # ---- higher-order (call back into the engine) -----------------------
     def check_higher_order(name, args, usage):
@@ -154,13 +153,13 @@ def make_builtins(Error, call, is_callable):
     # ---- Gen Z built-ins -------------------------------------------------
     def _vibe(args):
         """vibe(...) prints its values, like show(...)."""
-        print(*[format_complex(a) if isinstance(a, complex) else a for a in args])
+        print(*[to_text(a) for a in args])
 
     def _vibecheck(args):
         """vibecheck(condition, message): throw message when condition is false (an assert)."""
         if not 1 <= len(args) <= 2: raise Error("vibecheck() takes a condition and an optional message.")
         if not args[0]:
-            raise Error(str(args[1]) if len(args) == 2 else "vibe check failed")
+            raise Error(to_text(args[1]) if len(args) == 2 else "vibe check failed")
         return True
 
     return {

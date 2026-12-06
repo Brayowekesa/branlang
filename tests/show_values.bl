@@ -1,0 +1,19 @@
+// true / false / null print the BranLang way everywhere: show, str, +, interpolation, join, vibe, throw, nested values
+show(true, false, null, [1, true, null, "a"], {"k": false}, 1.5)
+show("x " + true)
+show("v {null}")
+show(str(true))
+vibe(true)
+mem o = {"a": [null]}
+show(o)
+import "math"
+mem c = 3 + 4 * math.j
+show(c, [c])
+show(join([true, null], "-"))
+try:
+  throw null
+catch e:
+  show(e)
+mem a = [1]
+push(a, a)
+show(a)

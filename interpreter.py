@@ -2,7 +2,7 @@
 from lexer import Lexer, TokenType
 from parser_ast import Parser, VarAccess, MemberAccess
 from common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
-from common import undefined_variable_message, undeclared_assignment_message
+from common import undefined_variable_message, undeclared_assignment_message, to_text
 from natives import make_builtins, not_callable_message
 from parser_ast import callee_label
 import stdlib
@@ -100,7 +100,7 @@ class Interpreter:
         return self._binary(node.op.type, self.visit(node.left), self.visit(node.right))
     def _binary(self, op, left, right):
         if op == TokenType.PLUS:
-            if isinstance(left, str) or isinstance(right, str): return str(left) + str(right)
+            if isinstance(left, str) or isinstance(right, str): return to_text(left) + to_text(right)
             if isinstance(left, list) and isinstance(right, list): return left + right
             return left + right
         if op == TokenType.MINUS: return left - right
@@ -190,7 +190,7 @@ class Interpreter:
         else:
             raise InterpreterError("ForEach only works on arrays and objects.")
 
-    def visit_Show(self, node): print(*[self.visit(expr) for expr in node.expressions])
+    def visit_Show(self, node): print(*[to_text(self.visit(expr)) for expr in node.expressions])
     def visit_When(self, node):
         if self.visit(node.condition): return self.visit(node.true_block)
         elif node.false_block: return self.visit(node.false_block)
