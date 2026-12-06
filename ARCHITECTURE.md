@@ -40,7 +40,9 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `repl.py` | Interactive prompt. It keeps state between inputs and prints the value of a bare expression. |
 | `app.py`, `templates/index.html` | Flask web IDE: `/run`, `/reference`, `/examples`, `/complete` (optional Gemini autocomplete). |
 | `sandbox.py` | Safe mode for the web IDE (section 7): `run_safely` (in-process, both engines) and `run_in_subprocess` (a limited worker process). |
-| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, and every `examples/*.bl`. |
+| `webguard.py` | Limits for a shared web IDE (safe mode only): programs running at once, requests per visitor. |
+| `Dockerfile`, `requirements-deploy.txt`, `DEPLOY.md` | Hosting the web IDE for other people (gunicorn, a user with no rights). |
+| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, and every `examples/*.bl`. |
 | `examples/` | Engineering and math demos, also shown in the IDE's Examples menu. All of them must run without errors. |
 | `docs/` | The language reference `docs/LANGUAGE.md` (generated; its hand-written source is `docs/language_template.md`), images and generated reports (for example `docs/TEST_RESULTS.md`). |
 | `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. |
@@ -154,12 +156,17 @@ TCP/RTU, sensor data acquisition, PLC links, real-time monitoring, control simul
 - What safe mode is **not**: an operating-system jail. The worker runs as the same OS user as the server, and is
   limited by BranLang having no way to reach files, the network or Python internals from a program. Any new
   built-in or module that touches files, the network or hardware **must** check `stdlib.is_safe_mode()` and raise
-  `ctx.Error(stdlib.blocked_message(...))`. For public hosting, also run the server as an unprivileged user (or in a
-  container), behind a reverse proxy that limits request rates; there is no limit yet on how many programs run at once.
+  `ctx.Error(stdlib.blocked_message(...))`.
+- **Shared-server limits** (`webguard.py`, safe mode only): `RunSlots` caps how many programs run at once
+  (`BRANLANG_MAX_RUNS`; a run waits up to 3 s for a slot, then gets 503 "busy"), `RateLimiter` caps requests per
+  visitor (`/run` 30 a minute, `/complete` 6; 429 with `Retry-After`), requests over 1 MB get 413, and visitors are
+  told apart by `X-Forwarded-For` only when `BRANLANG_PROXY_COUNT` says how many trusted proxies are in front.
+  These limits live in one process, so the server runs one gunicorn worker with threads.
+- **Hosting**: `Dockerfile` (gunicorn, a user with no rights, no `.env` in the image) and [DEPLOY.md](DEPLOY.md).
 - The Flask debugger runs only with `FLASK_DEBUG=1`, and is refused on non-loopback addresses: it would let anyone run Python.
 - Secrets (`GOOGLE_API_KEY` for `/complete`) are read from `.env`, which is git-ignored and must never be committed.
   `/complete` sends the key in a request header (never in the URL) and returns fixed error text, so the key cannot
-  appear in a response. `/complete` stays available in safe mode, so a public IDE with a key lets visitors spend its quota.
+  appear in a response. In safe mode `/complete` is off (403) unless `BRANLANG_AUTOCOMPLETE=1`, because it spends the owner's quota.
 
 ## 8. Running and testing
 

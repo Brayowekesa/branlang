@@ -2,6 +2,19 @@
 
 Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
+## v0.2.0 (2026-12-06), safe web IDE for hosting
+
+Roadmap M3 is done: the web IDE can be hosted for other people by following [DEPLOY.md](DEPLOY.md). The language
+itself is unchanged from v0.1.0.
+
+**Shared-server protection** (safe mode only; `python app.py` on your own computer works as before): a limit on
+programs running at once ("busy, try again" after a short wait), per-visitor limits on runs and autocompletes,
+a 1 MB request limit, and AI autocomplete off unless `BRANLANG_AUTOCOMPLETE=1` (it spends your Gemini quota).
+Behind a reverse proxy, `BRANLANG_PROXY_COUNT` lets visitors be told apart.
+
+**Hosting.** A `Dockerfile` that runs the IDE with gunicorn as a user with no rights and never copies `.env` into
+the image, `requirements-deploy.txt`, and a step-by-step [DEPLOY.md](DEPLOY.md).
+
 ## v0.1.0 (2026-12-06), first release
 
 The first versioned release of BranLang Core. The language surface is frozen here: later changes to syntax or

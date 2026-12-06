@@ -1,0 +1,3 @@
+# For hosting the web IDE (see DEPLOY.md). Not needed to use BranLang on your own computer.
+-r requirements.txt
+gunicorn==27.0.1

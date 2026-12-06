@@ -1,0 +1,13 @@
+# Never copy secrets or local state into the image.
+.env
+.git
+.github
+.claude
+__pycache__
+*.pyc
+venv
+env
+scratch
+docs/images
+*.svg
+output.txt
