@@ -78,7 +78,9 @@ class Lambda(AST):
     def __init__(self, token, params, expr):
         self.name_node = VarAccess(Token(TokenType.ID, '<lambda>', token.line, token.col))
         self.params, self.expr = params, expr
-        self.body = Block([Return(expr)])
+        body = Return(expr)
+        body.line, body.file = token.line, None  # errors in the body report the lambda's own line
+        self.body = Block([body])
 
 COMPOUND_OPS = {
     TokenType.PLUS_ASSIGN: TokenType.PLUS, TokenType.MINUS_ASSIGN: TokenType.MINUS,
@@ -265,7 +267,9 @@ class Parser:
         params = self.fn_params()
         if self.current_token.type != TokenType.ARROW: self.error("Expected '=>' after the parameters of an anonymous function.")
         self.eat(TokenType.ARROW)
-        return Lambda(token, params, self.expression())
+        node = Lambda(token, params, self.expression())
+        node.body.statements[0].file = self.file
+        return node
     def expression(self): return self.coalesce()
     def coalesce(self):
         node = self.assignment()
