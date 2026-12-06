@@ -47,6 +47,10 @@ def run_file(filename, stdin_text=None, engine=None, disassemble=False):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
+    if args in (['--version'], ['-V']):
+        from version import VERSION
+        print(f"BranLang {VERSION}")
+        sys.exit(0)
     engine = None
     for flag in ('--ast', '--vm'):
         if flag in args:
@@ -60,7 +64,8 @@ if __name__ == '__main__':
         repl.main(engine or DEFAULT_ENGINE)  # no file: interactive prompt
         sys.exit(0)
     if len(args) != 1:
-        print("Usage: python branlang.py [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)")
+        print("Usage: python branlang.py [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)\n"
+              "       python branlang.py --version")
         sys.exit(1)
     filename = args[0]
     stdin_text = None

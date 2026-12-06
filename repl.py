@@ -113,7 +113,8 @@ def main(engine='vm'):
             import readline  # noqa: F401  (arrow keys and history, where available)
         except ImportError:
             pass
-        print(f"BranLang REPL ({engine} engine). Blocks end with an empty line. Type exit to quit.")
+        from version import VERSION
+        print(f"BranLang {VERSION} REPL ({engine} engine). Blocks end with an empty line. Type exit to quit.")
     session = Session(engine)
     while True:
         try:

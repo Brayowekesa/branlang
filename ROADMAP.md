@@ -32,7 +32,10 @@ The project has two layers, and they grow separately:
 
 ## Milestones
 
-Version numbers are to be confirmed by the project owner. The milestones are ordered; a later one does not start
+Versions: **v0.1.0** is the first release, at the end of M2 (the Core language is frozen there). Each later
+milestone that changes what users can do raises the minor version (v0.2.0, v0.3.0, ...); fixes raise the patch
+version (v0.1.1). v1.0.0 is decided separately, once Core has been stable in real use. The version lives in
+`version.py` (`python branlang.py --version`). The milestones are ordered; a later one does not start
 until the one before it is done, except where marked as parallel.
 
 ### M0. Core foundation — done
@@ -56,11 +59,17 @@ fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 - A written language reference — done (2026-12-06). [docs/LANGUAGE.md](docs/LANGUAGE.md) covers every statement,
   operator and built-in. The built-ins are generated from `stdlib/reference.py` by `tools/gen_language_doc.py`, and
   the tests fail if the file is stale or any of its examples stops working on either engine.
-- Freeze the Core language surface for the first versioned release; after this, syntax changes need a decision-log entry.
+- Language polish before the freeze — done (2026-12-06): `true`/`false`/`null` print the BranLang way (not Python's
+  `True`/`False`/`None`), a `not` operator (also `!`), and errors inside lambdas report the lambda's line on both engines.
+- Freeze the Core language surface for the first versioned release — done (2026-12-06), as **v0.1.0**. From now on,
+  any change to syntax or keywords needs a decision-log entry approved by the owner.
 
 ### M3. Safe web IDE
 - A sandbox mode for `/run`: no `read_file`/`write_file`/file imports, time and memory limits, output size limit — done (2026-12-06).
 - Sandbox mode is the default whenever the IDE is not bound to localhost — done (2026-12-06).
+- Before public hosting, still needed: a limit on how many programs run at once, request rate limiting
+  (e.g. a reverse proxy), running the server as an unprivileged user or in a container, and a decision on
+  whether `/complete` (which spends the owner's Gemini quota) stays on in safe mode.
 - Only after this milestone may the IDE be hosted publicly.
 
 ### M4. Extension system and `branpkg`
@@ -89,6 +98,10 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2026-12-06.** First release is **v0.1.0**, and the Core language surface is frozen there; versioning rules are in
+  "Milestones" above. Before the freeze: `true`/`false`/`null` print in BranLang spelling, `not`/`!` is added
+  (new keyword `not`, opcode 57), and lambda errors report the lambda's line. M3 (safe web IDE) was started while
+  M2 waited on these decisions. Approved by the project owner.
 - **2026-12-05.** Split into BranLang Core and BranLang Engineering. Engineering features (instruments, Modbus,
   DAQ, PLC, monitoring, control, IoT) are built as extensions, keeping Core independent. A permanent roadmap and
   architecture guide (this file, ARCHITECTURE.md, AGENTS.md) are added so that assistants cannot change the
