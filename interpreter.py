@@ -119,7 +119,10 @@ class Interpreter:
         if op == TokenType.AND: return bool(left and right)
         if op == TokenType.OR: return bool(left or right)
         if op == TokenType.NULL_COALESCE: return left if left is not None else right
-    def visit_UnaryOp(self, node): val = self.visit(node.expr); return -val if node.op.type == TokenType.MINUS else val
+    def visit_UnaryOp(self, node):
+        val = self.visit(node.expr)
+        if node.op.type == TokenType.NOT: return not val  # same truth rule as `when`
+        return -val if node.op.type == TokenType.MINUS else val
     def visit_Number(self, node): return node.value
     def visit_String(self, node): return node.value
     def visit_Boolean(self, node): return node.value

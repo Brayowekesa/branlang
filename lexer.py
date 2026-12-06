@@ -8,6 +8,7 @@ class TokenType(Enum):
     TRUE, FALSE, IN = 'TRUE', 'FALSE', 'IN'
     CLASS, NEW, SELF, SUPER, STATIC = 'CLASS', 'NEW', 'SELF', 'SUPER', 'STATIC'
     THROW = 'THROW'
+    NOT = '!'  # also the keyword `not`
     ID, NUMBER, STRING = 'ID', 'NUMBER', 'STRING'
     PLUS, MINUS, MUL, DIV, MOD, POW = '+', '-', '*', '/', '%', '**'
     EQ, NE, LT, GT, LTE, GTE, SHOW_SHORTHAND = '==', '!=', '<', '>', '<=', '>=', '>'
@@ -31,6 +32,7 @@ KEYWORDS = {
     'try': TokenType.TRY, 'catch': TokenType.CATCH, 'ask': TokenType.ASK, 'askInt': TokenType.ASKINT, 'askFloat': TokenType.ASKFLOAT, 'null': TokenType.NULL,
     'true': TokenType.TRUE, 'false': TokenType.FALSE, 'in': TokenType.IN,
     'class': TokenType.CLASS, 'new': TokenType.NEW, 'self': TokenType.SELF, 'super': TokenType.SUPER, 'static': TokenType.STATIC,
+    'not': TokenType.NOT,
     'throw': TokenType.THROW, 'yeet': TokenType.THROW,  # yeet: the Gen Z spelling of throw
 }
 
@@ -196,7 +198,7 @@ class Lexer:
                 # advance() counts a line on reaching '\n', so this newline ends line self.line - 1.
                 tokens.append(Token(TokenType.NEWLINE, '\n', max(self.line - 1, 1), self.col)); self.advance()
             elif self.match_operator(tokens): pass
-            elif self.current_char in ('{', '}', '.', '[', ']', '+', '-', '*', '/', '%', '<', '>', '=', '(', ')', ':', ','):
+            elif self.current_char in ('{', '}', '.', '[', ']', '+', '-', '*', '/', '%', '<', '>', '=', '(', ')', ':', ',', '!'):
                 tokens.append(Token(TokenType(self.current_char), self.current_char, self.line, self.col)); self.advance()
             else: raise LexerError(f"Unexpected character '{self.current_char}' at line {self.line}:{self.col}")
         while len(self.indent_stack) > 1: self.indent_stack.pop(); tokens.append(Token(TokenType.DEDENT))

@@ -18,7 +18,7 @@ _OPCODE_VALUES = tuple(int(Op[name]) for name in (
     'JUMP_IF_FALSE', 'LOOP', 'LT', 'LTE', 'MOD', 'MUL', 'NE', 'NEGATE', 'NULL', 'OR', 'POP',
     'POP_TRY', 'POW', 'PRINT_N', 'RAISE', 'RANGE_COND', 'RETURN', 'SETUP_TRY', 'SET_GLOBAL',
     'SET_INDEX', 'SET_LOCAL', 'SUB', 'TRUE', 'CLOSURE', 'GET_UPVALUE', 'SET_UPVALUE',
-    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2', 'THROW'))
+    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2', 'THROW', 'NOT'))
 
 
 class CallFrame:
@@ -302,7 +302,7 @@ class VM:
         GT, GTE, HALT, IMPORT, JUMP, JUMP_IF_FALSE, LOOP, LT, LTE, MOD, MUL, NE, NEGATE, NULL,
         OR, POP, POP_TRY, POW, PRINT_N, RAISE, RANGE_COND, RETURN, SETUP_TRY, SET_GLOBAL,
         SET_INDEX, SET_LOCAL, SUB, TRUE, CLOSURE, GET_UPVALUE, SET_UPVALUE,
-        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2, THROW) = _OPCODE_VALUES
+        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2, THROW, NOT) = _OPCODE_VALUES
         stack, frames, globals_ = self.stack, self.frames, self.globals
         frame = frames[-1]
         code, constants = frame.function.chunk.code, frame.function.chunk.constants
@@ -456,6 +456,8 @@ class VM:
                     if stack[-1] is None: stack[-1] = b
                 elif op == NEGATE:
                     stack[-1] = -stack[-1]
+                elif op == NOT:
+                    stack[-1] = not stack[-1]  # same truth rule as JUMP_IF_FALSE
 
                 elif op == GET_UPVALUE:
                     up = upvalues[code[ip]]; ip += 1

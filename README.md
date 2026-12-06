@@ -90,6 +90,7 @@ BranLang is a fully-featured scripting language that supports:
 *   **Errors:** `try`/`catch` and `throw` with any value (see [Errors](#errors-try-catch-and-throw)).
 *   **Classes:** `class`, `new`, `self`, inheritance with `super`, private `_properties` and operator overloading (see below).
 *   **Strings:** escape sequences (`\n`, `\t`, `\"`, `\\`) and interpolation: `"Hello {name}, next year you'll be {age + 1}"`.
+*   **Logic:** `not` (or `!`), `&&`, `||` and `??`: `when not done && tries < 3:`. Values print the BranLang way: `true`, `false`, `null`.
 *   **Compound assignment:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=` on variables, object properties and array items.
 *   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](#built-in-functions)).
 *   **Plotting:** line, scatter, bar and function charts as SVG with `import "plot"` (see [Plotting](#plotting)).

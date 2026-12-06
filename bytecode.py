@@ -71,6 +71,8 @@ class Op(IntEnum):
     DUP2 = 55           # duplicate the top two values (obj, key) for compound assignment
     # Errors
     THROW = 56          # pop a value and throw it (catch receives the value itself)
+    # Logic
+    NOT = 57            # replace the top value with true when it is false-like, else false
 
 
 # Size in bytes of each opcode's operand (opcodes not listed take none).

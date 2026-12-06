@@ -292,9 +292,13 @@ class Parser:
         while self.current_token.type == TokenType.OR: op = self.current_token; self.eat(op.type); node = BinOp(node, op, self.logic_and())
         return node
     def logic_and(self):
-        node = self.comparison()
-        while self.current_token.type == TokenType.AND: op = self.current_token; self.eat(op.type); node = BinOp(node, op, self.comparison())
+        node = self.logic_not()
+        while self.current_token.type == TokenType.AND: op = self.current_token; self.eat(op.type); node = BinOp(node, op, self.logic_not())
         return node
+    def logic_not(self):
+        # `not x == 5` means not (x == 5), as in English. `!` is the same operator.
+        if self.current_token.type == TokenType.NOT: op = self.current_token; self.eat(op.type); return UnaryOp(op, self.logic_not())
+        return self.comparison()
     def comparison(self):
         node = self.term()
         while self.current_token.type in (TokenType.EQ, TokenType.NE, TokenType.LT, TokenType.GT, TokenType.LTE, TokenType.GTE):

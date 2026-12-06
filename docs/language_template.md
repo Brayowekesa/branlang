@@ -441,22 +441,26 @@ true true true true
 
 | Operator | Meaning |
 | --- | --- |
+| `not a` (or `!a`) | not: `true` when `a` is false-like (`false`, `null`, `0`, `""`, `[]`) |
 | `a && b` | and: `true` when both are true |
 | `a \|\| b` | or: `true` when either is true |
 | `a ?? b` | `a`, unless `a` is `null`; then `b` |
 
 `&&` and `||` always give `true` or `false`, and the right side is still worked out when the left side
-already decides the answer. There is no `!` or `not`: compare with `false` instead (`when done == false:`),
-or use `!=`.
+already decides the answer. `not` applies to the whole comparison after it, as in English:
+`not x == 5` means `not (x == 5)`.
 
 ```branlang
 mem speed = 80
 show(speed > 50 && speed < 100, speed < 10 || speed > 200)
+mem done = false
+show(not done, not speed > 100, !true)
 mem nickname = null
 show(nickname ?? "no nickname")
 ```
 ```output
 true false
+true true false
 no nickname
 ```
 
@@ -472,10 +476,11 @@ From the tightest-binding (worked out first) to the loosest:
 | 4 | `*`, `/`, `%` | left to right |
 | 5 | `+`, `-` | left to right |
 | 6 | `==`, `!=`, `<`, `>`, `<=`, `>=` | left to right |
-| 7 | `&&` | left to right |
-| 8 | `\|\|` | left to right |
-| 9 | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `**=` | right to left |
-| 10 | `??` | right to left |
+| 7 | `not`, `!` | |
+| 8 | `&&` | left to right |
+| 9 | `\|\|` | left to right |
+| 10 | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `**=` | right to left |
+| 11 | `??` | right to left |
 
 Two things to watch for:
 

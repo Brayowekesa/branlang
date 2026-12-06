@@ -1,0 +1,22 @@
+// not (and its symbol form !) flips true and false. It uses the same truth rule as `when`.
+show(not true, not false, !true, !false)
+show(not null, not 0, not 1, not "", not "hi", not [], not [0])
+mem x = 5
+show(not x == 5, not x > 10)          // not applies to the whole comparison
+show(not x == 5 && x > 1)             // (not (x == 5)) && (x > 1)
+show(not (x > 1 || x < 0))
+show(not not true, !!x)
+mem done = false
+when not done:
+  show("still working")
+mem n = 0
+loop (not (n >= 3)):
+  n += 1
+show(n, x != 4)
+fn is_even(k):
+  return k % 2 == 0
+show(filter([1, 2, 3, 4], fn(k) => not is_even(k)))
+// `not` is a keyword now, but these words still work as names
+mem nothing = 1
+mem note = "ok"
+show(nothing, note)
