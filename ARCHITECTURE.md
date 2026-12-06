@@ -136,5 +136,5 @@ python run_tests.py < /dev/null          # all tests + reference check + example
 python run_tests.py --ast < /dev/null    # same on the AST engine
 ```
 
-Supported Python versions: 3.11, 3.12 and 3.13 (CI runs all three). `tests/test_files.bl` rewrites `output.txt`.
-Restore it with `git checkout -- output.txt` before committing.
+Supported Python versions: 3.11, 3.12 and 3.13 (CI runs all three). Files the tests write (such as `output.txt`)
+are git-ignored, so a test run leaves the working tree clean.

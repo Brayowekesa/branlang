@@ -47,8 +47,8 @@ chart download (SVG/PNG), cheat sheet. Golden tests on both engines, reference c
 fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 
 ### M2. Stabilise Core (next)
-- Repository clean-up: remove or move stray files in the root (`alltest.dl`, `mini.bl`, `demo.bl`, `my_utils.bl`,
-  `my_test_file.txt`, the empty `python` and `pre-push` files) and stop tracking generated files.
+- Repository clean-up — done (2026-12-06). Stray root files moved to `scratch/` (nothing deleted);
+  `output.txt`, which the tests rewrite, is no longer tracked. `my_utils.bl` stays: the tests import it.
 - Continuous integration — done (2026-12-05).
 - Friendlier first-contact errors — done (2026-12-05). `let`/`var`, `if`/`elif`/`else`, `while`, `def`/`function`,
   `print`/`console.log` and assigning to an undeclared name now suggest the BranLang word. Only the messages

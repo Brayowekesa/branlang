@@ -31,7 +31,7 @@ They are part of the project, not suggestions.
   a `stdlib/reference.py` entry, and README docs for anything a user will see.
 - Write plain-English names and error messages first. Gen Z aliases are optional extras on top.
 - Error messages are fixed BranLang text, never raw Python exception text (which differs between Python versions).
-- Finish with both test runs passing, then restore `output.txt` (`git checkout -- output.txt`).
+- Finish with both test runs passing.
 - In your summary, say which milestone the work belongs to and anything you could not do.
 
 ## Quick facts that assistants often get wrong
