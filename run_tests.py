@@ -88,6 +88,7 @@ CHECKS = [
     ("check_reference.py", "reference/coverage check"),
     ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
     ("check_language_examples.py", "docs/LANGUAGE.md examples"),
+    ("check_safe_mode.py", "safe mode check"),
 ]
 
 def run_check(script, description):
@@ -95,11 +96,12 @@ def run_check(script, description):
     env = dict(os.environ, PYTHONIOENCODING='utf-8')
     result = subprocess.run(
         [sys.executable, str(TEST_DIR / script)],
-        capture_output=True, text=True, encoding='utf-8', cwd=ROOT_DIR, env=env,
+        capture_output=True, text=True, encoding='utf-8', cwd=ROOT_DIR, env=env, input="",
     )
     if result.returncode == 0:
         return True, "PASSED"
     return False, f"FAILED: {description}.\n" + result.stdout + result.stderr
+
 
 
 def run_example(path, engine='vm'):
@@ -153,7 +155,6 @@ def run_tests(engine='vm'):
         else:
             print(details)
             failed_tests.append(script[:-len(".py")])
-
 
     # The example programs (examples/*.bl, also in the web IDE's menu) must run without errors.
     examples = sorted((ROOT_DIR / "examples").glob("*.bl"))

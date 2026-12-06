@@ -1,7 +1,7 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
 from natives import make_builtins, type_name, not_callable_message
 import stdlib
-from common import BranError, VMError, CompileError, VMThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
+from common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from common import undefined_variable_message, undeclared_assignment_message
 from bytecode import Op, NativeFunction, Closure, Upvalue
 from compiler import Compiler
@@ -215,6 +215,7 @@ class VM:
         self.const_globals = set()
         self.input = input_state or InputState(stdin_text)
         self.module_cache = module_cache if module_cache is not None else {}
+        self.limits = stdlib.limits()  # safe mode (web playground): time limit, else None
         for name, fn in BUILTINS.items():
             self.globals[name] = NativeFunction(name, fn)
             self.const_globals.add(name)
@@ -258,6 +259,7 @@ class VM:
             raise VMError(f"Expected {closure.function.arity} arguments but got {len(args)}.")
         if len(self.frames) >= MAX_FRAMES:
             raise VMError("Maximum recursion depth exceeded.")
+        if self.limits is not None: self.limits.tick()
         base = len(self.stack)
         self.stack.append(receiver)
         self.stack.extend(args)
@@ -283,8 +285,8 @@ class VM:
                 if self.frames:
                     frame = self.frames[-1]
                     note_location(e, frame.function.chunk.line_at(max(frame.ip - 1, 0)), frame.function.file)
-                if not self.handlers or self.handlers[-1].frame_count <= stop_depth:
-                    raise
+                if not self.handlers or self.handlers[-1].frame_count <= stop_depth or isinstance(e, LimitError):
+                    raise  # (a safe-mode limit is never caught by try/catch)
                 # Unwind to the innermost try block and jump to its catch handler.
                 handler = self.handlers.pop()
                 del self.frames[handler.frame_count:]
@@ -307,6 +309,7 @@ class VM:
         base, ip = frame.base, frame.ip
         upvalues = frame.closure.upvalues
         open_upvalues = self.open_upvalues
+        limits = self.limits
 
         try:
             while True:
@@ -349,6 +352,7 @@ class VM:
                     if not stack[-1]: ip += offset
                 elif op == LOOP:
                     ip += 2 - ((code[ip] << 8) | code[ip + 1])
+                    if limits is not None: limits.tick()
                 elif op == RANGE_COND:
                     step = stack.pop(); end = stack.pop(); i = stack.pop()
                     stack.append((step > 0 and i <= end) or (step < 0 and i >= end))
@@ -393,6 +397,7 @@ class VM:
                         raise VMError(f"Expected {callee.function.arity} arguments but got {argc}.")
                     if len(frames) >= MAX_FRAMES:
                         raise VMError("Maximum recursion depth exceeded.")
+                    if limits is not None: limits.tick()
                     frame.ip = ip
                     frame = CallFrame(callee, len(stack) - argc - 1)
                     frames.append(frame)
@@ -638,6 +643,8 @@ class VM:
             return
         exports = self.module_cache.get(filename)
         if exports is None:
+            if stdlib.is_safe_mode():
+                raise VMError(stdlib.blocked_message(f"Importing a file ('{filename}')"))
             from lexer import Lexer
             from parser_ast import Parser
             try:

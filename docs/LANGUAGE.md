@@ -1193,8 +1193,8 @@ Always available; no import needed.
 | `map(list, f)` | A new array with f applied to each item. |  |
 | `filter(list, f)` | The items where f(item) is true. |  |
 | `reduce(list, f, start)` | Combine items into one value with f(total, item). |  |
-| `read_file(path)` | Read a text file into a string. |  |
-| `write_file(path, text)` | Write text to a file (replaces it). |  |
+| `read_file(path)` | Read a text file into a string. Off in the web playground's safe mode. |  |
+| `write_file(path, text)` | Write text to a file (replaces it). Off in the web playground's safe mode. |  |
 | `throw "message"` | Stop with an error that try/catch can catch. | `yeet "message"` |
 | `vibecheck(condition, "message")` | Throw the message if the condition is false. |  |
 

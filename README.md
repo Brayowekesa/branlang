@@ -140,6 +140,19 @@ The easiest way to get started with BranLang is through its web-based IDE.
 
 5.  **Open Your Browser:** Navigate to **`http://127.0.0.1:5000`**. You should now see the BranLang IDE, ready for you to code!
 
+### Safe mode
+
+`python app.py` listens on `127.0.0.1` only, and there programs run with your own permissions, like on the
+command line. Whenever the IDE could be reached by other people (`BRANLANG_HOST` set to another address such as
+`0.0.0.0`, or the app served by `flask run`, gunicorn or another server) it switches to **safe mode**: each program
+runs in a separate, limited process; `read_file`, `write_file` and importing `.bl` files give a catchable error;
+`plot.save` shows the chart instead of writing a file; and a program is stopped after 5 seconds, 512 MB of memory
+or 100,000 characters of output (the rest is cut off with a note). `BRANLANG_SAFE_MODE=1` or `0` forces it on or off;
+`BRANLANG_TIME_LIMIT`, `BRANLANG_MEMORY_LIMIT_MB` and `BRANLANG_OUTPUT_LIMIT` change the limits; `BRANLANG_PORT`
+sets the port. The Flask debugger is off unless `FLASK_DEBUG=1`, and never runs on an address other than localhost.
+Safe mode keeps the server's files and secrets away from programs, but read
+[ARCHITECTURE.md](ARCHITECTURE.md#7-security-model) before hosting the IDE publicly.
+
 ### Using the IDE
 
 *   **Run:** press **▶ RUN**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) from anywhere on the page.

@@ -7,6 +7,11 @@ class InterpreterError(BranError): pass
 class VMError(BranError): pass
 class CompileError(VMError): pass
 
+class LimitError(BranError):
+    """A safe-mode limit (the web playground's time limit) stopped the program.
+    try/catch cannot catch it, and it is shown without a line number so both
+    engines report it with exactly the same text."""
+
 class Thrown:
     """Mixin for errors raised by a `throw` statement. `value` is what was thrown
     (catch receives it unchanged); the message is its text, fixed at throw time."""
@@ -95,7 +100,9 @@ def note_location(error, line=None, file=None):
 def describe(error):
     """The text shown for an uncaught error, e.g. 'BranLang Error (line 3): Division by zero.'"""
     line, file = getattr(error, 'line', None), getattr(error, 'file', None)
-    where = " in ".join(part for part in (f"line {line}" if line else "", file or "") if part)
+    if isinstance(error, LimitError):
+        line = file = None  # the place where a limit is noticed differs between the engines
+    where =" in ".join(part for part in (f"line {line}" if line else "", file or "") if part)
     import stdlib
     if stdlib.genz_enabled():  # import "genz": same information, more drama
         return f"bruh moment 💀 ({where}): {error}" if where else f"bruh moment 💀: {error}"

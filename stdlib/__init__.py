@@ -112,9 +112,106 @@ def emit_figure(svg, filename=None):
     if captured is not None and filename is None:
         captured.append(svg)
         return None
+    if is_safe_mode():  # safe mode never writes files: a figure is captured or dropped
+        if captured is not None:
+            captured.append(svg)
+        return None
     if filename is None:
         _saved_count += 1
         filename = f"plot{_saved_count}.svg"
     with open(filename, 'w', encoding='utf-8') as f:
         f.write(svg)
     return os.path.abspath(filename)
+
+
+# ---- safe mode (the web playground's sandbox) ------------------------------
+# The web IDE turns safe mode on when it may be reachable by other people:
+#     with safe_mode(time_limit=5): run(...)
+# While it is on, read_file/write_file and importing .bl files raise a normal,
+# catchable BranLang error, figures are never written to disk, and both engines
+# call limits().tick() on every loop iteration and function call, so a program
+# that runs too long stops with a LimitError. The CLI and REPL never turn it on.
+import time
+
+from common import LimitError
+
+
+def is_safe_mode():
+    """Whether the current run is in safe mode (no files, time limit)."""
+    return getattr(_local, 'limits', None) is not None
+
+
+def limits():
+    """The current run's Limits, or None outside safe mode. Engines read it once per run."""
+    return getattr(_local, 'limits', None)
+
+
+def blocked_message(what):
+    """Fixed error text for something safe mode turns off, e.g. blocked_message("read_file()")."""
+    return (f"{what} is turned off in the web playground (safe mode). "
+            "Run BranLang on your own computer to use files.")
+
+
+def time_limit_message(seconds):
+    unit = "second" if seconds == 1 else "seconds"
+    return f"The program took longer than {seconds:g} {unit} and was stopped."
+
+
+class Limits:
+    """Counts loop iterations and function calls, and checks the clock every CHECK_EVERY ticks."""
+    CHECK_EVERY = 1000
+
+    def __init__(self, time_limit):
+        self.time_limit = time_limit
+        self.deadline = time.monotonic() + time_limit
+        self.countdown = self.CHECK_EVERY
+
+    def tick(self):
+        self.countdown -= 1
+        if self.countdown <= 0:
+            self.countdown = self.CHECK_EVERY
+            if time.monotonic() > self.deadline:
+                raise LimitError(time_limit_message(self.time_limit))
+
+
+class safe_mode:
+    """with safe_mode(time_limit=5): run(...)  -> the run is sandboxed (see above)."""
+    def __init__(self, time_limit=5.0):
+        self.time_limit = time_limit
+
+    def __enter__(self):
+        self.previous = getattr(_local, 'limits', None)
+        _local.limits = Limits(self.time_limit)
+        return _local.limits
+
+    def __exit__(self, *exc):
+        _local.limits = self.previous
+        return False
+
+
+class LimitedOutput:
+    """A stdout replacement that keeps at most `limit` characters and drops the rest,
+    so a program that prints forever cannot fill the server's memory."""
+    def __init__(self, limit):
+        self.limit, self.parts, self.size, self.truncated = limit, [], 0, False
+
+    def write(self, text):
+        room = self.limit - self.size
+        if len(text) > room:
+            text, self.truncated = text[:max(room, 0)], True
+        if text:
+            self.parts.append(text)
+            self.size += len(text)
+        return len(text)
+
+    def flush(self):
+        pass
+
+    def getvalue(self):
+        text = "".join(self.parts)
+        if self.truncated:
+            if text and not text.endswith("\n"):
+                text += "\n"
+            text += (f"[Output cut off: the program printed more than {self.limit:,} characters, "
+                     "which is the most the web playground (safe mode) shows.]\n")
+        return text
