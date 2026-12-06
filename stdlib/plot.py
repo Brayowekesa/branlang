@@ -199,6 +199,8 @@ def build(ctx):
                 ok = _is_finite_number(y)
                 if not ok and first_problem is None:
                     first_problem = f"it returned {type_name(y)} '{y}' at x = {x:g}"
+            except stdlib.LimitError:
+                raise  # the web playground's time limit stops the program, it is not a bad point
             except Exception as e:  # a point the function can't handle: leave a gap
                 ok = False
                 if first_problem is None:
@@ -249,6 +251,11 @@ def build(ctx):
         if os.path.splitext(filename)[1].lower() != ".svg":
             raise Error(f"plot.save(): '{filename}' must end in .svg (plots are saved as SVG images).")
         svg = finished_svg("save")
+        if stdlib.is_safe_mode():  # web playground: no files, so show the plot instead
+            stdlib.emit_figure(svg)
+            print(f"Saving files is turned off in the web playground (safe mode), "
+                  f"so '{filename}' was not saved. The plot is shown instead.")
+            return
         try:
             stdlib.emit_figure(svg, filename)
         except OSError as e:

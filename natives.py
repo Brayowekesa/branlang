@@ -5,6 +5,7 @@
 #   is_callable(value) says whether call() can run value
 import math
 
+import stdlib
 from stdlib._complex import format_complex
 
 
@@ -55,6 +56,7 @@ def make_builtins(Error, call, is_callable):
         return args[0].pop()
 
     def _read_file(args):
+        if stdlib.is_safe_mode(): raise Error(stdlib.blocked_message("read_file()"))
         if len(args) != 1 or not isinstance(args[0], str): raise Error("read_file() takes one string argument: a filepath.")
         try:
             with open(args[0], 'r', encoding='utf-8') as f: return f.read()
@@ -62,6 +64,7 @@ def make_builtins(Error, call, is_callable):
         except Exception as e: raise Error(f"Error reading file '{args[0]}': {e}")
 
     def _write_file(args):
+        if stdlib.is_safe_mode(): raise Error(stdlib.blocked_message("write_file()"))
         if len(args) != 2 or not isinstance(args[0], str): raise Error("write_file() takes two arguments: a filepath and content.")
         try:
             with open(args[0], 'w', encoding='utf-8') as f: f.write(str(args[1]))

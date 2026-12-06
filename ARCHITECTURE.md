@@ -38,7 +38,8 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `branlang.py` | Command line: `run(source, engine)`, `python branlang.py [--ast] [file.bl]`. Without a file it starts the REPL. |
 | `repl.py` | Interactive prompt. It keeps state between inputs and prints the value of a bare expression. |
 | `app.py`, `templates/index.html` | Flask web IDE: `/run`, `/reference`, `/examples`, `/complete` (optional Gemini autocomplete). |
-| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, and every `examples/*.bl`. |
+| `sandbox.py` | Safe mode for the web IDE (section 7): `run_safely` (in-process, both engines) and `run_in_subprocess` (a limited worker process). |
+| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_safe_mode.py`, and every `examples/*.bl`. |
 | `examples/` | Engineering and math demos, also shown in the IDE's Examples menu. All of them must run without errors. |
 | `docs/` | Images and generated reports (for example `docs/TEST_RESULTS.md`). |
 
@@ -120,9 +121,40 @@ TCP/RTU, sensor data acquisition, PLC links, real-time monitoring, control simul
 ## 7. Security model (current state)
 
 - The CLI and REPL are trusted: the program runs with the user's permissions (`read_file`, `write_file`, `import "file.bl"`).
-- The web IDE runs code on the server **with the same permissions**. It is meant for local use (`python app.py`
-  on your own machine). It is **not safe for public hosting** until the sandbox milestone in the roadmap is done.
+  They never turn safe mode on.
+- **Full mode.** `python app.py` binds to `127.0.0.1` by default and then runs `/run` programs in the server process
+  with the same permissions as the CLI. This is for use on your own machine.
+- **Safe mode** (`sandbox.py`, `stdlib.safe_mode`). It is on whenever the IDE may be reachable by others:
+  `python app.py` with `BRANLANG_HOST` not a loopback address, or the app served any other way (`flask run`,
+  gunicorn, ...), where the bind address is unknown. `BRANLANG_SAFE_MODE=1`/`0` forces it on or off. In safe mode:
+  - `read_file`, `write_file` and `import "file.bl"` raise a normal, catchable BranLang error with fixed text
+    ("read_file() is turned off in the web playground (safe mode). ..."). Built-in modules (`import "math"`) work.
+    Figures are only captured for the page, never written: `plot.save` shows the chart and prints a note instead.
+  - **Time limit** (5 s, `BRANLANG_TIME_LIMIT`). `stdlib.safe_mode()` puts a `Limits` object in thread-local run
+    state, next to `capture_figures`. Each engine reads it once (`stdlib.limits()`, `None` outside safe mode) and
+    calls `tick()` on every loop iteration and function call: the VM on `LOOP` and on each frame push (`CALL`,
+    `call_method`), the AST interpreter in `visit_Loop`/`visit_For`/`visit_ForEach` and `BranFunction.__call__`.
+    `tick()` checks the clock every 1000 ticks and raises `LimitError` ("The program took longer than 5 seconds and
+    was stopped."). `LimitError` is a `BranError` that `try/catch` cannot catch, and `describe` prints it without a
+    line number, so both engines give identical text. `plot.func` re-raises it instead of skipping the point.
+  - **Worker process.** `/run` runs the program through `sandbox.run_in_subprocess`: a fresh Python process in an
+    empty temporary folder, with only a few harmless environment variables (no `GOOGLE_API_KEY`), a memory limit
+    (512 MB, `BRANLANG_MEMORY_LIMIT_MB`, via `RLIMIT_AS`) and a CPU limit (POSIX), and a hard kill after the time
+    limit plus 2 s. This also stops single operations the tick checks cannot interrupt (e.g. `10 ** 10 ** 9`).
+  - **Output limit** (100,000 characters, `BRANLANG_OUTPUT_LIMIT`): `stdlib.LimitedOutput` keeps the first part,
+    drops the rest and adds a note. Source code longer than 100,000 characters is refused.
+  - **Recursion**: both engines report "Maximum recursion depth exceeded." as a catchable error with a line number
+    (the VM's frame limit; the AST interpreter turns Python's `RecursionError` into the same error).
+  - `ask()` has no keyboard on the server: it gets empty input and raises "No more input available.".
+- What safe mode is **not**: an operating-system jail. The worker runs as the same OS user as the server, and is
+  limited by BranLang having no way to reach files, the network or Python internals from a program. Any new
+  built-in or module that touches files, the network or hardware **must** check `stdlib.is_safe_mode()` and raise
+  `ctx.Error(stdlib.blocked_message(...))`. For public hosting, also run the server as an unprivileged user (or in a
+  container), behind a reverse proxy that limits request rates; there is no limit yet on how many programs run at once.
+- The Flask debugger runs only with `FLASK_DEBUG=1`, and is refused on non-loopback addresses: it would let anyone run Python.
 - Secrets (`GOOGLE_API_KEY` for `/complete`) are read from `.env`, which is git-ignored and must never be committed.
+  `/complete` sends the key in a request header (never in the URL) and returns fixed error text, so the key cannot
+  appear in a response. `/complete` stays available in safe mode, so a public IDE with a key lets visitors spend its quota.
 
 ## 8. Running and testing
 

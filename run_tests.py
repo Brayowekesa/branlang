@@ -91,6 +91,19 @@ def run_reference_check():
     return False, "FAILED: reference/coverage check.\n" + result.stdout + result.stderr
 
 
+def run_safe_mode_check():
+    """tests/check_safe_mode.py: the web playground's safe mode (no files, time/output/recursion
+    limits) on both engines and through the web IDE. Returns (passed, details)."""
+    env = dict(os.environ, PYTHONIOENCODING='utf-8')
+    result = subprocess.run(
+        [sys.executable, str(TEST_DIR / 'check_safe_mode.py')],
+        capture_output=True, text=True, encoding='utf-8', cwd=ROOT_DIR, env=env, input="",
+    )
+    if result.returncode == 0:
+        return True, "PASSED"
+    return False, "FAILED: safe mode check.\n" + result.stdout + result.stderr
+
+
 def run_example(path, engine='vm'):
     """Runs an example program; it passes if it finishes without an error.
     It runs in a temporary folder so the charts it saves don't litter the repo."""
@@ -142,6 +155,14 @@ def run_tests(engine='vm'):
         print(details)
         failed_tests.append("check_reference")
 
+    print("--- Running: check_safe_mode.py ... ", end="")
+    passed, details = run_safe_mode_check()
+    print(details.split('\n')[0])
+    if passed:
+        passed_count += 1
+    else:
+        print(details)
+        failed_tests.append("check_safe_mode")
 
     # The example programs (examples/*.bl, also in the web IDE's menu) must run without errors.
     examples = sorted((ROOT_DIR / "examples").glob("*.bl"))
@@ -153,7 +174,7 @@ def run_tests(engine='vm'):
             passed_count += 1
         else:
             failed_tests.append(f"examples/{example.name}")
-    total = len(test_cases) + 1 + len(examples)  # + the reference check
+    total = len(test_cases) + 2 + len(examples)  # + the reference and safe mode checks
 
     print("\n" + "="*30)
     print(f"Test Summary: {passed_count}/{total} passed.")

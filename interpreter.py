@@ -38,9 +38,12 @@ class BranFunction(Callable):
         if len(self.declaration.params) != len(arguments): raise InterpreterError(f"Expected {len(self.declaration.params)} arguments but got {len(arguments)}.")
         for param, arg_val in zip(self.declaration.params, arguments):
             env.define(param.name, arg_val)
+        if interpreter._limits is not None: interpreter._limits.tick()  # safe mode: time limit
         try:
             interpreter.execute_block(self.declaration.body, env)
         except ReturnValue as ret: return ret.value
+        except RecursionError:  # same error as the VM's frame limit, so try/catch can handle it
+            raise InterpreterError("Maximum recursion depth exceeded.") from None
         return None
     def __repr__(self): return f"<fn {self.declaration.name_node.name}>"
 class BuiltInFunction(Callable):
@@ -61,6 +64,7 @@ class Interpreter:
         self._interactive_mode = stdin_text is None
         self._stdin_lines = stdin_text.splitlines() if stdin_text is not None else []
         self._stdin_index = 0
+        self._limits = stdlib.limits()  # safe mode (web playground): time limit, else None
         self._define_builtins()
     def _define_builtins(self):
         call = lambda fn, args: fn(self, args)  # hook for map/filter/reduce and stdlib modules
@@ -164,6 +168,7 @@ class Interpreter:
 
         if isinstance(iterable, list):
             for item in iterable:
+                if self._limits is not None: self._limits.tick()
                 try:
                     env = Environment(enclosing=self.globals)
                     env.define(node.var_name_node.name, item)
@@ -174,6 +179,7 @@ class Interpreter:
         elif isinstance(iterable, dict):
             # iterate over keys of the object
             for key in iterable.keys():
+                if self._limits is not None: self._limits.tick()
                 try:
                     env = Environment(enclosing=self.globals)
                     env.define(node.var_name_node.name, key)
@@ -190,6 +196,7 @@ class Interpreter:
         elif node.false_block: return self.visit(node.false_block)
     def visit_Loop(self, node):
         while self.visit(node.condition):
+            if self._limits is not None: self._limits.tick()
             try: self.visit(node.body)
             except ContinueException: continue
             except BreakException: break
@@ -198,6 +205,7 @@ class Interpreter:
         i = start
         # Create a new environment for each iteration to ensure proper scoping
         while (step > 0 and i <= end) or (step < 0 and i >= end):
+            if self._limits is not None: self._limits.tick()
             try:
                 env = Environment(enclosing=self.globals)
                 env.define(var_name, i)
@@ -247,6 +255,8 @@ class Interpreter:
         if filename in self._module_cache:
             env = self._module_cache[filename]
         else:
+            if stdlib.is_safe_mode():
+                raise InterpreterError(stdlib.blocked_message(f"Importing a file ('{filename}')"))
             try:
                 with open(filename, 'r', encoding='utf-8') as f: code = f.read()
             except FileNotFoundError: raise InterpreterError(f"Module not found: '{filename}'")

@@ -57,8 +57,8 @@ fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 - Freeze the Core language surface for the first versioned release; after this, syntax changes need a decision-log entry.
 
 ### M3. Safe web IDE
-- A sandbox mode for `/run`: no `read_file`/`write_file`/file imports, time and memory limits, output size limit.
-- Sandbox mode is the default whenever the IDE is not bound to localhost.
+- A sandbox mode for `/run`: no `read_file`/`write_file`/file imports, time and memory limits, output size limit — done (2026-12-06).
+- Sandbox mode is the default whenever the IDE is not bound to localhost — done (2026-12-06).
 - Only after this milestone may the IDE be hosted publicly.
 
 ### M4. Extension system and `branpkg`
