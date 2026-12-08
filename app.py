@@ -162,9 +162,11 @@ def run_code_safely(source, stdin_text):
 
 @app.route('/reference')
 def reference():
-    # Cheat sheet for the IDE's Quick Reference drawer.
+    # Cheat sheet for the IDE's Quick Reference drawer: built-ins and stdlib modules, then one
+    # section per bundled extension (from the "reference" entries in its extension.json).
+    import extensions
     from stdlib.reference import REFERENCE
-    return jsonify(REFERENCE)
+    return jsonify(REFERENCE + extensions.reference_sections())
 
 # ---- Examples menu -------------------------------------------------------
 # Each examples/<id>.bl starts with two comment lines: the title, then a one-line description.

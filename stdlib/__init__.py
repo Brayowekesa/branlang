@@ -49,12 +49,66 @@ class Module(dict):
 
 
 class ModuleContext:
-    def __init__(self, Error, call, is_callable):
+    """What build(ctx) gets. Extensions (extensions.py) also get extension_dir (their folder)
+    and safe_mode (whether the run is in the web playground's safe mode)."""
+    def __init__(self, Error, call, is_callable, extension_dir=None, safe_mode=None):
         self.Error, self.call, self.is_callable = Error, call, is_callable
+        self.extension_dir = extension_dir
+        self.safe_mode = is_safe_mode() if safe_mode is None else safe_mode
 
 
 def is_builtin_module(name):
     return name in MODULE_NAMES
+
+
+def is_module(name):
+    """Whether `import "name"` loads a module: a built-in one, or an extension (extensions.py).
+    In safe mode only bundled extensions count."""
+    if name in MODULE_NAMES:
+        return True
+    import extensions
+    return extensions.find_extension(name) is not None
+
+
+def load_module(name, Error, call, is_callable):
+    """The members of the built-in module or extension `name`. Both engines use this for
+    `import "name"`; problems are raised as Error(plain-English text)."""
+    if name in MODULE_NAMES:
+        return load(name, Error, call, is_callable)
+    import extensions
+    return extensions.load_extension(name, Error, call, is_callable)
+
+
+def looks_like_module_name(name):
+    """`import "name"` with a bare name (no .bl, no folder) means a module or an extension."""
+    import re
+    return re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", name) is not None
+
+
+def module_not_found_message(name):
+    """Error text for `import "name"` when there is nothing to load."""
+    message = f"Module not found: '{name}'"
+    if not looks_like_module_name(name):
+        return message
+    import extensions
+    found = list(MODULE_NAMES) + [n for n in extensions.available_names() if n not in MODULE_NAMES]
+    return (message + f". There is no built-in module or extension called '{name}'. "
+            "Available: " + ", ".join(found) + f". To import a BranLang file, write its name with .bl, "
+            f"like: import \"{name}.bl\"")
+
+
+def import_file_path(filename, Error):
+    """The path `import "filename"` reads a BranLang file from (both engines use this).
+    Bare names that are not files get the 'no module or extension' message; safe mode blocks files."""
+    if is_safe_mode():
+        if looks_like_module_name(filename):
+            raise Error(module_not_found_message(filename))
+        raise Error(blocked_message(f"Importing a file ('{filename}')"))
+    import extensions
+    path = extensions.find_library(filename)
+    if path is None:
+        raise Error(module_not_found_message(filename))
+    return path
 
 
 def load(name, Error, call, is_callable):

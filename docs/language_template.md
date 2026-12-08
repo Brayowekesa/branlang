@@ -985,11 +985,35 @@ show(stats.average([2, 4, 9]))
 
 Reading a member that a module does not have is an error that suggests the closest name.
 
+### Extensions: `import "name"`
+
+Extensions add more modules, for example for instruments or control systems. They are loaded the same way
+and work the same way as built-in modules. `import "name"` looks for a built-in module first, then for an
+extension that comes with BranLang (in the `extensions` folder), then for one you installed with
+`python branpkg.py install` (in `~/.branlang/extensions`). The `sensor` extension, a simulated sensor, comes
+with BranLang:
+
+```branlang
+import "sensor"
+mem probe = sensor.simulated("temperature", 7)
+show(sensor.read(probe), sensor.unit(probe))
+```
+```output
+21.88 C
+```
+
+An extension that uses files, the network or hardware is turned off in the web playground (safe mode), and
+importing it there is an error that `try`/`catch` can catch. `import "name"` with a name that is neither a
+module nor an extension is an error that lists the ones that are available. Writing and installing
+extensions is explained in [EXTENSIONS.md](EXTENSIONS.md); the bundled ones are listed in
+[Built-in functions and modules](#built-in-functions-and-modules).
+
 ### Your own files: `import "file.bl"`
 
 `import "file.bl"` runs another BranLang file and makes its variables, constants and functions available.
-The path is relative to the folder you run BranLang from. A file is only run once, however many times it
-is imported. For example, with this file saved as `shapes.bl`:
+The path is relative to the folder you run BranLang from; if the file is not there, BranLang also looks in
+`~/.branlang/libs` (where `python branpkg.py install file.bl` puts libraries). A file is only run once,
+however many times it is imported. For example, with this file saved as `shapes.bl`:
 
 <!-- check: file shapes.bl -->
 ```branlang

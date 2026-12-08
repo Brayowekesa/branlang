@@ -8,7 +8,8 @@
 #   {{CONTENTS}}   a table of contents built from the ## headings
 #   {{KEYWORDS}}   the reserved words, from KEYWORDS in lexer.py
 #   {{MODULES}}    the stdlib module names, from MODULE_NAMES in stdlib/__init__.py
-#   {{REFERENCE}}  every built-in and module member, from stdlib/reference.py and stdlib.ALIASES
+#   {{REFERENCE}}  every built-in and module member, from stdlib/reference.py and stdlib.ALIASES,
+#                  then the bundled extensions (extensions/<name>/extension.json "reference" and "aliases")
 #
 # tests/check_language_doc.py fails the test run when docs/LANGUAGE.md differs from what this
 # script would write, and tests/check_language_examples.py runs every ```branlang block in it.
@@ -20,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import extensions  # noqa: E402
 import stdlib  # noqa: E402
 from lexer import KEYWORDS  # noqa: E402
 from stdlib.reference import REFERENCE  # noqa: E402
@@ -85,11 +87,26 @@ def member_names(call):
     return match.groups() if match else (None, None)
 
 
+def all_aliases():
+    """module or extension -> {alias: original}: stdlib.ALIASES, then the bundled extensions' aliases."""
+    aliases = dict(stdlib.ALIASES)
+    for section in extension_sections():
+        aliases.setdefault(section["title"], section["aliases"])
+    return aliases
+
+
+def extension_sections():
+    """Cheat-sheet sections of the bundled extensions, each with its "aliases"."""
+    manifests = {info["name"]: info for info in extensions.list_extensions(include_user=False)}
+    return [dict(section, aliases=manifests[section["title"]]["aliases"])
+            for section in extensions.reference_sections(include_user=False)]
+
+
 def other_names(item):
-    """The entry's `aka` names, plus any alias from stdlib.ALIASES that the entry does not list."""
+    """The entry's `aka` names, plus any alias (stdlib.ALIASES or an extension's) the entry does not list."""
     names = list(item.get("aka", []))
     module, member = member_names(item["call"])
-    aliases = stdlib.ALIASES.get(module, {}) if module in stdlib.MODULE_NAMES else {}
+    aliases = all_aliases().get(module, {})
     original = aliases.get(member, member)
     group = [original] + [alias for alias, target in aliases.items() if target == original]
     listed = {member_names(name)[1] for name in names} | {member}
@@ -106,14 +123,17 @@ def reference():
     out.append("")
     out.append("| Module | Plain-English name | Also works |")
     out.append("| --- | --- | --- |")
-    for module in stdlib.MODULE_NAMES:
-        for alias, original in stdlib.ALIASES.get(module, {}).items():
+    aliases = all_aliases()
+    for module in list(stdlib.MODULE_NAMES) + [s["title"] for s in extension_sections()]:
+        for alias, original in aliases.get(module, {}).items():
             out.append(f"| `{module}` | `{module}.{alias}` | `{module}.{original}` |")
-    for section in REFERENCE:
+    for section in REFERENCE + extension_sections():
         out.append("")
-        out.append(f"### {section['title']}")
+        out.append(f"### {section['title']}" + (" (extension)" if section.get("extension") else ""))
         out.append("")
-        if section["import"]:
+        if section.get("extension"):
+            out.append(f"A bundled extension; load with `{section['import']}`. {section['description']}".rstrip())
+        elif section["import"]:
             out.append(f"Load with `{section['import']}`.")
         elif section["title"] == "Text":
             out.append("Methods of every string; no import needed.")

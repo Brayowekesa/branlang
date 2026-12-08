@@ -1,0 +1,16 @@
+{
+  "name": "sensor",
+  "version": "0.1.0",
+  "description": "A simulated sensor (temperature, pressure, humidity) with repeatable readings. The template for new extensions.",
+  "capabilities": [],
+  "requires": [],
+  "aliases": {"measure": "read"},
+  "reference": [
+    {"call": "sensor.simulated(kind, seed)", "about": "A simulated sensor: kind is \"temperature\", \"pressure\" or \"humidity\"; the same seed gives the same readings (seed is optional)."},
+    {"call": "sensor.read(device)", "about": "The device's next reading, a number rounded to 2 digits.", "aka": ["sensor.measure(device)"]},
+    {"call": "sensor.read_many(device, n)", "about": "The next n readings, as an array."},
+    {"call": "sensor.unit(device)", "about": "The unit of the device's readings, like \"C\" or \"kPa\"."},
+    {"call": "sensor.reset(device)", "about": "Start the device's readings again from the first one."},
+    {"call": "sensor.kinds", "about": "The kinds of simulated sensor: [\"temperature\", \"pressure\", \"humidity\"]."}
+  ]
+}

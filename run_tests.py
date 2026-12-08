@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent
 TEST_DIR = ROOT_DIR / "tests"
+EXTENSIONS_DIR = ROOT_DIR / "extensions"  # bundled extensions: extensions/<name>/tests and /examples
 
 def find_test_cases():
     """Finds all BranLang test files (*.bl) in the tests/ directory."""
@@ -16,15 +17,23 @@ def find_test_cases():
     test_files = sorted(TEST_DIR.glob("*.bl"))
     return [path.stem for path in test_files]
 
-def run_single_test(test_name, engine='vm'):
+def extension_folders():
+    """Bundled extension folders (extensions/<name>/; names starting with _ or . are skipped)."""
+    if not EXTENSIONS_DIR.is_dir():
+        return []
+    return [p for p in sorted(EXTENSIONS_DIR.iterdir())
+            if p.is_dir() and not p.name.startswith(("_", "."))]
+
+def run_single_test(test_name, engine='vm', test_dir=TEST_DIR, cwd=ROOT_DIR):
     """
-    Runs a single test case and compares its output/error to expected files.
-    Returns (passed: bool, details: str).
+    Runs a single test case (<test_dir>/<test_name>.bl) and compares its output/error to the
+    expected files next to it. Returns (passed: bool, details: str).
     """
-    source_file = TEST_DIR / f"{test_name}.bl"
-    input_file = TEST_DIR / f"{test_name}.in"
-    expected_out_file = TEST_DIR / f"{test_name}.out"
-    expected_err_file = TEST_DIR / f"{test_name}.err"
+    test_dir = Path(test_dir)
+    source_file = test_dir / f"{test_name}.bl"
+    input_file = test_dir / f"{test_name}.in"
+    expected_out_file = test_dir / f"{test_name}.out"
+    expected_err_file = test_dir / f"{test_name}.err"
 
     stdin_payload = input_file.read_text(encoding='utf-8') if input_file.exists() else None
     
@@ -36,8 +45,8 @@ def run_single_test(test_name, engine='vm'):
 
     result = subprocess.run(
         [sys.executable, str(ROOT_DIR / 'branlang.py'), f'--{engine}', str(source_file)],
-        capture_output=True, text=True, encoding='utf-8', input=stdin_payload, env=env,
-        cwd=ROOT_DIR,  # module imports and file I/O in tests resolve from the repo root
+        capture_output=True, text=True, encoding='utf-8', input=stdin_payload or "", env=env,
+        cwd=cwd,  # module imports and file I/O in tests resolve from here (the repo root for tests/)
     )
 
     # Normalize line endings for cross-platform compatibility
@@ -84,12 +93,14 @@ def run_single_test(test_name, engine='vm'):
 #                               (stdlib/reference.py) and used in some tests/*.bl file
 #   check_language_doc.py       docs/LANGUAGE.md matches what tools/gen_language_doc.py writes now
 #   check_language_examples.py  every example in docs/LANGUAGE.md runs on both engines
+#   check_extensions.py         extensions.py (manifests, search order, safe mode) and branpkg.py
 CHECKS = [
     ("check_reference.py", "reference/coverage check"),
     ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
     ("check_language_examples.py", "docs/LANGUAGE.md examples"),
     ("check_safe_mode.py", "safe mode check"),
     ("check_web_guard.py", "web IDE limits check"),
+    ("check_extensions.py", "extension system and branpkg check"),
 ]
 
 def run_check(script, description):
@@ -119,10 +130,15 @@ def run_example(path, engine='vm'):
         return False, f"FAILED (exit code {result.returncode})\n{result.stderr.strip()}"
     return True, "PASSED"
 
-def is_vm_only(test_name):
+def is_vm_only(test_name, test_dir=TEST_DIR):
     """Tests whose first line contains 'vm-only' use features the AST interpreter lacks."""
-    with open(TEST_DIR / f"{test_name}.bl", encoding='utf-8') as f:
+    with open(Path(test_dir) / f"{test_name}.bl", encoding='utf-8') as f:
         return 'vm-only' in f.readline()
+
+def golden_tests(test_dir, engine):
+    """[(test name, skipped for this engine), ...] for the *.bl files in test_dir."""
+    names = sorted(path.stem for path in Path(test_dir).glob("*.bl"))
+    return [(name, engine == 'ast' and is_vm_only(name, test_dir)) for name in names]
 
 def run_tests(engine='vm'):
     test_cases = find_test_cases()
@@ -157,17 +173,40 @@ def run_tests(engine='vm'):
             print(details)
             failed_tests.append(script[:-len(".py")])
 
+    # Bundled extensions: their golden tests (extensions/<name>/tests/*.bl, run from the extension's
+    # folder) follow the same rules as tests/, and their examples must run without errors.
+    extension_examples = []
+    extension_test_count = 0
+    for folder in extension_folders():
+        for test_name, skip in golden_tests(folder / "tests", engine):
+            label = f"extensions/{folder.name}/tests/{test_name}"
+            if skip:
+                print(f"--- Skipping VM-only test: {label}.bl")
+                continue
+            extension_test_count += 1
+            print(f"--- Running: {label}.bl ... ", end="")
+            passed, details = run_single_test(test_name, engine, test_dir=folder / "tests", cwd=folder)
+            print(details.split('\n')[0])
+            if passed:
+                passed_count += 1
+            else:
+                if '\n' in details:
+                    print(details)
+                failed_tests.append(label)
+        extension_examples += sorted((folder / "examples").glob("*.bl"))
+
     # The example programs (examples/*.bl, also in the web IDE's menu) must run without errors.
-    examples = sorted((ROOT_DIR / "examples").glob("*.bl"))
+    examples = sorted((ROOT_DIR / "examples").glob("*.bl")) + extension_examples
     for example in examples:
-        print(f"--- Running example: {example.name} ... ", end="")
+        name = example.relative_to(ROOT_DIR).as_posix() if example.parent.parent.parent == EXTENSIONS_DIR else example.name
+        print(f"--- Running example: {name} ... ", end="")
         passed, details = run_example(example, engine)
         print(details)
         if passed:
             passed_count += 1
         else:
-            failed_tests.append(f"examples/{example.name}")
-    total = len(test_cases) + len(CHECKS) + len(examples)
+            failed_tests.append(example.relative_to(ROOT_DIR).as_posix())
+    total = len(test_cases) + extension_test_count + len(CHECKS) + len(examples)
 
     print("\n" + "="*30)
     print(f"Test Summary: {passed_count}/{total} passed.")

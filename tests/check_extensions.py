@@ -1,0 +1,473 @@
+# tests/check_extensions.py - the extension system and branpkg (ARCHITECTURE.md section 6).
+# run_tests.py runs it as one extra test; run it alone with: python tests/check_extensions.py
+#
+# It checks, on both engines where a program runs:
+#   - manifest validation: each kind of broken extension.json gives its plain-English message
+#   - search order: stdlib modules, then bundled extensions, then $BRANLANG_HOME/extensions;
+#     stdlib names cannot be taken; folders starting with _ or . are ignored
+#   - loading: aliases, ctx.extension_dir / ctx.safe_mode, relative imports inside an extension,
+#     two extensions with same-named helper files, fixed text when extension.py fails, a missing
+#     Python package, an unknown import
+#   - safe mode: capabilities are blocked (in this process and in the sandbox worker process),
+#     BRANLANG_ALLOW_CAPABILITIES allows them, and user-folder extensions are never loaded
+#   - .bl libraries in $BRANLANG_HOME/libs
+#   - branpkg: install (folder, .bl, --force, refusals), list, info, remove, new, test
+# Everything uses a temporary BRANLANG_HOME, never the real ~/.branlang.
+import contextlib
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+TMP = Path(tempfile.mkdtemp(prefix="branlang_ext_check_"))
+HOME = TMP / "home"
+os.environ["BRANLANG_HOME"] = str(HOME)
+os.environ.pop("BRANLANG_ALLOW_CAPABILITIES", None)
+os.chdir(TMP)
+
+import branpkg  # noqa: E402
+import extensions  # noqa: E402
+import sandbox  # noqa: E402
+import stdlib  # noqa: E402
+from branlang import run  # noqa: E402
+from common import BranError  # noqa: E402
+
+ENGINES = ("vm", "ast")
+SAFE_OFF = "which is turned off in the web playground (safe mode)."
+# A bundled extension that needs hardware, made for this check only (removed at the end).
+CAPABILITY_EXT = extensions.BUNDLED_DIR / "zz_capability_check"
+
+failures = []
+CHECKS_RUN = [0]
+
+
+def check(name, condition, detail=""):
+    CHECKS_RUN[0] += 1
+    if not condition:
+        failures.append(f"{name}: {detail}")
+
+
+def make_extension(folder, manifest=None, code=None, files=None):
+    """Write an extension folder. manifest is a dict (written as JSON) or text."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    if manifest is None:
+        manifest = {"name": folder.name, "version": "0.1.0", "description": "A test extension."}
+    (folder / "extension.json").write_text(manifest if isinstance(manifest, str) else json.dumps(manifest),
+                                           encoding="utf-8")
+    if code is not None:
+        (folder / "extension.py").write_text(code, encoding="utf-8")
+    for name, text in (files or {}).items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8")
+    return folder
+
+
+def run_cli_like(source, engine):
+    """(output, error) where error is the text the CLI prints for an uncaught error, or None."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            run(source, stdin_text="", engine=engine)
+        except BranError:
+            pass
+    return out.getvalue(), (err.getvalue().strip() or None)
+
+
+def same_on_both(name, source, expected_output=None, expected_error=None, safe=False):
+    """Run on both engines (full mode, or safe mode in this process) and compare with the expectation."""
+    results = []
+    for engine in ENGINES:
+        if safe:
+            r = sandbox.run_safely(source, engine=engine)
+            result = (r["output"], r["error"])
+        else:
+            result = run_cli_like(source, engine)
+        results.append(result)
+        if expected_output is not None:
+            check(f"{engine} {name}", result[0] == expected_output, f"output {result[0]!r}, expected {expected_output!r}")
+        check(f"{engine} {name}", result[1] == expected_error, f"error {result[1]!r}, expected {expected_error!r}")
+    check(f"same on both engines: {name}", results[0] == results[1], repr(results))
+
+
+def pkg(*args):
+    """(exit code, output) of python branpkg.py <args>."""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+        code = branpkg.main(list(args))
+    return code, out.getvalue()
+
+
+SIMPLE_CODE = "def build(ctx):\n    return {'double': lambda args: args[0] * 2, 'answer': 42}\n"
+
+
+def main():
+    # ---- manifest validation -------------------------------------------------
+    bad = TMP / "bad"
+
+    def manifest_error(folder_name, manifest, code=SIMPLE_CODE, check_folder_name=True):
+        folder = bad / folder_name
+        shutil.rmtree(folder, ignore_errors=True)
+        make_extension(folder, manifest, code)
+        try:
+            extensions.read_manifest(folder, check_folder_name)
+        except extensions.ExtensionError as e:
+            return str(e)
+        return None
+
+    ok = {"name": "good", "version": "0.1.0", "description": "Fine.", "capabilities": ["hardware"],
+          "requires": ["pyserial:serial"], "aliases": {"twice": "double"},
+          "reference": [{"call": "good.double(x)", "about": "Twice x.", "aka": ["good.twice(x)"]}]}
+    check("a good manifest reads", manifest_error("good", ok) is None, manifest_error("good", ok))
+    manifest = extensions.read_manifest(bad / "good")
+    check("defaults filled in", manifest["capabilities"] == ["hardware"] and manifest["aliases"] == {"twice": "double"},
+          repr(manifest))
+    minimal = extensions.read_manifest(make_extension(bad / "minimal", {"name": "minimal", "version": "1.0"},
+                                                      SIMPLE_CODE))
+    check("optional fields default", minimal["capabilities"] == [] and minimal["requires"] == []
+          and minimal["reference"] == [] and minimal["description"] == "", repr(minimal))
+
+    def m(**changes):
+        data = dict(ok, **changes)
+        if "reference" not in changes:
+            data["reference"] = []  # the good entries are for "good.", not the new name
+        return {k: v for k, v in data.items() if v is not None}
+
+    J = "extension.json of the '{}' extension: "
+    cases = [
+        ("no manifest file", "nomanifest", None, "The 'nomanifest' extension has no extension.json file."),
+        ("invalid JSON", "badjson", '{"name": "badjson",\n  "version": }',
+         "extension.json of the 'badjson' extension is not valid JSON (line 2, column 14)."),
+        ("not an object", "notobject", "[1, 2]", "extension.json of the 'notobject' extension must be a JSON object {...}."),
+        ("missing name", "noname", m(name=None),
+         J.format("noname") + '"name" is missing. Add the extension\'s name, like: "name": "my_sensor"'),
+        ("invalid name", "Bad-Name", m(name="Bad-Name"),
+         J.format("Bad-Name") + "'Bad-Name' is not a valid extension name. Use small letters, digits and _, "
+         "starting with a letter, like: my_sensor"),
+        ("stdlib name", "math", m(name="math"),
+         J.format("math") + "'math' is the name of a built-in module, so an extension cannot use it."),
+        ("keyword name", "loop", m(name="loop"),
+         J.format("loop") + "'loop' is a BranLang keyword or built-in function, so an extension cannot use it."),
+        ("built-in name", "len", m(name="len"),
+         J.format("len") + "'len' is a BranLang keyword or built-in function, so an extension cannot use it."),
+        ("name differs from folder", "folder_a", m(name="folder_b"),
+         J.format("folder_a") + "\"name\" is 'folder_b', but the folder is called 'folder_a'. They must be the same."),
+        ("bad version", "badversion", m(name="badversion", version="soon"),
+         J.format("badversion") + '"version" must be a version number in quotes, like: "version": "0.1.0"'),
+        ("unknown capability", "badcap", m(name="badcap", capabilities=["internet"]),
+         J.format("badcap") + "unknown capability 'internet'. Capabilities are: files, network, hardware."),
+        ("capabilities not a list", "capstr", m(name="capstr", capabilities="hardware"),
+         J.format("capstr") + '"capabilities" must be a list, like: "capabilities": ["hardware"]'),
+        ("bad requirement", "badreq", m(name="badreq", requires=["py serial"]),
+         J.format("badreq") + "'py serial' in \"requires\" is not a package name. Use the pip name, or pip name:import "
+         "name, like: \"pyserial:serial\""),
+        ("bad alias", "badalias", m(name="badalias", aliases={"twice": 3}),
+         J.format("badalias") + "the alias 'twice' must map a name to a member name, like: \"measure\": \"read\""),
+        ("reference entry without about", "badref", m(name="badref", reference=[{"call": "badref.x()"}]),
+         J.format("badref") + 'reference entry 1 needs a "call" and an "about" (both text).'),
+        ("reference for another module", "otherref", m(name="otherref", reference=[{"call": "math.x()", "about": "."}]),
+         J.format("otherref") + "reference entry 1 ('math.x()') must start with 'otherref.'"),
+        ("no extension.py", "nocode", m(name="nocode"), "The 'nocode' extension has no extension.py file."),
+    ]
+    for name, folder, data, expected in cases:
+        if folder == "nomanifest":
+            (bad / folder).mkdir(parents=True, exist_ok=True)
+            try:
+                extensions.read_manifest(bad / folder)
+                got = None
+            except extensions.ExtensionError as e:
+                got = str(e)
+        else:
+            got = manifest_error(folder, data, code=None if folder == "nocode" else SIMPLE_CODE)
+        check(f"validation: {name}", got == expected, f"got {got!r}")
+    check("install sources may have another folder name",
+          manifest_error("some-repo", m(name="renamed"), check_folder_name=False) is None, "")
+
+    # ---- search order and loading --------------------------------------------
+    user_dir = extensions.user_extensions_dir()
+    check("user folder is under BRANLANG_HOME", user_dir == HOME / "extensions", str(user_dir))
+    make_extension(user_dir / "demo_ext", {
+        "name": "demo_ext", "version": "1.2.3", "description": "Demo.", "aliases": {"twice": "double"},
+        "reference": [{"call": "demo_ext.double(x)", "about": "Twice x.", "aka": ["demo_ext.twice(x)"]}]},
+        "from . import _helper\n\n"
+        "def build(ctx):\n"
+        "    import os\n"
+        "    return {'double': lambda args: args[0] * 2, 'helper': _helper.WHO,\n"
+        "            'folder': os.path.basename(ctx.extension_dir), 'safe': ctx.safe_mode}\n",
+        files={"_helper.py": "WHO = 'demo helper'\n"})
+    make_extension(user_dir / "other_ext", None,
+                   "from . import _helper\n\ndef build(ctx):\n    return {'helper': _helper.WHO}\n",
+                   files={"_helper.py": "WHO = 'other helper'\n"})
+    # A user extension called like a bundled one is hidden by it; one called like a stdlib module is broken.
+    make_extension(user_dir / "sensor", {"name": "sensor", "version": "9.9.9"}, SIMPLE_CODE)
+    make_extension(user_dir / "math", {"name": "math", "version": "1.0"}, SIMPLE_CODE)
+    make_extension(user_dir / "_private", {"name": "_private", "version": "1.0"}, SIMPLE_CODE)
+    make_extension(user_dir / ".hidden", {"name": "hidden", "version": "1.0"}, SIMPLE_CODE)
+
+    found = extensions.find_extension("demo_ext")
+    check("user extension found", found is not None and found["source"] == "user" and found["version"] == "1.2.3",
+          repr(found))
+    check("bundled wins over user", extensions.find_extension("sensor")["source"] == "bundled", "")
+    check("stdlib wins over everything", extensions.find_extension("math") is None, "")
+    listing = extensions.list_extensions()
+    names = [(i["name"], i["source"]) for i in listing]
+    check("list: bundled first", names[0] == ("sensor", "bundled") or names[0][1] == "bundled", repr(names))
+    check("list: _ and . folders ignored", not any(n in ("_private", "hidden", ".hidden") for n, _ in names), repr(names))
+    check("list: user sensor is shadowed",
+          any(i["name"] == "sensor" and i["source"] == "user" and i.get("shadowed") for i in listing), repr(names))
+    check("list: stdlib-named user folder is reported broken",
+          any(i["name"] == "math" and "built-in module" in i.get("error", "") for i in listing), repr(names))
+    check("available names", "demo_ext" in extensions.available_names() and "math" not in extensions.available_names(),
+          repr(extensions.available_names()))
+    check("safe mode only sees bundled", "demo_ext" not in extensions.available_names(include_user=False), "")
+
+    same_on_both("import a user extension",
+                 'import "demo_ext"\nshow(demo_ext.double(21), demo_ext.twice(4), demo_ext.helper)\n'
+                 'show(demo_ext.folder, demo_ext.safe)\nimport "other_ext"\nshow(other_ext.helper)',
+                 "42 8 demo helper\ndemo_ext false\nother helper\n")
+    same_on_both("missing member suggests a name", 'import "demo_ext"\nshow(demo_ext.dubble(1))', "",
+                 "BranLang Error (line 2): Module 'demo_ext' has no member 'dubble'. Did you mean 'double'?")
+    # Like a stdlib module, an extension is a constant: the same error as for `math = 5`.
+    same_on_both("the module is a constant", 'import "demo_ext"\ndemo_ext = 5', "",
+                 run_cli_like('import "math"\nmath = 5', "vm")[1].replace("math", "demo_ext"))
+    same_on_both("import math still loads stdlib", 'import "math"\nshow(math.sqrt(9))', "3.0\n")
+    same_on_both("import the bundled sensor", 'import "sensor"\nshow(sensor.unit(sensor.simulated("pressure")))',
+                 "kPa\n")
+
+    available = ", ".join(list(stdlib.MODULE_NAMES) + extensions.available_names())
+    same_on_both("unknown import", 'import "nosuch"', "",
+                 "BranLang Error (line 1): Module not found: 'nosuch'. There is no built-in module or extension "
+                 f"called 'nosuch'. Available: {available}. To import a BranLang file, write its name with .bl, "
+                 "like: import \"nosuch.bl\"")
+    same_on_both("unknown .bl import keeps its message", 'import "nosuch.bl"', "",
+                 "BranLang Error (line 1): Module not found: 'nosuch.bl'")
+    same_on_both("unknown import can be caught", 'try:\n    import "nosuch"\ncatch e:\n    show("caught")', "caught\n")
+
+    # Problems while loading become fixed BranLang text.
+    make_extension(user_dir / "crashes", None, "def build(ctx):\n    return {}['missing']\n")
+    same_on_both("build() raising a Python error", 'import "crashes"', "",
+                 "BranLang Error (line 1): The 'crashes' extension failed to load: its extension.py raised a Python "
+                 "KeyError. Check the extension with: python branpkg.py test crashes")
+    make_extension(user_dir / "syntaxbad", None, "def build(ctx)\n    return {}\n")
+    same_on_both("a syntax error in extension.py", 'import "syntaxbad"', "",
+                 "BranLang Error (line 1): The 'syntaxbad' extension failed to load: its extension.py raised a Python "
+                 "SyntaxError. Check the extension with: python branpkg.py test syntaxbad")
+    make_extension(user_dir / "nobuild", None, "x = 1\n")
+    same_on_both("no build()", 'import "nobuild"', "",
+                 "BranLang Error (line 1): The 'nobuild' extension failed to load: its extension.py has no build(ctx) "
+                 "function.")
+    make_extension(user_dir / "ctxerror", None, "def build(ctx):\n    raise ctx.Error('The device is not ready.')\n")
+    same_on_both("ctx.Error from build() is kept and catchable",
+                 'try:\n    import "ctxerror"\ncatch e:\n    show(e)', "The device is not ready.\n")
+    make_extension(user_dir / "badalias", {"name": "badalias", "version": "1.0", "aliases": {"b": "nothere"}},
+                   SIMPLE_CODE)
+    same_on_both("alias to a missing member", 'import "badalias"', "",
+                 "BranLang Error (line 1): The 'badalias' extension failed to load: its alias 'b' points to "
+                 "'nothere', which build(ctx) does not return.")
+    make_extension(user_dir / "broken_manifest", '{"name": "broken_manifest", "version": 1}', SIMPLE_CODE)
+    same_on_both("a broken manifest", 'import "broken_manifest"', "",
+                 "BranLang Error (line 1): extension.json of the 'broken_manifest' extension: \"version\" must be a "
+                 "version number in quotes, like: \"version\": \"0.1.0\"")
+
+    # A missing Python package: a clear pip message, before extension.py runs.
+    make_extension(user_dir / "needs_pkg", {"name": "needs_pkg", "version": "1.0",
+                                            "requires": ["branlang-no-such-package", "pyserial:branlang_no_serial"]},
+                   "raise RuntimeError('must not run')\n")
+    same_on_both("missing package", 'import "needs_pkg"', "",
+                 "BranLang Error (line 1): The 'needs_pkg' extension needs the Python package "
+                 "'branlang-no-such-package'. Install it with: pip install branlang-no-such-package")
+    check("requirement names", extensions.parse_requirement("pyserial:serial") == ("pyserial", "serial")
+          and extensions.parse_requirement("Py-Thing") == ("Py-Thing", "py_thing"), "")
+    check("missing requirements listed",
+          extensions.missing_requirements({"requires": ["json", "pyserial:branlang_no_serial"]})
+          == [("pyserial", "branlang_no_serial")], "")
+
+    # ---- .bl libraries in $BRANLANG_HOME/libs ------------------------------------
+    libs = extensions.user_libs_dir()
+    libs.mkdir(parents=True, exist_ok=True)
+    (libs / "check_lib.bl").write_text('mem LIB_NAME = "from libs"\nfn lib_double(x):\n    return x * 2\n',
+                                       encoding="utf-8")
+    same_on_both("a .bl library from BRANLANG_HOME/libs",
+                 'import "check_lib.bl"\nshow(LIB_NAME, lib_double(4))', "from libs 8\n")
+    (TMP / "check_lib.bl").write_text('mem LIB_NAME = "local file"\nfn lib_double(x):\n    return x\n',
+                                      encoding="utf-8")
+    same_on_both("a local file wins over the library", 'import "check_lib.bl"\nshow(LIB_NAME)', "local file\n")
+    (TMP / "check_lib.bl").unlink()
+
+    # ---- safe mode ----------------------------------------------------------------
+    same_on_both("safe mode: user extensions are not loaded", 'import "demo_ext"', "",
+                 "BranLang Error (line 1): Module not found: 'demo_ext'. There is no built-in module or extension "
+                 "called 'demo_ext'. Available: " + ", ".join(list(stdlib.MODULE_NAMES)
+                                                             + extensions.available_names(include_user=False))
+                 + ". To import a BranLang file, write its name with .bl, like: import \"demo_ext.bl\"", safe=True)
+    same_on_both("safe mode: libraries are not loaded", 'import "check_lib.bl"', "",
+                 "BranLang Error (line 1): Importing a file ('check_lib.bl') is turned off in the web playground "
+                 "(safe mode). Run BranLang on your own computer to use files.", safe=True)
+    same_on_both("safe mode: bundled extension without capabilities loads",
+                 'import "sensor"\nshow(sensor.read(sensor.simulated("temperature", 7)))', "21.88\n", safe=True)
+
+    make_extension(CAPABILITY_EXT, {"name": CAPABILITY_EXT.name, "version": "1.0", "capabilities": ["hardware", "network"]},
+                   "def build(ctx):\n    return {'safe': ctx.safe_mode}\n")
+    try:
+        cap = CAPABILITY_EXT.name
+        blocked = (f"The '{cap}' extension uses hardware and network, which are turned off in the web "
+                   "playground (safe mode).")
+        same_on_both("safe mode: capabilities blocked", f'import "{cap}"', "",
+                     f"BranLang Error (line 1): {blocked}", safe=True)
+        same_on_both("safe mode: the block can be caught",
+                     f'try:\n    import "{cap}"\ncatch e:\n    show(e)', blocked + "\n", safe=True)
+        same_on_both("full mode: capabilities allowed", f'import "{cap}"\nshow({cap}.safe)', "false\n")
+        os.environ["BRANLANG_ALLOW_CAPABILITIES"] = "hardware"
+        same_on_both("safe mode: one capability allowed is not enough", f'import "{cap}"', "",
+                     f"BranLang Error (line 1): The '{cap}' extension uses network, {SAFE_OFF}", safe=True)
+        os.environ["BRANLANG_ALLOW_CAPABILITIES"] = "hardware, network"
+        same_on_both("safe mode: allowed capabilities", f'import "{cap}"\nshow({cap}.safe)', "true\n", safe=True)
+
+        # The same through the sandbox's worker process (what the web IDE uses).
+        os.environ.pop("BRANLANG_ALLOW_CAPABILITIES")
+        for engine in ENGINES:
+            result = sandbox.run_in_subprocess(f'show("start")\nimport "{cap}"', engine=engine)
+            check(f"worker {engine}: capabilities blocked",
+                  result["error"] == f"BranLang Error (line 2): {blocked}" and result["output"] == "start\n",
+                  repr(result))
+            result = sandbox.run_in_subprocess('import "demo_ext"', engine=engine)
+            check(f"worker {engine}: user extensions not loaded",
+                  not result["ok"] and "Module not found: 'demo_ext'" in result["error"], repr(result))
+            result = sandbox.run_in_subprocess('import "sensor"\nshow(sensor.kinds)', engine=engine)
+            check(f"worker {engine}: bundled extension works",
+                  result["ok"] and result["output"] == "['temperature', 'pressure', 'humidity']\n", repr(result))
+        os.environ["BRANLANG_ALLOW_CAPABILITIES"] = "network,hardware"
+        result = sandbox.run_in_subprocess(f'import "{cap}"\nshow({cap}.safe)')
+        check("worker: BRANLANG_ALLOW_CAPABILITIES reaches the worker", result["ok"] and result["output"] == "true\n",
+              repr(result))
+        os.environ.pop("BRANLANG_ALLOW_CAPABILITIES")
+    finally:
+        shutil.rmtree(CAPABILITY_EXT, ignore_errors=True)
+        os.environ.pop("BRANLANG_ALLOW_CAPABILITIES", None)
+    check("safe mode is off again", not stdlib.is_safe_mode(), "")
+
+    # ---- branpkg ---------------------------------------------------------------------
+    shutil.rmtree(HOME)
+    code, out = pkg("--help")
+    check("branpkg --help", code == 0 and "install" in out and "remove" in out, out)
+    code, out = pkg("frobnicate")
+    check("branpkg unknown command", code == 1 and "Unknown command 'frobnicate'" in out, out)
+
+    code, out = pkg("new", "thermo", "--dir", str(TMP / "work"))
+    new_dir = TMP / "work" / "thermo"
+    check("new: creates the folder", code == 0 and (new_dir / "extension.py").is_file(), out)
+    new_manifest = extensions.read_manifest(new_dir)
+    check("new: renamed", new_manifest["name"] == "thermo"
+          and all(e["call"].startswith("thermo.") for e in new_manifest["reference"])
+          and (new_dir / "tests" / "thermo.bl").is_file()
+          and 'import "thermo"' in (new_dir / "tests" / "thermo.bl").read_text(encoding="utf-8"), repr(new_manifest))
+    code, out = pkg("new", "thermo", "--dir", str(TMP / "work"))
+    check("new: refuses an existing folder", code == 1 and "already exists" in out, out)
+    code, out = pkg("new", "plot")
+    check("new: refuses a stdlib name", code == 1 and "built-in module" in out, out)
+    code, out = pkg("new", "sensor")
+    check("new: refuses a bundled name", code == 1 and "comes with BranLang" in out, out)
+    code, out = pkg("new", "Bad Name")
+    check("new: refuses an invalid name", code == 1 and "not a valid extension name" in out, out)
+
+    code, out = pkg("test", str(new_dir))
+    check("test: the new extension passes on both engines", code == 0 and "thermo: 6/6 passed." in out, out)
+    code, out = pkg("test", "sensor")
+    check("test: the bundled template passes", code == 0 and "sensor: 6/6 passed." in out, out)
+    broken_test = new_dir / "tests" / "broken.bl"
+    broken_test.write_text('import "thermo"\nshow(1)\n', encoding="utf-8")
+    (new_dir / "tests" / "broken.out").write_text("2\n", encoding="utf-8")
+    code, out = pkg("test", str(new_dir))
+    check("test: a failing test fails", code == 1 and "STDOUT mismatch" in out, out)
+    broken_test.unlink()
+    (new_dir / "tests" / "broken.out").unlink()
+
+    code, out = pkg("install", str(new_dir))
+    installed = HOME / "extensions" / "thermo"
+    check("install: copies the folder", code == 0 and (installed / "extension.json").is_file(), out)
+    same_on_both("install: the installed extension imports",
+                 'import "thermo"\nshow(thermo.read(thermo.simulated("temperature", 7)))', "21.88\n")
+    code, out = pkg("install", str(new_dir))
+    check("install: refuses to overwrite", code == 1 and "already installed" in out and "--force" in out, out)
+    code, out = pkg("install", str(new_dir), "--force")
+    check("install: --force replaces", code == 0 and installed.is_dir(), out)
+
+    renamed_source = TMP / "work" / "thermo-repo"
+    shutil.copytree(new_dir, renamed_source)
+    code, out = pkg("install", str(renamed_source), "--force")
+    check("install: a folder with another name installs under the manifest name", code == 0 and installed.is_dir(), out)
+
+    stdlib_named = make_extension(TMP / "work" / "stats", {"name": "stats", "version": "1.0"}, SIMPLE_CODE)
+    code, out = pkg("install", str(stdlib_named))
+    check("install: refuses a stdlib name", code == 1 and "built-in module" in out
+          and not (HOME / "extensions" / "stats").exists(), out)
+    bundled_copy = TMP / "work" / "sensor"
+    shutil.copytree(extensions.BUNDLED_DIR / "sensor", bundled_copy)
+    code, out = pkg("install", str(bundled_copy))
+    check("install: refuses a bundled name", code == 1 and "comes with BranLang" in out, out)
+    needs = make_extension(TMP / "work" / "needs_pkg", {"name": "needs_pkg", "version": "1.0",
+                                                         "capabilities": ["hardware"],
+                                                         "requires": ["branlang-no-such-package"]}, SIMPLE_CODE)
+    code, out = pkg("install", str(needs))
+    check("install: prints the pip command for missing packages",
+          code == 0 and "pip install branlang-no-such-package" in out and "hardware" in out, out)
+    if hasattr(os, "symlink"):
+        linked = make_extension(TMP / "work" / "linked", None, SIMPLE_CODE)
+        try:
+            os.symlink(TMP / "home", linked / "elsewhere")
+            code, out = pkg("install", str(linked))
+            check("install: refuses symbolic links", code == 1 and "symbolic link" in out, out)
+        except OSError:
+            pass  # no permission to make links here (Windows)
+    code, out = pkg("install", "ftp://example.com/x.git")
+    check("install: only https and git@ URLs", code == 1 and "Only https:// and git@" in out, out)
+    code, out = pkg("install", str(TMP / "work" / "does_not_exist"))
+    check("install: a missing folder", code == 1 and "There is no folder" in out, out)
+
+    lib = TMP / "work" / "shapes_lib.bl"
+    lib.write_text("fn square(x):\n    return x * x\n", encoding="utf-8")
+    code, out = pkg("install", str(lib))
+    check("install: a .bl library", code == 0 and (HOME / "libs" / "shapes_lib.bl").is_file(), out)
+    same_on_both("install: the library imports", 'import "shapes_lib.bl"\nshow(square(5))', "25\n")
+    code, out = pkg("install", str(lib))
+    check("install: refuses to overwrite a library", code == 1 and "--force" in out, out)
+
+    code, out = pkg("list")
+    check("list", code == 0 and "sensor" in out and "thermo" in out and "needs_pkg" in out
+          and "shapes_lib.bl" in out and "hardware" in out, out)
+    code, out = pkg("info", "thermo")
+    check("info", code == 0 and "thermo 0.1.0 (user)" in out and "thermo.read(device)" in out, out)
+    code, out = pkg("info", "nothing_here")
+    check("info: unknown name", code == 1 and "There is no extension called 'nothing_here'" in out, out)
+
+    code, out = pkg("remove", "sensor")
+    check("remove: refuses a bundled extension", code == 1 and "cannot be removed" in out, out)
+    code, out = pkg("remove", "thermo")
+    check("remove: an extension", code == 0 and not installed.exists(), out)
+    code, out = pkg("remove", "thermo")
+    check("remove: not installed", code == 1 and "No extension called 'thermo' is installed." in out, out)
+    code, out = pkg("remove", "shapes_lib.bl")
+    check("remove: a library", code == 0 and not (HOME / "libs" / "shapes_lib.bl").exists(), out)
+    code, out = pkg("remove", "../outside")
+    check("remove: refuses paths", code == 1 and "not an extension name" in out, out)
+
+
+try:
+    main()
+finally:
+    os.chdir(ROOT)
+    shutil.rmtree(TMP, ignore_errors=True)
+    shutil.rmtree(CAPABILITY_EXT, ignore_errors=True)
+
+if failures:
+    print(f"Extension check failed ({len(failures)} problems):")
+    for failure in failures:
+        print("  -", failure)
+    sys.exit(1)
+print(f"Extension check passed ({CHECKS_RUN[0]} checks).")

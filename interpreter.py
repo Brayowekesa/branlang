@@ -249,8 +249,8 @@ class Interpreter:
     def visit_ContinueNode(self, node): raise ContinueException()
     def visit_ImportNode(self, node):
         filename = node.filename
-        if stdlib.is_builtin_module(filename):  # import "math": one global object named math
-            members = stdlib.load(filename, InterpreterError, *self._hooks)
+        if stdlib.is_module(filename):  # import "math" or an extension: one global object named math
+            members = stdlib.load_module(filename, InterpreterError, *self._hooks)
             module = stdlib.Module(filename, {key: BuiltInFunction(f"{filename}.{key}", value) if callable(value) else value
                                               for key, value in members.items()})
             self.globals.define(filename, module, is_constant=True)
@@ -258,10 +258,9 @@ class Interpreter:
         if filename in self._module_cache:
             env = self._module_cache[filename]
         else:
-            if stdlib.is_safe_mode():
-                raise InterpreterError(stdlib.blocked_message(f"Importing a file ('{filename}')"))
+            path = stdlib.import_file_path(filename, InterpreterError)  # also $BRANLANG_HOME/libs
             try:
-                with open(filename, 'r', encoding='utf-8') as f: code = f.read()
+                with open(path, 'r', encoding='utf-8') as f: code = f.read()
             except FileNotFoundError: raise InterpreterError(f"Module not found: '{filename}'")
             
             module_interpreter = Interpreter()
