@@ -72,7 +72,7 @@ fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
   with no rights ([DEPLOY.md](DEPLOY.md)).
 - Only after this milestone may the IDE be hosted publicly. M3 is done: hosting is allowed by following DEPLOY.md.
 
-### M4. Extension system and `branpkg` (next)
+### M4. Extension system and `branpkg` — done (v0.3.0)
 - One registry for extensions (an `extensions/` folder plus installed packages), loaded with `import "name"`
   through the same `build(ctx)` contract as stdlib — done (2026-12-08). `extensions.py` searches stdlib, then
   `extensions/<name>/`, then `$BRANLANG_HOME/extensions/<name>/`; the manifest is `extension.json`
@@ -84,12 +84,12 @@ fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 - A template extension with a simulated backend and tests, to copy when writing new ones — done (2026-12-08):
   `extensions/sensor/`, copied by `python branpkg.py new <name>`.
 
-### M5. BranLang Engineering, first extensions (built on M4)
+### M5. BranLang Engineering, first extensions (next; `control` done in v0.3.0)
 Each extension ships with a simulator, tests that run in CI without hardware, and an example.
 1. `daq`: reading and logging sensor data from files, simulated sources and serial devices.
 2. `serial`: serial/USB instruments (pyserial), SCPI-style commands.
 3. `modbus`: Modbus TCP and RTU client (read and write registers and coils).
-4. `control`: control-system simulation (transfer functions, PID, step response) and plots. Pure computation,
+4. `control` — done (v0.3.0): control-system simulation (transfer functions, PID, step response) and plots. Pure computation,
    so it can start in parallel with M4.
 5. `monitor`: live charts of streaming values in the web IDE.
 6. Later: PLC links, IoT protocols (MQTT), as separate extensions.

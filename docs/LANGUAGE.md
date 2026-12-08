@@ -79,6 +79,7 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [plot](#plot)
   - [eng](#eng)
   - [Gen Z mode](#gen-z-mode)
+  - [control (extension)](#control-extension)
   - [sensor (extension)](#sensor-extension)
 
 ## Running a program
@@ -1193,6 +1194,16 @@ examples use the plain-English one.
 | `eng` | `eng.avogadro` | `eng.N_A` |
 | `eng` | `eng.electron_charge` | `eng.e_charge` |
 | `eng` | `eng.gas_constant` | `eng.R` |
+| `control` | `control.transfer_function` | `control.tf` |
+| `control` | `control.closed_loop` | `control.feedback` |
+| `control` | `control.step_response` | `control.step` |
+| `control` | `control.impulse_response` | `control.impulse` |
+| `control` | `control.simulate` | `control.response` |
+| `control` | `control.frequency_response` | `control.bode` |
+| `control` | `control.stable` | `control.is_stable` |
+| `control` | `control.steady_state_gain` | `control.dc_gain` |
+| `control` | `control.step_summary` | `control.step_info` |
+| `control` | `control.pid_controller` | `control.pid` |
 | `sensor` | `sensor.measure` | `sensor.read` |
 
 ### Built-ins
@@ -1405,6 +1416,40 @@ Load with `import "genz"`.
 | --- | --- | --- |
 | `genz.rate(score)` | Turn a 0-10 score into a verdict: "absolute W", "mid", "L", ... |  |
 | `genz.hype()` | A random bit of hype. Importing genz also makes error messages playful. |  |
+
+### control (extension)
+
+A bundled extension; load with `import "control"`. Control systems: transfer functions, block diagrams, step and impulse responses, PID controllers, poles, stability and Bode plots. Pure computation.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `control.transfer_function(num, den)` | A system G(s) = num(s) / den(s) from coefficient arrays, highest power first: control.tf([1], [1, 2, 1]) is 1 / (s^2 + 2s + 1). Short name: control.tf. | `control.tf` |
+| `control.tf(num, den)` | Short name for control.transfer_function. The result is an object {num, den, text}. | `control.transfer_function` |
+| `control.first_order(k, tau)` | The first-order system k / (tau s + 1). |  |
+| `control.second_order(wn, zeta, k)` | The second-order system k wn^2 / (s^2 + 2 zeta wn s + wn^2); k is optional (default 1). |  |
+| `control.describe(sys)` | The system as readable text, e.g. "1 / (s^2 + 2s + 1)". |  |
+| `control.series(a, b)` | Two (or more) systems one after the other: a * b. |  |
+| `control.parallel(a, b)` | Two (or more) systems whose outputs are added: a + b. |  |
+| `control.closed_loop(g, h)` | Negative feedback g / (1 + g h); h is optional (default 1, unity feedback). A third argument 1 gives positive feedback. Short name: control.feedback. | `control.feedback` |
+| `control.feedback(g, h, sign)` | Short name for control.closed_loop. | `control.closed_loop` |
+| `control.pid(kp, ki, kd, N)` | A PID controller kp + ki/s + kd s; with N (optional) the derivative is filtered, kd N s / (s + N), so it can be simulated. Also control.pid_controller. | `control.pid_controller` |
+| `control.pid_controller(kp, ki, kd, N)` | Plain name for control.pid. | `control.pid` |
+| `control.poles(sys)` | The poles (roots of the denominator), largest real part first; complex ones as complex numbers. |  |
+| `control.zeros(sys)` | The zeros (roots of the numerator). |  |
+| `control.stable(sys)` | true when every pole has a negative real part. Also control.is_stable. | `control.is_stable` |
+| `control.is_stable(sys)` | Short name for control.stable. | `control.stable` |
+| `control.steady_state_gain(sys)` | The DC gain G(0): where a stable system's step response settles. Also control.dc_gain. | `control.dc_gain` |
+| `control.dc_gain(sys)` | Short name for control.steady_state_gain. | `control.steady_state_gain` |
+| `control.step_response(sys, t_end, steps)` | Response to a unit step from t = 0 to t_end; gives {t, y} with steps + 1 points (steps is optional, default 500). Also control.step. | `control.step` |
+| `control.step(sys, t_end, steps)` | Short name for control.step_response. | `control.step_response` |
+| `control.impulse_response(sys, t_end, steps)` | Response to a unit impulse; gives {t, y}. Also control.impulse. | `control.impulse` |
+| `control.impulse(sys, t_end, steps)` | Short name for control.impulse_response. | `control.impulse_response` |
+| `control.simulate(sys, input, t_end, steps)` | Response to any input: a function of t, a number, or an array of values; gives {t, u, y}. Also control.response. | `control.response` |
+| `control.response(sys, input, t_end, steps)` | Short name for control.simulate. | `control.simulate` |
+| `control.step_summary(result)` | Rise time (10-90%), settling time (2% band), overshoot (%), peak, peak time and final value of a step result. Also control.step_info. | `control.step_info` |
+| `control.step_info(result)` | Short name for control.step_summary. | `control.step_summary` |
+| `control.frequency_response(sys, w_min, w_max, points)` | Bode data from w_min to w_max rad/s (log spaced, points optional, default 200); gives {w, magnitude_db, phase_deg}. Also control.bode. | `control.bode` |
+| `control.bode(sys, w_min, w_max, points)` | Short name for control.frequency_response. | `control.frequency_response` |
 
 ### sensor (extension)
 
