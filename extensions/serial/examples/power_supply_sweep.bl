@@ -1,0 +1,33 @@
+// Power supply sweep
+// Step a (simulated) power supply from 0 to 10 V into a 10 ohm load and watch it hit its current limit.
+import "serial"
+import "plot"
+
+mem psu = serial.connect("sim:power_supply")
+show("Connected to: {serial.identify(psu)}")
+
+serial.write(psu, "*RST")
+serial.write(psu, "CURR 0.6")     // current limit: 0.6 A
+serial.write(psu, "OUTP ON")
+
+mem set_volts = []
+mem amps = []
+for v from 0 to 10:
+    serial.write(psu, "VOLT {v}")
+    mem measured_v = serial.ask_number(psu, "MEAS:VOLT?")
+    mem measured_a = serial.ask_number(psu, "MEAS:CURR?")
+    push(set_volts, v)
+    push(amps, measured_a)
+    mem mode = "constant voltage"
+    when measured_v < v - 0.1:
+        mode = "constant current (limit reached)"
+    show("set {v} V -> {round(measured_v, 3)} V, {round(measured_a, 3)} A, {mode}")
+
+serial.write(psu, "OUTP OFF")
+serial.close(psu)
+
+plot.line(set_volts, amps, "load current")
+plot.name("Power supply sweep into 10 ohm")
+plot.xlabel("set voltage (V)")
+plot.ylabel("current (A)")
+plot.show()

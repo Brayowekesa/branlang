@@ -1,0 +1,36 @@
+// The serial extension: a simulated bench power supply with a 10 ohm load.
+import "serial"
+
+mem psu = serial.connect("sim:power_supply", {"seed": 2})
+show(psu.kind)
+show(serial.identify(psu))
+
+// Settings: output voltage and current limit. The output starts off.
+serial.write(psu, "VOLT 5")
+serial.send(psu, "CURR 0.5")
+show(serial.ask_number(psu, "VOLT?"), serial.ask_number(psu, "CURR?"), serial.ask_number(psu, "OUTP?"))
+show(serial.ask_number(psu, "MEAS:VOLT?"))
+
+// With the output on, the load draws 5 V / 10 ohm = 0.5 A.
+serial.write(psu, "OUTP ON")
+show(serial.ask_number(psu, "OUTP?"))
+show(round(serial.ask_number(psu, "MEAS:VOLT?"), 3), round(serial.ask_number(psu, "MEAS:CURR?"), 3))
+
+// Above the current limit the supply holds the current and lowers the voltage.
+serial.write(psu, "VOLT 12")
+show(round(serial.ask_number(psu, "MEAS:VOLT?"), 2), round(serial.ask_number(psu, "MEAS:CURR?"), 3))
+
+// Bad settings are refused and reported by SYST:ERR?.
+serial.write(psu, "VOLT 99")
+serial.write(psu, "VOLT five")
+serial.write(psu, "CURR")
+serial.write(psu, "OUTP MAYBE")
+for i from 1 to 5:
+    show(serial.ask(psu, "SYST:ERR?"))
+show(serial.ask_number(psu, "VOLT?"))
+
+serial.write(psu, "OUTP OFF")
+show(serial.ask_number(psu, "MEAS:CURR?"))
+serial.write(psu, "*RST")
+show(serial.ask_number(psu, "VOLT?"), serial.ask_number(psu, "OUTP?"))
+serial.close(psu)

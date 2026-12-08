@@ -1,0 +1,4 @@
+import "serial"
+mem dmm = serial.connect("sim:multimeter")
+serial.close(dmm)
+show(serial.ask_number(dmm, "MEAS:VOLT:DC?"))

@@ -1,0 +1,32 @@
+{
+  "name": "modbus",
+  "version": "0.1.0",
+  "description": "A Modbus TCP and RTU client: read and write holding registers, input registers, coils and discrete inputs on PLCs and instruments. Includes a simulated water tank to practise on.",
+  "capabilities": ["network", "hardware"],
+  "requires": [],
+  "aliases": {
+    "disconnect": "close",
+    "read_holding": "read_registers",
+    "read_input_registers": "read_inputs",
+    "read_discrete_inputs": "read_discrete",
+    "write_holding": "write_register",
+    "address": "address_of"
+  },
+  "reference": [
+    {"call": "modbus.connect(target, options)", "about": "Connect to a device: \"sim\" (the simulated tank), \"192.168.0.10\", \"host:port\" or \"tcp://host:port\" (Modbus TCP, port 502 by default), or \"rtu:COM3\" / \"rtu:/dev/ttyUSB0\" (Modbus RTU, needs pyserial). options is optional: {\"unit\": 1, \"timeout\": 1, \"baud\": 9600, \"parity\": \"N\"}. Gives a device object."},
+    {"call": "modbus.close(device)", "about": "Close the connection. Using the device afterwards is an error; closing twice does nothing.", "aka": ["modbus.disconnect(device)"]},
+    {"call": "modbus.read_registers(device, address, count)", "about": "Read count holding registers (read/write, function code 3) from a 0-based address; gives an array of numbers 0 to 65535. count is optional (default 1).", "aka": ["modbus.read_holding(device, address, count)"]},
+    {"call": "modbus.read_inputs(device, address, count)", "about": "Read count input registers (read only, function code 4), like measurements; gives an array of numbers.", "aka": ["modbus.read_input_registers(device, address, count)"]},
+    {"call": "modbus.read_coils(device, address, count)", "about": "Read count coils (on/off outputs, function code 1); gives an array of true/false."},
+    {"call": "modbus.read_discrete(device, address, count)", "about": "Read count discrete inputs (on/off inputs such as switches, function code 2); gives an array of true/false.", "aka": ["modbus.read_discrete_inputs(device, address, count)"]},
+    {"call": "modbus.write_register(device, address, value)", "about": "Write one holding register (function code 6). value is a whole number from 0 to 65535 (-32768 to -1 are sent as 16-bit signed).", "aka": ["modbus.write_holding(device, address, value)"]},
+    {"call": "modbus.write_registers(device, address, values)", "about": "Write an array of holding registers starting at address (function code 16)."},
+    {"call": "modbus.write_coil(device, address, on)", "about": "Switch one coil on (true) or off (false) (function code 5)."},
+    {"call": "modbus.write_coils(device, address, values)", "about": "Write an array of true/false coils starting at address (function code 15)."},
+    {"call": "modbus.step(device, seconds)", "about": "Simulated device only: let the simulated tank run for some seconds (default 1); gives the simulated time in seconds."},
+    {"call": "modbus.to_float(registers, order)", "about": "A 32-bit float from two registers, like modbus.to_float([16936, 0]) is 42.0. order is \"big\" (high word first, the default) or \"little\"."},
+    {"call": "modbus.from_float(x, order)", "about": "The two registers that hold x as a 32-bit float: modbus.from_float(42) is [16936, 0]."},
+    {"call": "modbus.to_signed(value)", "about": "A register value read as a signed 16-bit number: 65535 is -1. Also works on an array."},
+    {"call": "modbus.address_of(number)", "about": "The 0-based address for a register number in PLC style: 40001 gives 0, 30010 gives 9, 10001 gives 0, 1 gives 0.", "aka": ["modbus.address(number)"]}
+  ]
+}

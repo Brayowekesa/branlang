@@ -2,6 +2,30 @@
 
 Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
+## v0.4.0 (2026-12-08), hardware extensions: daq, serial and modbus
+
+Roadmap M5 items 1–3. The core language is unchanged. Each extension has a simulator, so everything works and is
+tested with no hardware attached; real devices need only a port or address (and `pip install pyserial` for
+serial lines). All three are turned off in the web IDE's safe mode, as they use files, the network or hardware.
+
+**`daq`** (data acquisition): simulated signals (sine, square, ramp, step, noise, temperature), recording one or
+several channels from signals or any BranLang function (so `sensor`, `serial` and `modbus` readings plug in
+through a lambda), virtual or real time, summary statistics, smoothing, decimating, resampling, threshold
+crossings, CSV save/load and a live logger.
+
+**`serial`**: serial/USB instruments with SCPI-style commands: connect, write, read_line, ask, ask_number,
+identify, ports. Simulated multimeter, power supply (with a 10 Ω load and current limit) and echo device, with
+SCPI error queues.
+
+**`modbus`**: a Modbus TCP and RTU client written in plain Python (no pymodbus): read and write holding and input
+registers, coils and discrete inputs, 32-bit float and signed helpers, 40001-style address conversion, and
+Modbus exceptions in plain English. The simulator is a water tank with a pump, valve and level control.
+
+**Example:** `examples/plant_monitor.bl` records a Modbus tank and a serial multimeter together with `daq`.
+
+**Tests:** each extension's Python checks (`extensions/*/tests/check_*.py`) now run in `run_tests.py`, including
+`control`'s textbook-value checks, a real Modbus TCP client against a local test server, and RTU CRC vectors.
+
 ## v0.3.0 (2026-12-08), extensions, branpkg and control systems
 
 Roadmap M4 is done, and the first BranLang Engineering extension, `control`, is here. The core language is

@@ -80,7 +80,10 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [eng](#eng)
   - [Gen Z mode](#gen-z-mode)
   - [control (extension)](#control-extension)
+  - [daq (extension)](#daq-extension)
+  - [modbus (extension)](#modbus-extension)
   - [sensor (extension)](#sensor-extension)
+  - [serial (extension)](#serial-extension)
 
 ## Running a program
 
@@ -1204,7 +1207,27 @@ examples use the plain-English one.
 | `control` | `control.steady_state_gain` | `control.dc_gain` |
 | `control` | `control.step_summary` | `control.step_info` |
 | `control` | `control.pid_controller` | `control.pid` |
+| `daq` | `daq.read` | `daq.value` |
+| `daq` | `daq.acquire` | `daq.record` |
+| `daq` | `daq.mean` | `daq.average` |
+| `daq` | `daq.summarize` | `daq.summary` |
+| `daq` | `daq.moving_average` | `daq.smooth` |
+| `daq` | `daq.downsample` | `daq.decimate` |
+| `daq` | `daq.threshold` | `daq.crossings` |
+| `daq` | `daq.write_csv` | `daq.save_csv` |
+| `daq` | `daq.read_csv` | `daq.load_csv` |
+| `modbus` | `modbus.disconnect` | `modbus.close` |
+| `modbus` | `modbus.read_holding` | `modbus.read_registers` |
+| `modbus` | `modbus.read_input_registers` | `modbus.read_inputs` |
+| `modbus` | `modbus.read_discrete_inputs` | `modbus.read_discrete` |
+| `modbus` | `modbus.write_holding` | `modbus.write_register` |
+| `modbus` | `modbus.address` | `modbus.address_of` |
 | `sensor` | `sensor.measure` | `sensor.read` |
+| `serial` | `serial.readline` | `serial.read_line` |
+| `serial` | `serial.send` | `serial.write` |
+| `serial` | `serial.query` | `serial.ask` |
+| `serial` | `serial.query_number` | `serial.ask_number` |
+| `serial` | `serial.idn` | `serial.identify` |
 
 ### Built-ins
 
@@ -1451,6 +1474,50 @@ A bundled extension; load with `import "control"`. Control systems: transfer fun
 | `control.frequency_response(sys, w_min, w_max, points)` | Bode data from w_min to w_max rad/s (log spaced, points optional, default 200); gives {w, magnitude_db, phase_deg}. Also control.bode. | `control.bode` |
 | `control.bode(sys, w_min, w_max, points)` | Short name for control.frequency_response. | `control.frequency_response` |
 
+### daq (extension)
+
+A bundled extension; load with `import "daq"`. Data acquisition: sample simulated signals or any function of time, record one or more channels, smooth, summarise and find threshold crossings, and save and load CSV files.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `daq.kinds` | The kinds of simulated signal: ["sine", "square", "ramp", "step", "noise", "temperature"]. |  |
+| `daq.signal(kind, options)` | A simulated signal source. Options (all optional): amplitude, frequency (Hz), offset, noise (size of random noise), seed, delay (when a step happens, default 1 s). Same seed, same values. |  |
+| `daq.value(source, t)` | The value of a source at time t. A source is a signal from daq.signal or any function of t, like fn(t) => sensor.read(probe). | `daq.read(source, t)` |
+| `daq.record(source, options)` | Sample a source: options {"rate": samples per second, "duration": seconds} or {"samples": n}; add "real_time": true to wait between samples. Gives {t, values, names, channels, rate}. Several sources: daq.record({"temp": a, "flow": b}, options). | `daq.acquire(source, options)` |
+| `daq.channel(recording, name)` | One channel of a recording, as an array (rec.values is the first channel). |  |
+| `daq.average(data, name)` | The mean of a recording's channel (name optional, default the first) or of an array. | `daq.mean(data, name)` |
+| `daq.summary(data, name)` | {count, min, max, mean, std} of a recording's channel or an array (std divides by n, like stats.std). | `daq.summarize(data, name)` |
+| `daq.smooth(data, window)` | Moving average over the last window samples. A recording gives a recording (every channel smoothed); an array gives an array. | `daq.moving_average(data, window)` |
+| `daq.decimate(data, factor)` | Keep every factor-th sample (of a recording or an array); the rate is divided by factor. | `daq.downsample(data, factor)` |
+| `daq.resample(recording, rate)` | The recording at a new rate (samples per second), by straight-line interpolation between samples. |  |
+| `daq.crossings(data, level, name)` | Where a channel crosses level: an array of {t, direction} with direction "up" or "down" (t is interpolated). For an array, t is the position. | `daq.threshold(data, level, name)` |
+| `daq.save_csv(recording, file)` | Write the recording to a CSV file with the header t,<channel names>; gives the number of rows. Off in the web playground. | `daq.write_csv(recording, file)` |
+| `daq.load_csv(file)` | Read a CSV file (header t,<channel names>, then numbers) back as a recording. Off in the web playground. | `daq.read_csv(file)` |
+| `daq.logger(file, names)` | Start a CSV log file with the header t,<names> (overwrites the file) and give a logger for daq.log. |  |
+| `daq.log(logger, t, values)` | Append one row (time t and one value per channel) to a logger's file; gives the number of rows logged so far. |  |
+
+### modbus (extension)
+
+A bundled extension; load with `import "modbus"`. A Modbus TCP and RTU client: read and write holding registers, input registers, coils and discrete inputs on PLCs and instruments. Includes a simulated water tank to practise on.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `modbus.connect(target, options)` | Connect to a device: "sim" (the simulated tank), "192.168.0.10", "host:port" or "tcp://host:port" (Modbus TCP, port 502 by default), or "rtu:COM3" / "rtu:/dev/ttyUSB0" (Modbus RTU, needs pyserial). options is optional: {"unit": 1, "timeout": 1, "baud": 9600, "parity": "N"}. Gives a device object. |  |
+| `modbus.close(device)` | Close the connection. Using the device afterwards is an error; closing twice does nothing. | `modbus.disconnect(device)` |
+| `modbus.read_registers(device, address, count)` | Read count holding registers (read/write, function code 3) from a 0-based address; gives an array of numbers 0 to 65535. count is optional (default 1). | `modbus.read_holding(device, address, count)` |
+| `modbus.read_inputs(device, address, count)` | Read count input registers (read only, function code 4), like measurements; gives an array of numbers. | `modbus.read_input_registers(device, address, count)` |
+| `modbus.read_coils(device, address, count)` | Read count coils (on/off outputs, function code 1); gives an array of true/false. |  |
+| `modbus.read_discrete(device, address, count)` | Read count discrete inputs (on/off inputs such as switches, function code 2); gives an array of true/false. | `modbus.read_discrete_inputs(device, address, count)` |
+| `modbus.write_register(device, address, value)` | Write one holding register (function code 6). value is a whole number from 0 to 65535 (-32768 to -1 are sent as 16-bit signed). | `modbus.write_holding(device, address, value)` |
+| `modbus.write_registers(device, address, values)` | Write an array of holding registers starting at address (function code 16). |  |
+| `modbus.write_coil(device, address, on)` | Switch one coil on (true) or off (false) (function code 5). |  |
+| `modbus.write_coils(device, address, values)` | Write an array of true/false coils starting at address (function code 15). |  |
+| `modbus.step(device, seconds)` | Simulated device only: let the simulated tank run for some seconds (default 1); gives the simulated time in seconds. |  |
+| `modbus.to_float(registers, order)` | A 32-bit float from two registers, like modbus.to_float([16936, 0]) is 42.0. order is "big" (high word first, the default) or "little". |  |
+| `modbus.from_float(x, order)` | The two registers that hold x as a 32-bit float: modbus.from_float(42) is [16936, 0]. |  |
+| `modbus.to_signed(value)` | A register value read as a signed 16-bit number: 65535 is -1. Also works on an array. |  |
+| `modbus.address_of(number)` | The 0-based address for a register number in PLC style: 40001 gives 0, 30010 gives 9, 10001 gives 0, 1 gives 0. | `modbus.address(number)` |
+
 ### sensor (extension)
 
 A bundled extension; load with `import "sensor"`. A simulated sensor (temperature, pressure, humidity) with repeatable readings. The template for new extensions.
@@ -1463,3 +1530,19 @@ A bundled extension; load with `import "sensor"`. A simulated sensor (temperatur
 | `sensor.unit(device)` | The unit of the device's readings, like "C" or "kPa". |  |
 | `sensor.reset(device)` | Start the device's readings again from the first one. |  |
 | `sensor.kinds` | The kinds of simulated sensor: ["temperature", "pressure", "humidity"]. |  |
+
+### serial (extension)
+
+A bundled extension; load with `import "serial"`. Serial/USB instruments with SCPI-style text commands, plus simulated instruments (multimeter, power supply, echo) that need no hardware.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `serial.connect(target, options)` | Open a device: "sim" (a simulated multimeter), "sim:multimeter", "sim:power_supply", "sim:echo", or a real port like "COM3" or "/dev/ttyUSB0". options is optional, like {"baud": 9600, "timeout": 1, "newline": "\n", "seed": 0}. |  |
+| `serial.close(device)` | Close the device. Using it afterwards is an error; closing it twice is fine. |  |
+| `serial.write(device, text)` | Send one line of text (the newline is added for you). | `serial.send(device, text)` |
+| `serial.read_line(device)` | The next line the device sends, as text; an error if nothing comes within the timeout. | `serial.readline(device)` |
+| `serial.ask(device, command)` | Send a command and return the device's reply line, like serial.ask(dmm, "MEAS:VOLT:DC?"). | `serial.query(device, command)` |
+| `serial.ask_number(device, command)` | Like serial.ask, but turns the reply (like "+4.998123E+00") into a number. | `serial.query_number(device, command)` |
+| `serial.identify(device)` | The device's answer to the standard "*IDN?" command: maker, model, serial number, version. | `serial.idn(device)` |
+| `serial.ports()` | The names of the real serial ports on this computer, as an array (empty without the pyserial package). |  |
+| `serial.instruments` | The simulated instruments: ["multimeter", "power_supply", "echo"]. |  |

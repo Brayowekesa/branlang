@@ -1,0 +1,121 @@
+// Mistakes with the modbus extension are BranLang errors that try/catch can catch.
+import "modbus"
+
+mem tank = modbus.connect("sim")
+
+// Exceptions the device answers with.
+try:
+    modbus.read_registers(tank, 100)
+catch e:
+    show(e)
+try:
+    modbus.read_inputs(tank, 98, 5)
+catch e:
+    show(e)
+try:
+    modbus.read_coils(tank, 150, 1)
+catch e:
+    show(e)
+try:
+    modbus.read_discrete(tank, 99, 2)
+catch e:
+    show(e)
+try:
+    modbus.write_coils(tank, 99, [true, true])
+catch e:
+    show(e)
+try:
+    modbus.write_register(tank, 0, 2000)
+catch e:
+    show(e)
+try:
+    modbus.write_registers(tank, 0, [500, 500])
+catch e:
+    show(e)
+show("setpoint still:", modbus.read_registers(tank, 0)[0])
+
+// Wrong arguments.
+try:
+    modbus.read_registers(tank, -1, 1)
+catch e:
+    show(e)
+try:
+    modbus.read_registers(tank, 0, 126)
+catch e:
+    show(e)
+try:
+    modbus.read_coils(tank)
+catch e:
+    show(e)
+try:
+    modbus.write_register(tank, 0, 70000)
+catch e:
+    show(e)
+try:
+    modbus.write_register(tank, 0, 1.5)
+catch e:
+    show(e)
+try:
+    modbus.write_coil(tank, 0, "on")
+catch e:
+    show(e)
+try:
+    modbus.write_registers(tank, 0, [])
+catch e:
+    show(e)
+try:
+    modbus.read_registers(42, 0)
+catch e:
+    show(e)
+try:
+    modbus.step(tank, -1)
+catch e:
+    show(e)
+
+// Connecting.
+try:
+    modbus.connect(502)
+catch e:
+    show(e)
+try:
+    modbus.connect("rtu:")
+catch e:
+    show(e)
+try:
+    modbus.connect("10.0.0.1:99999")
+catch e:
+    show(e)
+try:
+    modbus.connect("http://plc/")
+catch e:
+    show(e)
+try:
+    modbus.connect("sim", {"speed": 3})
+catch e:
+    show(e)
+try:
+    modbus.connect("sim", {"unit": 300})
+catch e:
+    show(e)
+try:
+    modbus.connect("sim", {"parity": "X"})
+catch e:
+    show(e)
+
+// Unit 0 is for broadcasts only.
+mem everyone = modbus.connect("sim", {"unit": 0})
+try:
+    modbus.read_registers(everyone, 0)
+catch e:
+    show(e)
+
+// A closed device.
+modbus.close(tank)
+try:
+    modbus.read_registers(tank, 0)
+catch e:
+    show(e)
+try:
+    modbus.step(tank)
+catch e:
+    show(e)

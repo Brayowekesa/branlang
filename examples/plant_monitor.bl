@@ -1,0 +1,36 @@
+// Plant monitor: Modbus tank + serial multimeter + data logging
+// Record a simulated tank over Modbus and a simulated multimeter over a serial line together, then summarise and plot them.
+import "modbus"
+import "serial"
+import "daq"
+import "plot"
+
+// Simulated devices. For real ones: modbus.connect("192.168.0.10") and serial.connect("COM3").
+mem tank = modbus.connect("sim")
+mem meter = serial.connect("sim:multimeter")
+modbus.write_register(tank, 0, 600)   // level setpoint 60.0 %
+modbus.write_coil(tank, 2, true)      // automatic level control on
+
+// Each channel is a function of time t. The tank's clock moves one second per sample.
+fn tank_level(t):
+  when t > 0:
+    modbus.step(tank)
+  return modbus.read_inputs(tank, 0, 1)[0] / 10
+
+mem log = daq.record({
+  "level": tank_level,
+  "volts": fn(t) => serial.ask_number(meter, "MEAS:VOLT:DC?")
+}, {"rate": 1, "duration": 90})
+
+mem level = daq.summary(log, "level")
+mem volts = daq.summary(log, "volts")
+show("level: {round(level.min, 1)} to {round(level.max, 1)} %, mean {round(level.mean, 1)} %")
+show("supply: mean {round(volts.mean, 3)} V over {volts.count} readings")
+show("level crossed 55 %: {len(daq.crossings(log, 55, "level"))} times")
+
+modbus.close(tank)
+serial.close(meter)
+
+plot.line(log.t, daq.channel(log, "level"))
+plot.title("Tank level (%)")
+plot.show()

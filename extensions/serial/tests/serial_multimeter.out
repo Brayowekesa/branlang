@@ -1,0 +1,22 @@
+['multimeter', 'power_supply', 'echo']
+array
+{'id': 1, 'kind': 'multimeter', 'target': 'sim:multimeter', 'simulated': true, 'baud': 9600, 'timeout': 1, 'open': true}
+multimeter sim:multimeter true true
+BranLang Instruments,SIM-DMM 100,000001,0.1.0
+true
++4.999378E+00
++4.991075E-03
+4.999824 float
+1000.043
+4.996944
+"RES"
+1000.274
+"VOLT:DC"
+1
+-113,"Undefined header"
+0,"No error"
+The device at sim:multimeter did not answer within 1 second.
+0,"No error"
+true
+false
+The device at sim:multimeter is closed. Open it again with serial.connect(...).

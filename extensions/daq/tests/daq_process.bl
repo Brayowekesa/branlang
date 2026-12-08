@@ -1,0 +1,69 @@
+// daq extension: summaries, smoothing, decimating, resampling and threshold crossings
+import "daq"
+
+fn r3(values):
+    return map(values, fn(v) => round(v, 3))
+
+fn attempt(label, f):
+    try:
+        show(label, "->", f())
+    catch e:
+        show(label, "!!", e)
+
+mem rec = daq.record({"ramp": fn(t) => t, "square": daq.signal("square", {"frequency": 0.25})}, {"rate": 1, "samples": 8})
+show(rec.t)
+show(rec.channels.ramp)
+show(rec.channels.square)
+
+show("--- average and summary ---")
+show(daq.average(rec), daq.mean(rec, "square"), daq.average([2, 4, 9]))
+mem s = daq.summary(rec)
+show(s.count, s.min, s.max, s.mean, round(s.std, 4))
+mem q = daq.summarize(rec, "square")
+show(q.count, q.min, q.max, q.mean, q.std)
+show(daq.summary([5]))
+
+show("--- smoothing ---")
+show(daq.smooth([1, 2, 3, 10, 5], 2))
+show(r3(daq.moving_average([3, 6, 9, 12], 3)))
+mem smooth = daq.smooth(rec, 4)
+show(smooth.names, smooth.t == rec.t, smooth.rate)
+show(smooth.values)
+show(r3(smooth.channels.square))
+show("window 1 changes nothing:", daq.smooth(rec.values, 1) == rec.values)
+
+show("--- decimate and resample ---")
+show(daq.decimate([0, 1, 2, 3, 4, 5, 6], 3))
+mem fewer = daq.downsample(rec, 2)
+show(fewer.t, fewer.values, fewer.rate)
+mem finer = daq.resample(daq.record(fn(t) => t * t, {"rate": 1, "samples": 4}), 2)
+show(finer.t, finer.values, finer.rate)
+mem coarse = daq.resample(rec, 0.5)
+show(coarse.t, coarse.channels.square)
+
+show("--- crossings ---")
+for e in daq.crossings(rec, 0, "square"):
+    show(e.direction, "at t =", e.t)
+mem up = daq.threshold(rec, 2.5)
+show(len(up), up[0].t, up[0].direction)
+show(daq.crossings([0, 10, 0], 5))
+show("no crossing:", daq.crossings([1, 2, 3], 10))
+show("touching the level counts once:", daq.crossings([0, 5, 6], 5))
+
+show("--- mistakes ---")
+attempt("average of nothing", fn() => daq.average([]))
+attempt("summary of nothing", fn() => daq.summary([]))
+attempt("not numbers", fn() => daq.average([1, "two"]))
+attempt("not data", fn() => daq.summary(42))
+attempt("missing channel", fn() => daq.average(rec, "flow"))
+attempt("channel name on an array", fn() => daq.average([1, 2], "flow"))
+attempt("channel name not text", fn() => daq.summary(rec, 3))
+attempt("bad window", fn() => daq.smooth(rec, 0))
+attempt("smooth not data", fn() => daq.smooth("abc", 2))
+attempt("bad factor", fn() => daq.decimate(rec, 1.5))
+attempt("decimate not data", fn() => daq.decimate(5, 2))
+attempt("bad rate", fn() => daq.resample(rec, -2))
+attempt("resample an array", fn() => daq.resample([1, 2, 3], 2))
+attempt("resample one sample", fn() => daq.resample(daq.record(fn(t) => t, {"samples": 1}), 2))
+attempt("level not a number", fn() => daq.crossings(rec, "high"))
+attempt("wrong count", fn() => daq.smooth(rec))

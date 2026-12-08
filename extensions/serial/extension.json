@@ -1,0 +1,25 @@
+{
+  "name": "serial",
+  "version": "0.1.0",
+  "description": "Serial/USB instruments with SCPI-style text commands, plus simulated instruments (multimeter, power supply, echo) that need no hardware.",
+  "capabilities": ["hardware"],
+  "requires": [],
+  "aliases": {
+    "readline": "read_line",
+    "send": "write",
+    "query": "ask",
+    "query_number": "ask_number",
+    "idn": "identify"
+  },
+  "reference": [
+    {"call": "serial.connect(target, options)", "about": "Open a device: \"sim\" (a simulated multimeter), \"sim:multimeter\", \"sim:power_supply\", \"sim:echo\", or a real port like \"COM3\" or \"/dev/ttyUSB0\". options is optional, like {\"baud\": 9600, \"timeout\": 1, \"newline\": \"\\n\", \"seed\": 0}."},
+    {"call": "serial.close(device)", "about": "Close the device. Using it afterwards is an error; closing it twice is fine."},
+    {"call": "serial.write(device, text)", "about": "Send one line of text (the newline is added for you).", "aka": ["serial.send(device, text)"]},
+    {"call": "serial.read_line(device)", "about": "The next line the device sends, as text; an error if nothing comes within the timeout.", "aka": ["serial.readline(device)"]},
+    {"call": "serial.ask(device, command)", "about": "Send a command and return the device's reply line, like serial.ask(dmm, \"MEAS:VOLT:DC?\").", "aka": ["serial.query(device, command)"]},
+    {"call": "serial.ask_number(device, command)", "about": "Like serial.ask, but turns the reply (like \"+4.998123E+00\") into a number.", "aka": ["serial.query_number(device, command)"]},
+    {"call": "serial.identify(device)", "about": "The device's answer to the standard \"*IDN?\" command: maker, model, serial number, version.", "aka": ["serial.idn(device)"]},
+    {"call": "serial.ports()", "about": "The names of the real serial ports on this computer, as an array (empty without the pyserial package)."},
+    {"call": "serial.instruments", "about": "The simulated instruments: [\"multimeter\", \"power_supply\", \"echo\"]."}
+  ]
+}
