@@ -1,0 +1,32 @@
+// Temperature alarm
+// Record a noisy room temperature for ten minutes, smooth it, find when it goes over 21.5 C, and plot raw vs smoothed.
+import "daq"
+import "plot"
+
+// A simulated room: about 20 C, drifting up and down by 2 C, with 0.3 C of sensor noise
+mem room = daq.signal("temperature", {"offset": 20, "amplitude": 2, "frequency": 0.002, "noise": 0.3, "seed": 11})
+
+// One sample every 5 seconds for 10 minutes (virtual time: this runs at once)
+mem raw = daq.record(room, {"rate": 0.2, "duration": 600})
+mem s = daq.summary(raw)
+show("{s.count} samples: min {round(s.min, 2)} C, max {round(s.max, 2)} C, mean {round(s.mean, 2)} C")
+
+// Noise makes the raw signal cross the limit many times; a moving average over 6 samples (30 s) calms it down
+mem limit = 21.5
+mem smooth = daq.smooth(raw, 6)
+show("raw crossings of {limit} C: {len(daq.crossings(raw, limit))}")
+mem alarms = daq.crossings(smooth, limit)
+show("smoothed crossings: {len(alarms)}")
+for e in alarms:
+    when e.direction == "up":
+        show("  too warm from t = {round(e.t)} s")
+    otherwise:
+        show("  back to normal at t = {round(e.t)} s")
+
+plot.line(raw.t, raw.values, "raw")
+plot.line(smooth.t, smooth.values, "smoothed (30 s)")
+plot.line([0, 600], [limit, limit], "limit")
+plot.name("Room temperature")
+plot.xlabel("time (s)")
+plot.ylabel("temperature (C)")
+plot.show()

@@ -1,0 +1,59 @@
+// daq extension: CSV files and the logger. The files are written in the extension folder and
+// overwritten on every run (their names are in extensions/daq/.gitignore).
+import "daq"
+
+fn attempt(label, f):
+    try:
+        show(label, "->", f())
+    catch e:
+        show(label, "!!", e)
+
+show("--- save and load ---")
+mem rec = daq.record({"temp": daq.signal("ramp", {"amplitude": 0.25, "offset": 20}), "count": fn(t) => t * 2}, {"rate": 4, "samples": 5})
+show(daq.save_csv(rec, "_daq_test.csv"))
+show(read_file("_daq_test.csv"))
+mem back = daq.load_csv("_daq_test.csv")
+show(back.names, back.rate)
+show(back.t)
+show(back.values)
+show(daq.channel(back, "count"))
+show("round trip:", back.t == rec.t && back.channels.temp == rec.channels.temp && back.channels.count == rec.channels.count)
+
+mem noisy = daq.record(daq.signal("noise", {"seed": 9}), {"rate": 10, "samples": 6})
+daq.write_csv(noisy, "_daq_test.csv")
+show("exact numbers survive:", daq.read_csv("_daq_test.csv").values == noisy.values)
+
+show("--- a file made by hand ---")
+write_file("_daq_hand.csv", "t, flow\n0, 1.5\n\n2, 3\n")
+mem hand = daq.load_csv("_daq_hand.csv")
+show(hand.names, hand.t, hand.values, hand.rate)
+
+show("--- logger ---")
+mem lg = daq.logger("_daq_log.csv", ["temp", "pressure"])
+show(lg)
+for i from 0 to 2:
+    show(daq.log(lg, i * 0.5, [20 + i, 101.3]))
+show(read_file("_daq_log.csv"))
+mem logged = daq.load_csv("_daq_log.csv")
+show(logged.channels.temp, logged.rate)
+mem one = daq.logger("_daq_log.csv", "level")
+daq.log(one, 0, 7)
+show(daq.load_csv("_daq_log.csv").values)
+
+show("--- mistakes ---")
+attempt("missing file", fn() => daq.load_csv("_daq_no_such_file.csv"))
+write_file("_daq_hand.csv", "time,flow\n0,1\n")
+attempt("bad header", fn() => daq.load_csv("_daq_hand.csv"))
+write_file("_daq_hand.csv", "t,flow\n0,1\n1\n")
+attempt("short row", fn() => daq.load_csv("_daq_hand.csv"))
+write_file("_daq_hand.csv", "t,flow\n0,high\n")
+attempt("not a number", fn() => daq.load_csv("_daq_hand.csv"))
+write_file("_daq_hand.csv", "")
+attempt("empty file", fn() => daq.load_csv("_daq_hand.csv"))
+attempt("file name not text", fn() => daq.save_csv(rec, 5))
+attempt("save a non-recording", fn() => daq.save_csv([1, 2], "_daq_test.csv"))
+attempt("bad logger names", fn() => daq.logger("_daq_log.csv", ["t"]))
+attempt("log to a non-logger", fn() => daq.log(rec, 0, 1))
+attempt("too few values", fn() => daq.log(lg, 2, [1]))
+attempt("values not numbers", fn() => daq.log(lg, 2, ["a", "b"]))
+attempt("time not a number", fn() => daq.log(lg, "now", [1, 2]))

@@ -1,0 +1,35 @@
+{
+  "name": "daq",
+  "version": "0.1.0",
+  "description": "Data acquisition: sample simulated signals or any function of time, record one or more channels, smooth, summarise and find threshold crossings, and save and load CSV files.",
+  "capabilities": ["files"],
+  "requires": [],
+  "aliases": {
+    "read": "value",
+    "acquire": "record",
+    "mean": "average",
+    "summarize": "summary",
+    "moving_average": "smooth",
+    "downsample": "decimate",
+    "threshold": "crossings",
+    "write_csv": "save_csv",
+    "read_csv": "load_csv"
+  },
+  "reference": [
+    {"call": "daq.kinds", "about": "The kinds of simulated signal: [\"sine\", \"square\", \"ramp\", \"step\", \"noise\", \"temperature\"]."},
+    {"call": "daq.signal(kind, options)", "about": "A simulated signal source. Options (all optional): amplitude, frequency (Hz), offset, noise (size of random noise), seed, delay (when a step happens, default 1 s). Same seed, same values."},
+    {"call": "daq.value(source, t)", "about": "The value of a source at time t. A source is a signal from daq.signal or any function of t, like fn(t) => sensor.read(probe).", "aka": ["daq.read(source, t)"]},
+    {"call": "daq.record(source, options)", "about": "Sample a source: options {\"rate\": samples per second, \"duration\": seconds} or {\"samples\": n}; add \"real_time\": true to wait between samples. Gives {t, values, names, channels, rate}. Several sources: daq.record({\"temp\": a, \"flow\": b}, options).", "aka": ["daq.acquire(source, options)"]},
+    {"call": "daq.channel(recording, name)", "about": "One channel of a recording, as an array (rec.values is the first channel)."},
+    {"call": "daq.average(data, name)", "about": "The mean of a recording's channel (name optional, default the first) or of an array.", "aka": ["daq.mean(data, name)"]},
+    {"call": "daq.summary(data, name)", "about": "{count, min, max, mean, std} of a recording's channel or an array (std divides by n, like stats.std).", "aka": ["daq.summarize(data, name)"]},
+    {"call": "daq.smooth(data, window)", "about": "Moving average over the last window samples. A recording gives a recording (every channel smoothed); an array gives an array.", "aka": ["daq.moving_average(data, window)"]},
+    {"call": "daq.decimate(data, factor)", "about": "Keep every factor-th sample (of a recording or an array); the rate is divided by factor.", "aka": ["daq.downsample(data, factor)"]},
+    {"call": "daq.resample(recording, rate)", "about": "The recording at a new rate (samples per second), by straight-line interpolation between samples."},
+    {"call": "daq.crossings(data, level, name)", "about": "Where a channel crosses level: an array of {t, direction} with direction \"up\" or \"down\" (t is interpolated). For an array, t is the position.", "aka": ["daq.threshold(data, level, name)"]},
+    {"call": "daq.save_csv(recording, file)", "about": "Write the recording to a CSV file with the header t,<channel names>; gives the number of rows. Off in the web playground.", "aka": ["daq.write_csv(recording, file)"]},
+    {"call": "daq.load_csv(file)", "about": "Read a CSV file (header t,<channel names>, then numbers) back as a recording. Off in the web playground.", "aka": ["daq.read_csv(file)"]},
+    {"call": "daq.logger(file, names)", "about": "Start a CSV log file with the header t,<names> (overwrites the file) and give a logger for daq.log."},
+    {"call": "daq.log(logger, t, values)", "about": "Append one row (time t and one value per channel) to a logger's file; gives the number of rows logged so far."}
+  ]
+}

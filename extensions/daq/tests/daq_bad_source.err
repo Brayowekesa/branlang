@@ -1,0 +1,1 @@
+BranLang Error (line 3): daq.record(): the source 'flow' did not give a number at t = 0. A source must give a number.

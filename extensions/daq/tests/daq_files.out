@@ -1,0 +1,42 @@
+--- save and load ---
+5
+t,temp,count
+0.0,20.0,0.0
+0.25,20.0625,0.5
+0.5,20.125,1.0
+0.75,20.1875,1.5
+1.0,20.25,2.0
+
+['temp', 'count'] 4
+[0.0, 0.25, 0.5, 0.75, 1.0]
+[20.0, 20.0625, 20.125, 20.1875, 20.25]
+[0.0, 0.5, 1.0, 1.5, 2.0]
+round trip: true
+exact numbers survive: true
+--- a file made by hand ---
+['flow'] [0, 2] [1.5, 3] 0.5
+--- logger ---
+{'path': '_daq_log.csv', 'names': ['temp', 'pressure'], 'count': 0}
+1
+2
+3
+t,temp,pressure
+0.0,20,101.3
+0.5,21,101.3
+1.0,22,101.3
+
+[20, 21, 22] 2
+[7]
+--- mistakes ---
+missing file !! daq.load_csv(): there is no file '_daq_no_such_file.csv'.
+bad header !! daq.load_csv(): the first line of '_daq_hand.csv' must be a header like t,temp,pressure.
+short row !! daq.load_csv(): line 3 of '_daq_hand.csv' has 1 value; the header has 2 columns.
+not a number !! daq.load_csv(): line 2 of '_daq_hand.csv' has 'high', which is not a number.
+empty file !! daq.load_csv(): the file '_daq_hand.csv' is empty.
+file name not text !! daq.save_csv(): the file name must be text, like "data.csv".
+save a non-recording !! daq.save_csv() needs a recording from daq.record(...) or daq.load_csv(...).
+bad logger names !! daq.logger(): the channel names must be an array of different names, like ["temp", "pressure"] (no commas, and not "t").
+log to a non-logger !! daq.log() needs a logger from daq.logger(...) as its first argument.
+too few values !! daq.log(): the logger has 2 channels, but 1 value was given.
+values not numbers !! daq.log(): the values must be a number or an array of numbers.
+time not a number !! daq.log(): the time t must be a number.

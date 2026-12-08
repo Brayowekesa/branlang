@@ -1,0 +1,56 @@
+// daq extension: recording one or more channels
+import "daq"
+import "sensor"
+
+fn r3(values):
+    return map(values, fn(v) => round(v, 3))
+
+fn attempt(label, f):
+    try:
+        show(label, "->", f())
+    catch e:
+        show(label, "!!", e)
+
+show("--- one source ---")
+mem wave = daq.signal("sine", {"frequency": 1})
+mem rec = daq.record(wave, {"rate": 8, "duration": 1})
+show(rec.names, rec.rate, len(rec.t), len(rec.values))
+show(rec.t)
+show(r3(rec.values))
+show("values is the first channel:", rec.values == daq.channel(rec, "value"))
+
+show("--- a number of samples ---")
+mem line = daq.acquire(fn(t) => 2 * t + 1, {"samples": 4, "rate": 2})
+show(line.t, line.values)
+show("rate defaults to 1:", daq.record(fn(t) => t, {"samples": 3}).t)
+
+show("--- several channels ---")
+mem probe = sensor.simulated("temperature", 7)
+mem both = daq.record({"temp": fn(t) => sensor.read(probe), "setpoint": daq.signal("step", {"amplitude": 2, "offset": 21})}, {"rate": 1, "samples": 4})
+show(both.names)
+show(both.t)
+show(daq.channel(both, "temp"))
+show(daq.channel(both, "setpoint"))
+show("same readings as the sensor itself:", daq.channel(both, "temp") == sensor.read_many(sensor.simulated("temperature", 7), 4))
+
+show("--- real time ---")
+mem live = daq.record(fn(t) => t * 10, {"rate": 100, "samples": 3, "real_time": true})
+show(live.t, r3(live.values))
+
+show("--- mistakes ---")
+attempt("no length", fn() => daq.record(wave, {"rate": 10}))
+attempt("both lengths", fn() => daq.record(wave, {"samples": 3, "duration": 1}))
+attempt("bad rate", fn() => daq.record(wave, {"rate": 0, "samples": 3}))
+attempt("bad samples", fn() => daq.record(wave, {"samples": 2.5}))
+attempt("bad duration", fn() => daq.record(wave, {"duration": -1}))
+attempt("unknown option", fn() => daq.record(wave, {"samples": 3, "speed": 2}))
+attempt("real_time not true/false", fn() => daq.record(wave, {"samples": 3, "real_time": 1}))
+attempt("options not an object", fn() => daq.record(wave, 10))
+attempt("not a source", fn() => daq.record(42, {"samples": 3}))
+attempt("channel not a source", fn() => daq.record({"temp": 5}, {"samples": 3}))
+attempt("channel called t", fn() => daq.record({"t": wave}, {"samples": 3}))
+attempt("source gives text", fn() => daq.record({"a": wave, "b": fn(t) => "x"}, {"samples": 2}))
+attempt("missing channel", fn() => daq.channel(both, "pressure"))
+attempt("channel of a non-recording", fn() => daq.channel([1, 2], "temp"))
+attempt("too many samples", fn() => daq.record(wave, {"samples": 2000000}))
+attempt("wrong count", fn() => daq.record(wave))

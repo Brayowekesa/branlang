@@ -1,0 +1,26 @@
+// Sensors as sources
+// Any function of time can be a daq source: record two simulated sensors from the sensor extension side by side.
+import "daq"
+import "sensor"
+
+mem thermometer = sensor.simulated("temperature", 5)
+mem barometer = sensor.simulated("pressure", 5)
+
+// A lambda turns each sensor into a source: daq calls it once per sample with the time t
+mem rec = daq.record({"temp": fn(t) => sensor.read(thermometer), "pressure": fn(t) => sensor.read(barometer)}, {"rate": 1, "duration": 30})
+show("channels: {rec.names}, {len(rec.t)} samples at {rec.rate} per second")
+
+for name in rec.names:
+    mem s = daq.summary(rec, name)
+    show("{name}: mean {round(s.mean, 2)}, spread (std) {round(s.std, 2)}, from {s.min} to {s.max}")
+
+// Every 10th sample is enough for a quick report
+mem report = daq.decimate(rec, 10)
+for i from 0 to len(report.t) - 1:
+    show("t = {report.t[i]} s: {report.channels.temp[i]} {sensor.unit(thermometer)}, {report.channels.pressure[i]} {sensor.unit(barometer)}")
+
+// The temperature drifts up slowly. A 10-sample moving average at samples 9 and 29 is the
+// average of the first and of the last 10 seconds.
+mem smooth = daq.smooth(daq.channel(rec, "temp"), 10)
+show("first 10 s: {round(smooth[9], 2)} C, last 10 s: {round(smooth[29], 2)} C")
+show("warmed up by {round(smooth[29] - smooth[9], 2)} C in 20 seconds")
