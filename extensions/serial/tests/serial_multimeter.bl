@@ -1,0 +1,56 @@
+// The serial extension: a simulated multimeter that answers SCPI commands.
+import "serial"
+
+show(serial.instruments)
+show(type(serial.ports()))
+
+mem dmm = serial.connect("sim")
+show(dmm)
+show(dmm.kind, dmm.target, dmm.simulated, dmm.open)
+
+// *IDN? is the standard "who are you?" question.
+show(serial.identify(dmm))
+show(serial.idn(dmm) == serial.ask(dmm, "*IDN?"))
+
+// Replies are text; ask_number turns them into numbers.
+show(serial.ask(dmm, "MEAS:VOLT:DC?"))
+show(serial.query(dmm, "MEAS:CURR:DC?"))
+mem volts = serial.ask_number(dmm, "MEAS:VOLT:DC?")
+show(volts, type(volts))
+show(serial.query_number(dmm, "MEAS:RES?"))
+
+// Long forms and small letters work too.
+show(serial.ask_number(dmm, "measure:voltage:dc?"))
+
+// CONF picks what READ? measures; *RST goes back to DC volts.
+serial.write(dmm, "CONF:RES")
+show(serial.ask(dmm, "CONF?"))
+show(serial.ask_number(dmm, "READ?"))
+serial.write(dmm, "*RST")
+show(serial.ask(dmm, "CONF?"))
+show(serial.ask_number(dmm, "*OPC?"))
+
+// A mistake sends no reply; the instrument keeps an error to read with SYST:ERR?.
+serial.write(dmm, "MEAS:FREQ?")
+show(serial.ask(dmm, "SYST:ERR?"))
+show(serial.ask(dmm, "SYST:ERR?"))
+try:
+    serial.ask(dmm, "VOLT:RANGE?")
+catch e:
+    show(e)
+serial.write(dmm, "*CLS")
+show(serial.ask(dmm, "SYST:ERR?"))
+
+// The same seed gives the same readings.
+mem a = serial.connect("sim:multimeter", {"seed": 5})
+mem b = serial.connect("sim:multimeter", {"seed": 5})
+show(serial.ask_number(a, "MEAS:VOLT?") == serial.ask_number(b, "MEAS:VOLT?"))
+
+// A closed device cannot be used; closing twice is fine.
+serial.close(dmm)
+serial.close(dmm)
+show(dmm.open)
+try:
+    serial.ask(dmm, "*IDN?")
+catch e:
+    show(e)

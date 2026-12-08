@@ -1,0 +1,31 @@
+// Multimeter logger
+// Ask a (simulated) bench multimeter for 20 voltage readings over SCPI, then report and plot them.
+import "serial"
+import "stats"
+import "plot"
+
+// "sim" is a simulated multimeter. With a real one, write its port: "COM3", "/dev/ttyUSB0", ...
+mem dmm = serial.connect("sim", {"seed": 11})
+show("Connected to: {serial.identify(dmm)}")
+
+serial.write(dmm, "CONF:VOLT:DC")
+mem times = []
+mem volts = []
+for i from 1 to 20:
+    push(times, i)
+    push(volts, serial.ask_number(dmm, "READ?"))
+    show("reading {i}: {volts[i - 1]} V")
+
+// A good habit: check the instrument's error queue at the end.
+mem errors = serial.ask(dmm, "SYST:ERR?")
+show("instrument errors: {errors}")
+serial.close(dmm)
+
+show("average: {round(stats.average(volts), 4)} V")
+show("spread:  {round(max(volts) - min(volts), 4)} V")
+
+plot.line(times, volts, "DC voltage")
+plot.name("Multimeter log")
+plot.xlabel("reading")
+plot.ylabel("volts (V)")
+plot.show()

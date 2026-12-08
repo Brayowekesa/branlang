@@ -1,0 +1,2 @@
+import "serial"
+mem scope = serial.connect("sim:oscilloscope")

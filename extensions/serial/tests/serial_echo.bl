@@ -1,0 +1,57 @@
+// The serial extension: the echo loopback, options and mistakes.
+import "serial"
+
+mem plug = serial.connect("sim:echo", {"baud": 115200, "timeout": 0.5})
+show(plug)
+serial.write(plug, "hello")
+serial.send(plug, "line two")
+show(serial.read_line(plug))
+show(serial.readline(plug))
+
+// Nothing left to read: a timeout error.
+try:
+    serial.read_line(plug)
+catch e:
+    show(e)
+
+// ask writes, then reads the answer; an echo answers with the same text.
+show(serial.ask(plug, "ping"))
+show(serial.ask_number(plug, "42") + 1)
+show(serial.ask_number(plug, "-2.5e3"))
+try:
+    serial.ask_number(plug, "forty-two")
+catch e:
+    show(e)
+
+// A different line ending: one write can hold several lines.
+mem crlf = serial.connect("sim:echo", {"newline": "\r\n"})
+serial.write(crlf, "a\r\nb")
+show(serial.read_line(crlf), serial.read_line(crlf))
+serial.close(crlf)
+serial.close(plug)
+
+// Mistakes are BranLang errors that try/catch can catch.
+mem attempts = []
+push(attempts, fn() => serial.connect("sim:oscilloscope"))
+push(attempts, fn() => serial.connect(42))
+push(attempts, fn() => serial.connect(""))
+push(attempts, fn() => serial.connect("sim", 9600))
+push(attempts, fn() => serial.connect("sim", {"speed": 9600}))
+push(attempts, fn() => serial.connect("sim", {"baud": -1}))
+push(attempts, fn() => serial.connect("sim", {"timeout": 0}))
+push(attempts, fn() => serial.connect("sim", {"newline": ""}))
+push(attempts, fn() => serial.connect("sim", {"seed": 1.5}))
+push(attempts, fn() => serial.connect())
+push(attempts, fn() => serial.write(42, "x"))
+push(attempts, fn() => serial.write(serial.connect("sim"), 5))
+push(attempts, fn() => serial.write(serial.connect("sim")))
+push(attempts, fn() => serial.read_line(plug))
+push(attempts, fn() => serial.ask({"id": 99, "target": "COM9"}, "*IDN?"))
+push(attempts, fn() => serial.identify())
+push(attempts, fn() => serial.close("COM3"))
+push(attempts, fn() => serial.ports(1))
+for attempt in attempts:
+    try:
+        attempt()
+    catch e:
+        show(e)
