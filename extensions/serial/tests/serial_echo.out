@@ -1,0 +1,27 @@
+{'id': 1, 'kind': 'echo', 'target': 'sim:echo', 'simulated': true, 'baud': 115200, 'timeout': 0.5, 'open': true}
+hello
+line two
+The device at sim:echo did not answer within 0.5 seconds.
+ping
+43
+-2500.0
+The reply "forty-two" from the device at sim:echo is not a number.
+a b
+serial.connect(): there is no simulated instrument called "oscilloscope". Simulated instruments are: "sim:multimeter", "sim:power_supply", "sim:echo".
+serial.connect() needs a port name in quotes, like "COM3" or "/dev/ttyUSB0", or "sim" for a simulated instrument.
+serial.connect() needs a port name in quotes, like "COM3" or "/dev/ttyUSB0", or "sim" for a simulated instrument.
+serial.connect(): the options must be an object, like {"baud": 9600, "timeout": 1}.
+serial.connect(): unknown option 'speed'. Options are: baud, timeout, newline, seed.
+serial.connect(): baud must be a whole number above 0, like 9600.
+serial.connect(): timeout must be a number of seconds above 0, like 1.
+serial.connect(): newline must be text, like "\n" or "\r\n".
+serial.connect(): the seed must be a whole number.
+serial.connect(target, options) takes a port name and optional options.
+serial.write() needs a device from serial.connect(...) as its first argument.
+serial.write() sends text: put the text in quotes, like "*IDN?".
+serial.write(device, text) takes a device and the text to send.
+The device at sim:echo is closed. Open it again with serial.connect(...).
+The device at COM9 is closed. Open it again with serial.connect(...).
+serial.identify(device) takes one device.
+serial.close() needs a device from serial.connect(...) as its first argument.
+serial.ports() takes no arguments.

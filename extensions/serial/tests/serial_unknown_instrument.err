@@ -1,0 +1,1 @@
+BranLang Error (line 2): serial.connect(): there is no simulated instrument called "oscilloscope". Simulated instruments are: "sim:multimeter", "sim:power_supply", "sim:echo".
