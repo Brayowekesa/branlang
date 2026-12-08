@@ -1,0 +1,68 @@
+// control extension: building systems, block diagrams, poles, zeros, stability, DC gain
+import "control"
+
+fn attempt(label, f):
+    try:
+        show(label, "->", f())
+    catch e:
+        show(label, "!!", e)
+
+show("--- building systems ---")
+mem g = control.transfer_function([1], [1, 2, 1])
+show(g.text, g.num, g.den)
+show(control.tf([2, 0], [1, 0, -4]).text)
+show(control.tf([0, 0, 3], [2, 0.5, -1]).text)
+show(control.describe(control.tf([-1, 1], [1, 1])))
+show(control.describe(5), control.describe(control.tf([1], [-2])))
+show(control.first_order(3, 0.5).text)
+show(control.second_order(2, 0.5).text, control.second_order(1, 0.2, 4).text)
+
+show("--- block diagrams ---")
+mem a = control.tf([1], [1, 1])
+mem b = control.tf([1], [1, 2])
+show(control.series(a, b).text)
+show(control.series(a, b, 10).text)
+show(control.parallel(a, b).text)
+show(control.feedback(control.tf([2], [1, 1])).text)
+show(control.closed_loop(a, b).text)
+show(control.feedback(control.tf([2], [1, 1]), 1, 1).text)
+
+show("--- PID ---")
+show(control.pid(2, 1, 0.5).text)
+show(control.pid_controller(2, 1, 0.5, 10).text)
+show(control.pid(3, 0, 0).text, "|", control.pid(2, 4, 0).text, "|", control.pid(1, 0, 0.1, 20).text)
+
+show("--- poles and zeros ---")
+show(control.poles(control.tf([1], [1, 3, 2])))
+show(control.poles(control.tf([1], [1, 2, 5])))
+show(control.poles(control.tf([1], [1, 3, 3, 1])))
+show(control.poles(control.tf([1], [1, 1, 0])))
+show(control.zeros(control.tf([1, -3], [1, 2, 1])), control.zeros(control.tf([1, 0, 4], [1, 1, 1, 1])))
+show(control.zeros(a))
+mem p = control.poles(control.second_order(1, 0.5))
+show(type(p[0]), round(p[0], 4), round(p[1], 4))
+
+show("--- stability and DC gain ---")
+show(control.is_stable(control.tf([1], [1, 3, 2])), control.stable(control.tf([1], [1, 0, 1])))
+show(control.stable(control.tf([1], [1, -1])), control.stable(control.tf([1], [1, 1, 0])))
+show(round(control.dc_gain(control.feedback(control.tf([2], [1, 1]))), 4))
+show(control.steady_state_gain(control.tf([3, 6], [1, 4, 4])), control.dc_gain(7))
+// A loop that a high gain makes unstable: 1 / (s + 1)^3 with gain 10
+mem high_gain = control.feedback(control.series(10, control.tf([1], [1, 3, 3, 1])))
+show(high_gain.text, control.stable(high_gain))
+show(control.stable(control.feedback(control.series(5, control.tf([1], [1, 3, 3, 1])))))
+
+show("--- mistakes ---")
+attempt("text system", fn() => control.poles("abc"))
+attempt("empty den", fn() => control.tf([1], []))
+attempt("zero den", fn() => control.tf([1], [0, 0]))
+attempt("bad coefficient", fn() => control.tf([1, "a"], [1]))
+attempt("one arg", fn() => control.tf([1]))
+attempt("integrator", fn() => control.dc_gain(control.tf([1], [1, 0])))
+attempt("cancel", fn() => control.dc_gain(control.tf([1, 0], [1, 0])))
+attempt("sign", fn() => control.feedback(a, 1, 2))
+attempt("series of one", fn() => control.series(a))
+attempt("zeros of 0", fn() => control.zeros(control.tf([0], [1, 1])))
+attempt("tau", fn() => control.first_order(1, 0))
+attempt("pid filter", fn() => control.pid(1, 1, 1, -5))
+attempt("missing member", fn() => control.rootlocus)

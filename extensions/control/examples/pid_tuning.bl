@@ -1,0 +1,38 @@
+// PID tuning: controlling a slow process
+// A motor-like plant 1 / (s + 1)^2 under P, PI and PID control: compare the step responses and their overshoot.
+import "control"
+import "plot"
+
+// The plant: two first-order lags in a row, like a motor driving a heavy load
+mem plant = control.series(control.first_order(1, 1), control.first_order(1, 1))
+show("Plant: G(s) = {plant.text}")
+show("Plant poles: {control.poles(plant)}, stable: {control.stable(plant)}")
+
+// Without a controller the plant settles at its DC gain
+mem open = control.step_response(plant, 15, 600)
+plot.line(open.t, open.y, "no controller")
+
+// Three controllers. N = 10 filters the derivative so the loop can be simulated.
+mem names = ["P  (kp = 4)", "PI (kp = 2, ki = 1)", "PID (kp = 3, ki = 1.5, kd = 1)"]
+mem controllers = [control.pid(4, 0, 0), control.pid(2, 1, 0), control.pid(3, 1.5, 1, 10)]
+
+for i from 0 to 2:
+  // Close the loop: controller and plant in series, with unity feedback
+  mem system = control.closed_loop(control.series(controllers[i], plant))
+  mem result = control.step_response(system, 15, 600)
+  mem info = control.step_summary(result)
+  show("")
+  show(names[i])
+  show("  closed loop: {system.text}")
+  show("  final value {round(info.final_value, 3)}, overshoot {round(info.overshoot, 1)} %")
+  show("  rise time {round(info.rise_time, 2)} s, settling time {round(info.settling_time, 2)} s")
+  plot.line(result.t, result.y, names[i])
+
+// The P controller alone leaves a steady-state error: the loop settles below 1.
+show("")
+show("P only settles at kp / (1 + kp) = {round(4 / 5, 3)}; the integral term (ki) removes that error.")
+
+plot.name("Step response of the closed loop")
+plot.xlabel("time (s)")
+plot.ylabel("output")
+plot.show()

@@ -1,0 +1,1 @@
+BranLang Error (line 5): control.step(): the system has a numerator of higher degree (2) than its denominator (1), so it is improper and cannot be simulated (its response would contain impulses). For a PID controller, add a derivative filter: control.pid(kp, ki, kd, 10).
