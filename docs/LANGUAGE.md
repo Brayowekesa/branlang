@@ -80,6 +80,7 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [eng](#eng)
   - [Gen Z mode](#gen-z-mode)
   - [control (extension)](#control-extension)
+  - [daq (extension)](#daq-extension)
   - [sensor (extension)](#sensor-extension)
   - [serial (extension)](#serial-extension)
 
@@ -1205,6 +1206,15 @@ examples use the plain-English one.
 | `control` | `control.steady_state_gain` | `control.dc_gain` |
 | `control` | `control.step_summary` | `control.step_info` |
 | `control` | `control.pid_controller` | `control.pid` |
+| `daq` | `daq.read` | `daq.value` |
+| `daq` | `daq.acquire` | `daq.record` |
+| `daq` | `daq.mean` | `daq.average` |
+| `daq` | `daq.summarize` | `daq.summary` |
+| `daq` | `daq.moving_average` | `daq.smooth` |
+| `daq` | `daq.downsample` | `daq.decimate` |
+| `daq` | `daq.threshold` | `daq.crossings` |
+| `daq` | `daq.write_csv` | `daq.save_csv` |
+| `daq` | `daq.read_csv` | `daq.load_csv` |
 | `sensor` | `sensor.measure` | `sensor.read` |
 | `serial` | `serial.readline` | `serial.read_line` |
 | `serial` | `serial.send` | `serial.write` |
@@ -1456,6 +1466,28 @@ A bundled extension; load with `import "control"`. Control systems: transfer fun
 | `control.step_info(result)` | Short name for control.step_summary. | `control.step_summary` |
 | `control.frequency_response(sys, w_min, w_max, points)` | Bode data from w_min to w_max rad/s (log spaced, points optional, default 200); gives {w, magnitude_db, phase_deg}. Also control.bode. | `control.bode` |
 | `control.bode(sys, w_min, w_max, points)` | Short name for control.frequency_response. | `control.frequency_response` |
+
+### daq (extension)
+
+A bundled extension; load with `import "daq"`. Data acquisition: sample simulated signals or any function of time, record one or more channels, smooth, summarise and find threshold crossings, and save and load CSV files.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `daq.kinds` | The kinds of simulated signal: ["sine", "square", "ramp", "step", "noise", "temperature"]. |  |
+| `daq.signal(kind, options)` | A simulated signal source. Options (all optional): amplitude, frequency (Hz), offset, noise (size of random noise), seed, delay (when a step happens, default 1 s). Same seed, same values. |  |
+| `daq.value(source, t)` | The value of a source at time t. A source is a signal from daq.signal or any function of t, like fn(t) => sensor.read(probe). | `daq.read(source, t)` |
+| `daq.record(source, options)` | Sample a source: options {"rate": samples per second, "duration": seconds} or {"samples": n}; add "real_time": true to wait between samples. Gives {t, values, names, channels, rate}. Several sources: daq.record({"temp": a, "flow": b}, options). | `daq.acquire(source, options)` |
+| `daq.channel(recording, name)` | One channel of a recording, as an array (rec.values is the first channel). |  |
+| `daq.average(data, name)` | The mean of a recording's channel (name optional, default the first) or of an array. | `daq.mean(data, name)` |
+| `daq.summary(data, name)` | {count, min, max, mean, std} of a recording's channel or an array (std divides by n, like stats.std). | `daq.summarize(data, name)` |
+| `daq.smooth(data, window)` | Moving average over the last window samples. A recording gives a recording (every channel smoothed); an array gives an array. | `daq.moving_average(data, window)` |
+| `daq.decimate(data, factor)` | Keep every factor-th sample (of a recording or an array); the rate is divided by factor. | `daq.downsample(data, factor)` |
+| `daq.resample(recording, rate)` | The recording at a new rate (samples per second), by straight-line interpolation between samples. |  |
+| `daq.crossings(data, level, name)` | Where a channel crosses level: an array of {t, direction} with direction "up" or "down" (t is interpolated). For an array, t is the position. | `daq.threshold(data, level, name)` |
+| `daq.save_csv(recording, file)` | Write the recording to a CSV file with the header t,<channel names>; gives the number of rows. Off in the web playground. | `daq.write_csv(recording, file)` |
+| `daq.load_csv(file)` | Read a CSV file (header t,<channel names>, then numbers) back as a recording. Off in the web playground. | `daq.read_csv(file)` |
+| `daq.logger(file, names)` | Start a CSV log file with the header t,<names> (overwrites the file) and give a logger for daq.log. |  |
+| `daq.log(logger, t, values)` | Append one row (time t and one value per channel) to a logger's file; gives the number of rows logged so far. |  |
 
 ### sensor (extension)
 
