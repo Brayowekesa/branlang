@@ -1,0 +1,48 @@
+--- building systems ---
+1 / (s^2 + 2s + 1) [1] [1, 2, 1]
+2s / (s^2 - 4)
+3 / (2s^2 + 0.5s - 1)
+(-s + 1) / (s + 1)
+5 1 / (-2)
+3 / (0.5s + 1)
+4 / (s^2 + 2s + 4) 4 / (s^2 + 0.4s + 1)
+--- block diagrams ---
+1 / (s^2 + 3s + 2)
+10 / (s^2 + 3s + 2)
+(2s + 3) / (s^2 + 3s + 2)
+2 / (s + 3)
+(s + 2) / (s^2 + 3s + 3)
+2 / (s - 1)
+--- PID ---
+(0.5s^2 + 2s + 1) / s
+(7s^2 + 21s + 10) / (s^2 + 10s)
+3 | (2s + 4) / s | (3s + 20) / (s + 20)
+--- poles and zeros ---
+[-1.0, -2.0]
+[-1+2j, -1-2j]
+[-1.0, -1.0, -1.0]
+[0.0, -1.0]
+[3.0] [0+2j, 0-2j]
+[]
+complex -0.5+0.866j -0.5-0.866j
+--- stability and DC gain ---
+true false
+false false
+0.6667
+1.5 7.0
+10 / (s^3 + 3s^2 + 3s + 11) false
+true
+--- mistakes ---
+text system !! control.poles(): the system must be a transfer function made with control.tf(num, den) (or a number for a plain gain), not a string ("abc").
+empty den !! control.tf(): the denominator is empty; give at least one coefficient, e.g. [1].
+zero den !! control.tf(): the denominator is 0, so this is not a valid transfer function.
+bad coefficient !! control.tf(): the numerator must contain only finite numbers, but item 1 is a string ("a").
+one arg !! control.tf() takes two arrays: control.tf(num, den), e.g. control.tf([1], [1, 2, 1]) for 1 / (s^2 + 2s + 1), but got 1 argument.
+integrator !! control.dc_gain(): the system has a pole at s = 0 (an integrator), so its DC gain is infinite.
+cancel !! control.dc_gain(): both the numerator and the denominator are 0 at s = 0; cancel the common factor s first.
+sign !! control.feedback(): sign must be -1 (negative feedback) or 1 (positive feedback), not 2.
+series of one !! control.series() takes two or more systems, one after the other: control.series(a, b), but got 1 argument.
+zeros of 0 !! control.zeros(): the numerator is 0 (the system is always 0), so its zeros are not defined.
+tau !! control.first_order(): tau (the time constant) must be greater than 0, but it is 0.
+pid filter !! control.pid(): N (the derivative filter) must be greater than 0, but it is -5.
+missing member !! Module 'control' has no member 'rootlocus'.

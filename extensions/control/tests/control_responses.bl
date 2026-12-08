@@ -1,0 +1,82 @@
+// control extension: step, impulse and general responses, step_info, Bode data
+import "control"
+import "math"
+
+fn attempt(label, f):
+    try:
+        show(label, "->", f())
+    catch e:
+        show(label, "!!", e)
+
+fn r4(values):
+    return map(values, fn(v) => round(v, 4))
+
+show("--- step response ---")
+mem first = control.tf([1], [1, 1])
+mem r = control.step(first, 5, 10)
+show(len(r.t), r.t)
+show(r4(r.y))
+show("y(1) =", round(r.y[2], 4), "expected", round(1 - math.exp(-1), 4))
+mem lead = control.step_response(control.tf([1, 2], [1, 1]), 2, 4)
+show("with direct feedthrough:", r4(lead.y))
+show("plain gain:", control.step(4, 1, 2).y)
+show("default steps:", len(control.step(first, 1).t))
+
+show("--- impulse response ---")
+mem imp = control.impulse(first, 2, 4)
+show(r4(imp.y))
+mem osc = control.impulse_response(control.tf([1], [1, 0, 1]), math.pi, 4)
+show("sin(t):", r4(osc.y))
+
+show("--- any input ---")
+mem ramp = control.response(first, fn(t) => t, 4, 4)
+show(ramp.u, r4(ramp.y))
+mem samples = control.simulate(first, [0, 1, 1, 1, 0, 0], 5)
+show(samples.t, r4(samples.y))
+show(r4(control.simulate(first, 2, 1, 2).y))
+mem wave = control.simulate(first, fn(t) => math.sin(t), 20, 2000)
+mem expected = round((math.sin(20) - math.cos(20) + math.exp(-20)) / 2, 4)
+show("sine at t = 20:", round(wave.y[2000], 4), "expected", expected)
+
+show("--- step_info ---")
+mem info = control.step_info(control.step(first, 10, 1000))
+show(round(info.rise_time, 3), round(math.log(9), 3), round(info.settling_time, 3), round(math.log(50), 3))
+show(info.overshoot, round(info.final_value, 4))
+mem second = control.second_order(1, 0.5)
+mem s2 = control.step_summary(control.step(second, 30, 750))
+show("overshoot:", round(s2.overshoot, 1), "% peak:", round(s2.peak, 4), "at t =", round(s2.peak_time, 3))
+show("rise:", round(s2.rise_time, 3), "settling:", round(s2.settling_time, 2), "final:", round(s2.final_value, 4))
+show(s2.peak > s2.final_value, s2.peak_time > s2.rise_time)
+// A PID loop around 1 / (s + 1)^2 settles at 1 with no steady-state error
+mem plant = control.tf([1], [1, 2, 1])
+mem pid_loop = control.closed_loop(control.series(control.pid(2, 1, 0.5, 10), plant))
+mem s3 = control.step_info(control.step(pid_loop, 40, 2000))
+show("PID loop:", control.stable(pid_loop), round(s3.final_value, 4), round(s3.overshoot, 1), round(s3.settling_time, 2))
+// A negative step works too
+show(round(control.step_info(control.step(control.tf([-2], [1, 1]), 10, 1000)).final_value, 3))
+
+show("--- Bode ---")
+mem bd = control.bode(first, 0.01, 100, 5)
+show(bd.w)
+show(r4(bd.magnitude_db))
+show(r4(bd.phase_deg))
+mem b3 = control.frequency_response(control.tf([1], [1, 3, 3, 1]), 0.1, 100, 4)
+show(r4(b3.magnitude_db), r4(b3.phase_deg))
+mem nmp = control.bode(control.tf([-1, 1], [1, 1]), 0.001, 1000, 3)
+show("non-minimum phase:", r4(nmp.magnitude_db), r4(nmp.phase_deg))
+show(len(control.bode(second, 0.1, 10).w))
+
+show("--- mistakes ---")
+attempt("improper", fn() => control.step(control.pid(1, 1, 1), 5))
+attempt("t_end", fn() => control.step(first, 0))
+attempt("steps", fn() => control.step(first, 1, 0))
+attempt("steps text", fn() => control.impulse(first, 1, "many"))
+attempt("blows up", fn() => control.step(control.tf([1], [1, -100]), 100))
+attempt("input", fn() => control.response(first, "x", 1))
+attempt("input array", fn() => control.response(first, [1, 2, 3], 1, 5))
+attempt("input fn", fn() => control.response(first, fn(t) => "hi", 1))
+attempt("info", fn() => control.step_info([1, 2]))
+attempt("info zero", fn() => control.step_info({"t": [0, 1, 2], "y": [0, 0, 0]}))
+attempt("bode range", fn() => control.bode(first, 10, 1))
+attempt("bode points", fn() => control.bode(first, 1, 10, 1))
+attempt("bode pole", fn() => control.bode(control.tf([1], [1, 0, 1]), 0.5, 2, 3))

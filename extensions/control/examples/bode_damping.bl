@@ -1,0 +1,32 @@
+// Bode plot: how damping shapes a resonance
+// The frequency response of a second-order system (natural frequency 1 rad/s) for three damping ratios.
+import "control"
+import "plot"
+import "math"
+
+mem zetas = [0.1, 0.5, 1]
+
+for zeta in zetas:
+  mem sys = control.second_order(1, zeta)
+  mem bode = control.frequency_response(sys, 0.1, 10, 300)
+  // The highest point of the magnitude curve is the resonance peak
+  mem peak = reduce(bode.magnitude_db, fn(a, b) => max(a, b), -1000)
+  show("zeta = {zeta}: {sys.text}, highest gain {round(peak, 2)} dB, poles {map(control.poles(sys), fn(p) => round(p, 3))}")
+  // Draw against log10(w), so each decade gets the same width
+  plot.line(map(bode.w, fn(w) => math.log10(w)), bode.magnitude_db, "zeta = {zeta}")
+
+plot.name("Bode magnitude of 1 / (s^2 + 2 zeta s + 1)")
+plot.xlabel("log10 of frequency (rad/s)")
+plot.ylabel("gain (dB)")
+plot.show()
+
+// The phase always passes -90 degrees at the natural frequency
+for zeta in zetas:
+  mem bode = control.bode(control.second_order(1, zeta), 0.1, 10, 300)
+  plot.line(map(bode.w, fn(w) => math.log10(w)), bode.phase_deg, "zeta = {zeta}")
+  show("zeta = {zeta}: phase at w = 1 is {round(control.bode(control.second_order(1, zeta), 1, 2, 2).phase_deg[0], 1)} degrees")
+
+plot.name("Bode phase")
+plot.xlabel("log10 of frequency (rad/s)")
+plot.ylabel("phase (degrees)")
+plot.show()

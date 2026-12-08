@@ -1,0 +1,44 @@
+--- step response ---
+11 [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0]
+[0.0, 0.3935, 0.6321, 0.7769, 0.8647, 0.9179, 0.9502, 0.9698, 0.9817, 0.9889, 0.9933]
+y(1) = 0.6321 expected 0.6321
+with direct feedthrough: [1.0, 1.3935, 1.6321, 1.7769, 1.8647]
+plain gain: [4.0, 4.0, 4.0]
+default steps: 501
+--- impulse response ---
+[1.0, 0.6065, 0.3679, 0.2231, 0.1353]
+sin(t): [0.0, 0.7071, 1.0, 0.7071, 0.0]
+--- any input ---
+[0.0, 1.0, 2.0, 3.0, 4.0] [0.0, 0.3679, 1.1353, 2.0498, 3.0183]
+[0.0, 1.0, 2.0, 3.0, 4.0, 5.0] [0.0, 0.3679, 0.7675, 0.9145, 0.6006, 0.221]
+[0.0, 0.7869, 1.2642]
+sine at t = 20: 0.2524 expected 0.2524
+--- step_info ---
+2.197 2.197 3.91 3.912
+0.0 1.0
+overshoot: 16.3 % peak: 1.163 at t = 3.628
+rise: 1.638 settling: 8.08 final: 1.0
+true true
+PID loop: true 1.0 0.0 2.67
+-2.0
+--- Bode ---
+[0.01, 0.1, 1.0, 10.0, 100.0]
+[-0.0004, -0.0432, -3.0103, -20.0432, -40.0004]
+[-0.5729, -5.7106, -45.0, -84.2894, -89.4271]
+[-0.1296, -9.0309, -60.1296, -120.0013] [-17.1318, -135.0, -252.8682, -268.2812]
+non-minimum phase: [0.0, 0.0, 0.0] [-0.1146, -90.0, -179.8854]
+200
+--- mistakes ---
+improper !! control.step(): the system has a numerator of higher degree (2) than its denominator (1), so it is improper and cannot be simulated (its response would contain impulses). For a PID controller, add a derivative filter: control.pid(kp, ki, kd, 10).
+t_end !! control.step(): t_end (the end time) must be a positive number, but it is 0.
+steps !! control.step(): steps must be at least 1, but it is 0.
+steps text !! control.impulse(): steps must be a whole number, not a string ("many").
+blows up !! control.step(): the response grew too large to compute (it passed 1e308 near t = 7.2); the system is unstable. Try a shorter time.
+input !! control.response(): the input must be a function of t (e.g. fn(t) => math.sin(t)), a number, or an array of values, not a string ("x").
+input array !! control.response(): the input array has 3 values, but 5 steps need 6 (one for each time, from 0 to t_end).
+input fn !! control.response(): input must return a number, but input(0) returned a string ("hi").
+info !! control.step_info(): give it the result of control.step(sys, t_end) (an object with t and y), not an array.
+info zero !! control.step_info(): the final value is 0, so rise time, overshoot and settling time are not defined. Is the system stable, with a DC gain that is not 0?
+bode range !! control.bode(): the frequencies must satisfy 0 < w_min < w_max, but w_min is 10 and w_max is 1.
+bode points !! control.bode(): points must be at least 2, but it is 1.
+bode pole !! control.bode(): the system has a pole at s = j1, where the gain is infinite. Choose a frequency range that does not hit it exactly.

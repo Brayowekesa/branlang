@@ -1,0 +1,6 @@
+// An improper system cannot be simulated: the error names the line and suggests a filter
+import "control"
+mem controller = control.pid(1, 2, 3)
+show(controller.text)
+mem r = control.step(controller, 5)
+show("never printed")
