@@ -104,10 +104,11 @@ CHECKS = [
 ]
 
 def run_check(script, description):
-    """Runs one tests/<script>. Returns (passed, details)."""
+    """Runs one Python check: tests/<script>, or a path such as extensions/x/tests/check_x.py.
+    Returns (passed, details)."""
     env = dict(os.environ, PYTHONIOENCODING='utf-8')
     result = subprocess.run(
-        [sys.executable, str(TEST_DIR / script)],
+        [sys.executable, str(ROOT_DIR / script if "/" in script else TEST_DIR / script)],
         capture_output=True, text=True, encoding='utf-8', cwd=ROOT_DIR, env=env, input="",
     )
     if result.returncode == 0:
@@ -178,6 +179,18 @@ def run_tests(engine='vm'):
     extension_examples = []
     extension_test_count = 0
     for folder in extension_folders():
+        # Python checks shipped with an extension: extensions/<name>/tests/check_*.py (run once, both engines inside).
+        for check in sorted((folder / "tests").glob("check_*.py")):
+            script = check.relative_to(ROOT_DIR).as_posix()
+            extension_test_count += 1
+            print(f"--- Running: {script} ... ", end="")
+            passed, details = run_check(script, f"{folder.name} extension check")
+            print(details.split('\n')[0])
+            if passed:
+                passed_count += 1
+            else:
+                print(details)
+                failed_tests.append(script)
         for test_name, skip in golden_tests(folder / "tests", engine):
             label = f"extensions/{folder.name}/tests/{test_name}"
             if skip:
