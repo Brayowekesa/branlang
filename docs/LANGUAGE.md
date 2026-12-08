@@ -81,6 +81,7 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [Gen Z mode](#gen-z-mode)
   - [control (extension)](#control-extension)
   - [sensor (extension)](#sensor-extension)
+  - [serial (extension)](#serial-extension)
 
 ## Running a program
 
@@ -1205,6 +1206,11 @@ examples use the plain-English one.
 | `control` | `control.step_summary` | `control.step_info` |
 | `control` | `control.pid_controller` | `control.pid` |
 | `sensor` | `sensor.measure` | `sensor.read` |
+| `serial` | `serial.readline` | `serial.read_line` |
+| `serial` | `serial.send` | `serial.write` |
+| `serial` | `serial.query` | `serial.ask` |
+| `serial` | `serial.query_number` | `serial.ask_number` |
+| `serial` | `serial.idn` | `serial.identify` |
 
 ### Built-ins
 
@@ -1463,3 +1469,19 @@ A bundled extension; load with `import "sensor"`. A simulated sensor (temperatur
 | `sensor.unit(device)` | The unit of the device's readings, like "C" or "kPa". |  |
 | `sensor.reset(device)` | Start the device's readings again from the first one. |  |
 | `sensor.kinds` | The kinds of simulated sensor: ["temperature", "pressure", "humidity"]. |  |
+
+### serial (extension)
+
+A bundled extension; load with `import "serial"`. Serial/USB instruments with SCPI-style text commands, plus simulated instruments (multimeter, power supply, echo) that need no hardware.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `serial.connect(target, options)` | Open a device: "sim" (a simulated multimeter), "sim:multimeter", "sim:power_supply", "sim:echo", or a real port like "COM3" or "/dev/ttyUSB0". options is optional, like {"baud": 9600, "timeout": 1, "newline": "\n", "seed": 0}. |  |
+| `serial.close(device)` | Close the device. Using it afterwards is an error; closing it twice is fine. |  |
+| `serial.write(device, text)` | Send one line of text (the newline is added for you). | `serial.send(device, text)` |
+| `serial.read_line(device)` | The next line the device sends, as text; an error if nothing comes within the timeout. | `serial.readline(device)` |
+| `serial.ask(device, command)` | Send a command and return the device's reply line, like serial.ask(dmm, "MEAS:VOLT:DC?"). | `serial.query(device, command)` |
+| `serial.ask_number(device, command)` | Like serial.ask, but turns the reply (like "+4.998123E+00") into a number. | `serial.query_number(device, command)` |
+| `serial.identify(device)` | The device's answer to the standard "*IDN?" command: maker, model, serial number, version. | `serial.idn(device)` |
+| `serial.ports()` | The names of the real serial ports on this computer, as an array (empty without the pyserial package). |  |
+| `serial.instruments` | The simulated instruments: ["multimeter", "power_supply", "echo"]. |  |
