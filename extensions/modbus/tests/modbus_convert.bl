@@ -1,0 +1,45 @@
+// Converting register values: 32-bit floats, signed numbers and PLC-style register numbers.
+import "modbus"
+
+// A 32-bit float takes two registers.
+show(modbus.from_float(42), modbus.to_float([16936, 0]))
+show(modbus.from_float(-1.5), modbus.to_float(modbus.from_float(-1.5)))
+show(modbus.from_float(47.3), modbus.to_float([16957, 13107]))
+// Some devices send the low word first.
+show(modbus.from_float(47.3, "little"), modbus.to_float([13107, 16957], "little"))
+show(modbus.to_float([16957, 13107], "big"), modbus.to_float([13107, 16957], "swapped"))
+show(modbus.from_float(0), modbus.to_float([0, 0]))
+
+// Signed 16-bit values.
+show(modbus.to_signed(0), modbus.to_signed(32767), modbus.to_signed(32768), modbus.to_signed(65535))
+show(modbus.to_signed([1, 65490, 65535]))
+
+// Register numbers as PLC manuals print them, and the 0-based address to use here.
+show(modbus.address_of(40001), modbus.address_of(40100), modbus.address(30001), modbus.address(30010))
+show(modbus.address_of(10001), modbus.address_of(1), modbus.address_of(17), modbus.address_of(400001))
+
+// Errors.
+try:
+    modbus.to_float([1, 2, 3])
+catch e:
+    show(e)
+try:
+    modbus.to_float([1, 2], "middle")
+catch e:
+    show(e)
+try:
+    modbus.from_float(1e40)
+catch e:
+    show(e)
+try:
+    modbus.from_float("ten")
+catch e:
+    show(e)
+try:
+    modbus.to_signed(70000)
+catch e:
+    show(e)
+try:
+    modbus.address_of(20001)
+catch e:
+    show(e)

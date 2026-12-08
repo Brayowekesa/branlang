@@ -1,0 +1,27 @@
+The device answered with Modbus exception 2: illegal data address (register 40101 does not exist on unit 1).
+The device answered with Modbus exception 2: illegal data address (input registers 30099 to 30103 do not all exist on unit 1).
+The device answered with Modbus exception 2: illegal data address (coil 151 does not exist on unit 1).
+The device answered with Modbus exception 2: illegal data address (discrete inputs 10100 to 10101 do not all exist on unit 1).
+The device answered with Modbus exception 2: illegal data address (coils 100 to 101 do not all exist on unit 1).
+The device answered with Modbus exception 3: illegal data value (the device does not accept this value or count).
+The device answered with Modbus exception 3: illegal data value (the device does not accept this value or count).
+setpoint still: 750
+modbus.read_registers(): the address must be a whole number from 0 to 65535 (0 is the first one; modbus.address_of(40001) gives 0).
+modbus.read_registers(): the count must be a whole number from 1 to 125.
+modbus.read_coils(device, address, count) takes a device, an address and an optional count.
+modbus.write_register(): a register value must be a whole number from -32768 to 65535.
+modbus.write_register(): a register value must be a whole number from -32768 to 65535.
+modbus.write_coil(): a coil value must be true or false (or 1 or 0).
+modbus.write_registers(): the values must be an array of 1 to 123 numbers.
+modbus.read_registers() needs a device from modbus.connect(...) as its first argument.
+modbus.step(): the seconds must be a whole number from 0 to 100000.
+modbus.connect(): the target must be text, like "sim", "192.168.0.10:502" or "rtu:COM3".
+modbus.connect(): 'rtu:' is not a Modbus address: write the serial port after "rtu:", like "rtu:COM3".
+modbus.connect(): '10.0.0.1:99999' is not a Modbus address: the port must be a whole number from 1 to 65535.
+modbus.connect(): 'http://plc/' is not a Modbus address: use "sim", "host", "host:port", "tcp://host:port" or "rtu:PORT".
+modbus.connect(): unknown option 'speed'. Options are: unit, timeout, baud, parity, stopbits, seed.
+modbus.connect(): the unit must be a whole number from 0 to 255 (usually 1).
+modbus.connect(): the parity must be "N" (none), "E" (even) or "O" (odd).
+modbus.read_registers(): unit 0 is the broadcast address. You can write to it, but not read from it.
+modbus.read_registers(): the device is closed. Connect to it again with modbus.connect(...).
+modbus.step(): the device is closed. Connect to it again with modbus.connect(...).
