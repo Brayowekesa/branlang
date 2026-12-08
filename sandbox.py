@@ -28,7 +28,9 @@ MEMORY_MESSAGE = "BranLang Error: The program used too much memory and was stopp
 RECURSION_MESSAGE = "BranLang Error: Maximum recursion depth exceeded."
 INTERNAL_MESSAGE = "BranLang Error: Something went wrong inside BranLang while running this program."
 # Only these environment variables reach the worker process; secrets such as GOOGLE_API_KEY never do.
-WORKER_ENV_KEYS = ("PATH", "SYSTEMROOT", "PYTHONPATH", "PYTHONHOME", "LANG", "LC_ALL", "TMP", "TEMP", "TMPDIR")
+# BRANLANG_ALLOW_CAPABILITIES says which extension capabilities safe mode allows (extensions.py).
+WORKER_ENV_KEYS = ("PATH", "SYSTEMROOT", "PYTHONPATH", "PYTHONHOME", "LANG", "LC_ALL", "TMP", "TEMP", "TMPDIR",
+                   "BRANLANG_ALLOW_CAPABILITIES")
 
 
 def time_limit_error(time_limit):

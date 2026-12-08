@@ -1,0 +1,405 @@
+# extensions.py - finds, checks and loads BranLang extensions (ARCHITECTURE.md section 6).
+#
+# An extension is a folder named after it:
+#     <name>/extension.json   the manifest: name, version, description, capabilities, requires,
+#                             aliases, reference (see read_manifest below and docs/EXTENSIONS.md)
+#     <name>/extension.py     def build(ctx): return {"member": python_function_or_value, ...}
+#     <name>/tests/*.bl       golden tests (*.out / *.err), run on both engines by run_tests.py
+#     <name>/examples/*.bl    examples that must run without errors
+#
+# `import "name"` (without .bl) looks in this order:
+#     1. the built-in stdlib modules (stdlib.MODULE_NAMES)
+#     2. bundled extensions:  <repo>/extensions/<name>/
+#     3. the user's folder:   $BRANLANG_HOME/extensions/<name>/   (BRANLANG_HOME defaults to ~/.branlang;
+#                             never searched in safe mode)
+# `import "file.bl"` that is not found next to the program is also looked for in $BRANLANG_HOME/libs/.
+#
+# Capabilities ("files", "network", "hardware") say what an extension can reach. In safe mode (the web
+# playground) an extension only loads if every capability it declares is allowed by the
+# BRANLANG_ALLOW_CAPABILITIES setting (a comma list, empty by default). The CLI and REPL allow everything.
+#
+# Standard library only. This file never imports an extension's code except in load_extension.
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+from common import BranError
+
+ROOT = Path(__file__).resolve().parent
+BUNDLED_DIR = ROOT / "extensions"
+MANIFEST = "extension.json"
+ENTRY = "extension.py"
+CAPABILITIES = ("files", "network", "hardware")
+NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
+MEMBER_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+REQUIREMENT_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]*(:[A-Za-z_][A-Za-z0-9_]*)?$")
+
+
+class ExtensionError(BranError):
+    """A problem with an extension's folder or manifest. The message is fixed, plain-English text."""
+
+
+# ---- where extensions live ---------------------------------------------------
+def user_home():
+    """The user's BranLang folder: $BRANLANG_HOME, or ~/.branlang."""
+    home = os.environ.get("BRANLANG_HOME")
+    return Path(home).expanduser() if home else Path.home() / ".branlang"
+
+
+def user_extensions_dir():
+    return user_home() / "extensions"
+
+
+def user_libs_dir():
+    return user_home() / "libs"
+
+
+def _safe_mode():
+    import stdlib
+    return stdlib.is_safe_mode()
+
+
+def _search_dirs(include_user):
+    """[(source, folder), ...] in search order."""
+    dirs = [("bundled", BUNDLED_DIR)]
+    if include_user:
+        dirs.append(("user", user_extensions_dir()))
+    return dirs
+
+
+def _candidate_folders(folder):
+    """Extension folders inside `folder`, sorted by name (folders starting with _ or . are ignored)."""
+    try:
+        entries = sorted(folder.iterdir(), key=lambda p: p.name)
+    except OSError:
+        return []
+    return [p for p in entries if p.is_dir() and not p.name.startswith(("_", "."))]
+
+
+# ---- names ----------------------------------------------------------------
+def reserved_names():
+    """Names an extension may not have: stdlib modules, keywords and built-in functions."""
+    import stdlib
+    from lexer import KEYWORDS
+    from natives import make_builtins
+    builtins = make_builtins(Exception, lambda f, a: None, lambda v: False)
+    return set(stdlib.MODULE_NAMES), set(KEYWORDS) | set(builtins)
+
+
+def name_problem(name):
+    """Why `name` cannot be an extension name, or None if it can."""
+    if not isinstance(name, str) or not NAME_PATTERN.match(name):
+        return (f"'{name}' is not a valid extension name. Use small letters, digits and _, "
+                "starting with a letter, like: my_sensor")
+    modules, words = reserved_names()
+    if name in modules:
+        return f"'{name}' is the name of a built-in module, so an extension cannot use it."
+    if name in words:
+        return f"'{name}' is a BranLang keyword or built-in function, so an extension cannot use it."
+    return None
+
+
+# ---- the manifest -----------------------------------------------------------
+def read_manifest(folder, check_folder_name=True):
+    """Read and check <folder>/extension.json. Returns the manifest with every field filled in
+    (missing optional fields get their defaults). Raises ExtensionError with a plain-English
+    message for the first problem found. With check_folder_name, the folder must be named
+    after the extension (always true for installed extensions)."""
+    folder = Path(folder)
+    label = folder.name
+    path = folder / MANIFEST
+    if not folder.is_dir():
+        raise ExtensionError(f"'{folder}' is not a folder.")
+    if not path.is_file():
+        raise ExtensionError(f"The '{label}' extension has no {MANIFEST} file.")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise ExtensionError(f"{MANIFEST} of the '{label}' extension is not valid JSON "
+                             f"(line {e.lineno}, column {e.colno}).") from None
+    except (OSError, UnicodeDecodeError):
+        raise ExtensionError(f"{MANIFEST} of the '{label}' extension could not be read as UTF-8 text.") from None
+    if not isinstance(data, dict):
+        raise ExtensionError(f"{MANIFEST} of the '{label}' extension must be a JSON object {{...}}.")
+
+    def problem(text):
+        return ExtensionError(f"{MANIFEST} of the '{label}' extension: {text}")
+
+    name = data.get("name")
+    if not isinstance(name, str) or not name:
+        raise problem('"name" is missing. Add the extension\'s name, like: "name": "my_sensor"')
+    reason = name_problem(name)
+    if reason:
+        raise problem(reason)
+    if check_folder_name and name != folder.name:
+        raise problem(f'"name" is \'{name}\', but the folder is called \'{folder.name}\'. '
+                      "They must be the same.")
+    label = name
+
+    version = data.get("version")
+    if not isinstance(version, str) or not re.match(r"^\d+(\.\d+)*([.\-+][0-9A-Za-z.\-+]*)?$", version):
+        raise problem('"version" must be a version number in quotes, like: "version": "0.1.0"')
+
+    description = data.get("description", "")
+    if not isinstance(description, str) or "\n" in description:
+        raise problem('"description" must be one line of text.')
+
+    capabilities = data.get("capabilities", [])
+    if not isinstance(capabilities, list) or not all(isinstance(c, str) for c in capabilities):
+        raise problem('"capabilities" must be a list, like: "capabilities": ["hardware"]')
+    for capability in capabilities:
+        if capability not in CAPABILITIES:
+            raise problem(f"unknown capability '{capability}'. Capabilities are: "
+                          + ", ".join(CAPABILITIES) + ".")
+
+    requires = data.get("requires", [])
+    if not isinstance(requires, list) or not all(isinstance(r, str) for r in requires):
+        raise problem('"requires" must be a list of Python package names, like: "requires": ["pyserial:serial"]')
+    for requirement in requires:
+        if not REQUIREMENT_PATTERN.match(requirement):
+            raise problem(f"'{requirement}' in \"requires\" is not a package name. Use the pip name, "
+                          "or pip name:import name, like: \"pyserial:serial\"")
+
+    aliases = data.get("aliases", {})
+    if not isinstance(aliases, dict):
+        raise problem('"aliases" must be an object, like: "aliases": {"plain_name": "member"}')
+    for alias, member in aliases.items():
+        if not MEMBER_PATTERN.match(alias) or not isinstance(member, str) or not MEMBER_PATTERN.match(member):
+            raise problem(f"the alias '{alias}' must map a name to a member name, like: \"measure\": \"read\"")
+
+    reference = data.get("reference", [])
+    if not isinstance(reference, list):
+        raise problem('"reference" must be a list of {"call": ..., "about": ...} entries.')
+    for number, entry in enumerate(reference, 1):
+        if (not isinstance(entry, dict) or not isinstance(entry.get("call"), str)
+                or not isinstance(entry.get("about"), str)):
+            raise problem(f'reference entry {number} needs a "call" and an "about" (both text).')
+        if not entry["call"].startswith(name + "."):
+            raise problem(f"reference entry {number} ('{entry['call']}') must start with '{name}.'")
+        aka = entry.get("aka", [])
+        if not isinstance(aka, list) or not all(isinstance(a, str) for a in aka):
+            raise problem(f'"aka" in reference entry {number} must be a list of text.')
+
+    if not (folder / ENTRY).is_file():
+        raise ExtensionError(f"The '{name}' extension has no {ENTRY} file.")
+
+    manifest = dict(data)
+    manifest.update(name=name, version=version, description=description, capabilities=list(capabilities),
+                    requires=list(requires), aliases=dict(aliases),
+                    reference=[dict(e, aka=list(e.get("aka", []))) for e in reference])
+    return manifest
+
+
+def _info(folder, source, check_folder_name=True):
+    """An extension's description: the manifest plus "path" and "source" ("bundled" or "user"),
+    or {"name", "path", "source", "error"} when the manifest has a problem."""
+    try:
+        info = read_manifest(folder, check_folder_name)
+    except ExtensionError as e:
+        return {"name": Path(folder).name, "path": str(folder), "source": source, "error": str(e)}
+    info.update(path=str(folder), source=source)
+    return info
+
+
+# ---- finding extensions -----------------------------------------------------
+def list_extensions(include_user=True):
+    """Every extension folder, bundled ones first, then the user's. Each is a dict as described
+    in _info; a user extension with the same name as a bundled one is listed with "shadowed": True."""
+    found, seen = [], set()
+    for source, folder in _search_dirs(include_user):
+        for path in _candidate_folders(folder):
+            info = _info(path, source)
+            if info["name"] in seen:
+                info["shadowed"] = True
+            seen.add(info["name"])
+            found.append(info)
+    return found
+
+
+def find_extension(name, include_user=None):
+    """The first extension called `name` in search order (a dict as described in _info, which may
+    carry an "error"), or None. include_user defaults to: not in safe mode."""
+    if not isinstance(name, str) or not NAME_PATTERN.match(name):
+        return None
+    import stdlib
+    if name in stdlib.MODULE_NAMES:
+        return None  # stdlib always wins
+    if include_user is None:
+        include_user = not _safe_mode()
+    for source, folder in _search_dirs(include_user):
+        path = folder / name
+        if path.is_dir() and (path / MANIFEST).is_file():
+            return _info(path, source)
+    return None
+
+
+def available_names(include_user=None):
+    """The names `import "name"` can load as an extension right now."""
+    if include_user is None:
+        include_user = not _safe_mode()
+    names = []
+    for info in list_extensions(include_user):
+        if "error" not in info and not info.get("shadowed") and info["name"] not in names:
+            names.append(info["name"])
+    return names
+
+
+# ---- requirements and capabilities -----------------------------------------
+def parse_requirement(requirement):
+    """"pyserial:serial" -> ("pyserial", "serial"); "numpy" -> ("numpy", "numpy")."""
+    pip_name, _, import_name = requirement.partition(":")
+    return pip_name, import_name or pip_name.lower().replace("-", "_").replace(".", "_")
+
+
+def missing_requirements(manifest):
+    """[(pip name, import name), ...] for the required packages that are not installed."""
+    missing = []
+    for requirement in manifest.get("requires", []):
+        pip_name, import_name = parse_requirement(requirement)
+        try:
+            found = importlib.util.find_spec(import_name) is not None
+        except (ImportError, ValueError):
+            found = False
+        if not found:
+            missing.append((pip_name, import_name))
+    return missing
+
+
+def missing_requirement_message(name, pip_name):
+    return (f"The '{name}' extension needs the Python package '{pip_name}'. "
+            f"Install it with: pip install {pip_name}")
+
+
+def allowed_capabilities():
+    """Capabilities allowed in safe mode, from BRANLANG_ALLOW_CAPABILITIES (a comma list, default none)."""
+    text = os.environ.get("BRANLANG_ALLOW_CAPABILITIES", "")
+    return {part.strip().lower() for part in text.split(",") if part.strip()}
+
+
+def blocked_capabilities(manifest, safe_mode=None):
+    """The extension's capabilities that are not allowed now (always none outside safe mode)."""
+    if safe_mode is None:
+        safe_mode = _safe_mode()
+    if not safe_mode:
+        return []
+    allowed = allowed_capabilities()
+    return [c for c in manifest.get("capabilities", []) if c not in allowed]
+
+
+def _join(words):
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def blocked_message(name, capabilities):
+    verb = "is" if len(capabilities) == 1 else "are"
+    return (f"The '{name}' extension uses {_join(capabilities)}, which {verb} turned off "
+            "in the web playground (safe mode).")
+
+
+# ---- loading ----------------------------------------------------------------
+def _import_entry(info):
+    """Import <folder>/extension.py under a module name no other extension uses."""
+    folder = Path(info["path"])
+    entry = folder / ENTRY
+    module_name = f"branlang_ext_{info['name']}"
+    existing = sys.modules.get(module_name)
+    if existing is not None and getattr(existing, "__file__", None) != str(entry):
+        digest = hashlib.sha1(str(entry).encode("utf-8")).hexdigest()[:8]
+        module_name = f"{module_name}_{digest}"
+        existing = sys.modules.get(module_name)
+    if existing is not None:
+        return existing
+    # The folder is a package, so extension.py can use relative imports (from . import _helpers).
+    spec = importlib.util.spec_from_file_location(module_name, entry, submodule_search_locations=[str(folder)])
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(module_name, None)
+        raise
+    return module
+
+
+def failed_message(name, error):
+    return (f"The '{name}' extension failed to load: its {ENTRY} raised a Python "
+            f"{type(error).__name__}. Check the extension with: python branpkg.py test {name}")
+
+
+def load_extension(name, Error, call, is_callable):
+    """The members of extension `name` (a fresh dict, aliases applied), for `import "name"`.
+    Every problem is raised as Error(fixed plain-English text), so try/catch can catch it."""
+    import stdlib
+    safe = stdlib.is_safe_mode()
+    info = find_extension(name, include_user=not safe)
+    if info is None:
+        raise Error(stdlib.module_not_found_message(name))
+    if "error" in info:
+        raise Error(info["error"])
+    blocked = blocked_capabilities(info, safe)
+    if blocked:
+        raise Error(blocked_message(name, blocked))
+    for pip_name, _ in missing_requirements(info)[:1]:
+        raise Error(missing_requirement_message(name, pip_name))
+    context = stdlib.ModuleContext(Error, call, is_callable, extension_dir=info["path"], safe_mode=safe)
+    try:
+        module = _import_entry(info)
+        build = getattr(module, "build", None)
+        if not callable(build):
+            raise Error(f"The '{name}' extension failed to load: its {ENTRY} has no build(ctx) function.")
+        members = build(context)
+        if not isinstance(members, dict) or not all(isinstance(k, str) for k in members):
+            raise Error(f"The '{name}' extension failed to load: build(ctx) must return a dict of members.")
+    except BranError:
+        raise  # a BranLang error the extension raised on purpose (ctx.Error), or a safe-mode limit
+    except RecursionError:
+        raise
+    except Exception as e:
+        raise Error(failed_message(name, e)) from None
+    members = dict(members)
+    for alias, original in info["aliases"].items():
+        if original not in members:
+            raise Error(f"The '{name}' extension failed to load: its alias '{alias}' points to "
+                        f"'{original}', which build(ctx) does not return.")
+        members.setdefault(alias, members[original])
+    return members
+
+
+# ---- .bl libraries ----------------------------------------------------------
+def find_library(filename):
+    """Where `import "filename"` reads from: the file itself (relative to the current folder) if it
+    exists, else $BRANLANG_HOME/libs/<filename> (never in safe mode). None if neither exists."""
+    if os.path.isfile(filename):
+        return filename
+    if _safe_mode():
+        return None
+    candidate = user_libs_dir() / filename
+    if not os.path.isabs(filename) and candidate.is_file():
+        return str(candidate)
+    return None
+
+
+def list_libraries():
+    """[(file name, path), ...] for the .bl libraries in $BRANLANG_HOME/libs."""
+    try:
+        return sorted((p.name, str(p)) for p in user_libs_dir().iterdir() if p.is_file() and p.suffix == ".bl")
+    except OSError:
+        return []
+
+
+# ---- cheat sheet --------------------------------------------------------------
+def reference_sections(include_user=False):
+    """Cheat-sheet sections (the shape of stdlib/reference.py) for the extensions that load here,
+    bundled ones by default. Each section also has "extension": True and its "description"."""
+    sections = []
+    for info in list_extensions(include_user):
+        if "error" in info or info.get("shadowed") or not info["reference"]:
+            continue
+        sections.append({"title": info["name"], "import": f'import "{info["name"]}"',
+                         "description": info["description"], "extension": True,
+                         "items": [dict(item) for item in info["reference"]]})
+    return sections

@@ -1,0 +1,35 @@
+// The sensor extension: simulated devices with repeatable readings.
+import "sensor"
+
+show(sensor.kinds)
+
+mem probe = sensor.simulated("temperature", 7)
+show(sensor.unit(probe))
+mem first = sensor.read(probe)
+show(first)
+show(sensor.read_many(probe, 3))
+
+// The same seed gives the same readings; reset starts again.
+sensor.reset(probe)
+show(sensor.measure(probe) == first)
+
+mem other = sensor.simulated("temperature", 7)
+show(sensor.read(other) == first)
+
+mem air = sensor.simulated("pressure")
+show(sensor.unit(air), sensor.read(air))
+show(len(sensor.read_many(sensor.simulated("humidity", 1), 10)))
+
+// Mistakes are BranLang errors that try/catch can catch.
+try:
+    sensor.simulated("wind")
+catch e:
+    show(e)
+try:
+    sensor.read(42)
+catch e:
+    show(e)
+try:
+    sensor.read_many(probe, -1)
+catch e:
+    show(e)
