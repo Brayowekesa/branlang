@@ -74,10 +74,15 @@ fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 
 ### M4. Extension system and `branpkg` (next)
 - One registry for extensions (an `extensions/` folder plus installed packages), loaded with `import "name"`
-  through the same `build(ctx)` contract as stdlib.
-- A capability flag per extension (`files`, `network`, `hardware`) that the sandbox checks.
-- `branpkg`: install, list and remove extensions and `.bl` libraries.
-- A template extension with a simulated backend and tests, to copy when writing new ones.
+  through the same `build(ctx)` contract as stdlib — done (2026-12-08). `extensions.py` searches stdlib, then
+  `extensions/<name>/`, then `$BRANLANG_HOME/extensions/<name>/`; the manifest is `extension.json`
+  ([docs/EXTENSIONS.md](docs/EXTENSIONS.md)).
+- A capability flag per extension (`files`, `network`, `hardware`) that the sandbox checks — done (2026-12-08).
+  Safe mode loads only bundled extensions, and only with capabilities listed in `BRANLANG_ALLOW_CAPABILITIES`.
+- `branpkg`: install, list and remove extensions and `.bl` libraries — done (2026-12-08). `python branpkg.py`
+  installs from a local folder, a git URL or a `.bl` file, plus `info`, `new` and `test`.
+- A template extension with a simulated backend and tests, to copy when writing new ones — done (2026-12-08):
+  `extensions/sensor/`, copied by `python branpkg.py new <name>`.
 
 ### M5. BranLang Engineering, first extensions (built on M4)
 Each extension ships with a simulator, tests that run in CI without hardware, and an example.
@@ -98,6 +103,9 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2026-12-08.** `branpkg` installs packages from a local folder or a git URL (https:// or git@) only; there is
+  no central package registry yet. Installing never runs package code or installs Python packages. Approved by
+  the project owner.
 - **2026-12-06.** First release is **v0.1.0**, and the Core language surface is frozen there; versioning rules are in
   "Milestones" above. Before the freeze: `true`/`false`/`null` print in BranLang spelling, `not`/`!` is added
   (new keyword `not`, opcode 57), and lambda errors report the lambda's line. M3 (safe web IDE) was started while

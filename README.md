@@ -98,6 +98,7 @@ BranLang is a fully-featured scripting language that supports:
 *   **Plotting:** line, scatter, bar and function charts as SVG with `import "plot"` (see [Plotting](#plotting)).
 *   **Math and engineering modules:** `math` (with complex numbers), `solve`, `stats` and `matrix` (see [Math and engineering](#math-and-engineering)).
 *   **Engineering helpers:** constants, circuits, decibels and unit conversion with `import "eng"` (see [Engineering helpers](#engineering-helpers-eng)).
+*   **Extensions:** more modules with `import "name"`, managed with `python branpkg.py` (see [Extensions and branpkg](#extensions-and-branpkg)).
 *   **AI-Augmented Web IDE:**
     *   A beautiful web-based editor with syntax highlighting.
     *   A menu of ready-to-run examples, a searchable cheat sheet, and charts you can download as SVG or PNG.
@@ -453,6 +454,32 @@ eng.convert(1, "km", "kg")
 *   Mistakes give friendly errors: `I don't know the unit "mlie". Did you mean "mile"?`, or mixing kinds as above.
 *   `cal` is the small calorie (4.184 J); food "Calories" are `kcal`.
 
+## Extensions and branpkg
+
+Extensions add modules on top of the core language (instruments, control systems, ...). They are loaded
+like built-in modules, with `import "name"`. BranLang comes with `sensor`, a simulated sensor that is
+also the template for writing your own:
+
+```
+import "sensor"
+mem probe = sensor.simulated("temperature", 7)
+show(sensor.read(probe), sensor.unit(probe))   # 21.88 C
+```
+
+`branpkg` installs and manages extensions and `.bl` libraries in `~/.branlang` (or `$BRANLANG_HOME`):
+
+```bash
+python branpkg.py new my_device                 # a new extension, copied from the template
+python branpkg.py test my_device                # run its tests on both engines, and its examples
+python branpkg.py install ./my_device           # or a git URL (https:// or git@), or a file.bl
+python branpkg.py list                          # bundled and installed extensions and libraries
+python branpkg.py info my_device
+python branpkg.py remove my_device
+```
+
+An extension that uses files, the network or hardware says so in its manifest, and is turned off in the web
+playground's safe mode. How to write, test and install one: [docs/EXTENSIONS.md](docs/EXTENSIONS.md).
+
 ## Friendly names
 
 Many module functions also have a plain-English name. Both names always work; the docs and the
@@ -548,6 +575,8 @@ It also checks that `docs/LANGUAGE.md` is up to date with its generator (`tests/
 runs every example in it on both engines (`tests/check_language_examples.py`).
 It also runs every program in `examples/` (in a temporary folder, so their charts don't litter the repo)
 and fails if any of them stops with an error.
+Bundled extensions are tested the same way: every `extensions/<name>/tests/*.bl` on both engines, and every
+`extensions/<name>/examples/*.bl`; `tests/check_extensions.py` checks the extension loader and `branpkg`.
 
 GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
 The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
