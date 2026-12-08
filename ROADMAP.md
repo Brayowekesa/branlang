@@ -98,6 +98,9 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2026-12-08.** M4: extensions and `.bl` libraries install from a local folder or a git URL with `branpkg`; a
+  central package index waits until there are several extensions. `control` (M5 item 4) is built in parallel
+  with M4, as the roadmap allows. Approved by the project owner.
 - **2026-12-06.** First release is **v0.1.0**, and the Core language surface is frozen there; versioning rules are in
   "Milestones" above. Before the freeze: `true`/`false`/`null` print in BranLang spelling, `not`/`!` is added
   (new keyword `not`, opcode 57), and lambda errors report the lambda's line. M3 (safe web IDE) was started while
