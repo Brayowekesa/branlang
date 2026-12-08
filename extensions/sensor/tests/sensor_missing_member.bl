@@ -1,0 +1,3 @@
+import "sensor"
+mem probe = sensor.simulated("humidity", 3)
+show(sensor.reed(probe))

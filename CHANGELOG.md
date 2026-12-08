@@ -2,6 +2,30 @@
 
 Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
+## v0.3.0 (2026-12-08), extensions, branpkg and control systems
+
+Roadmap M4 is done, and the first BranLang Engineering extension, `control`, is here. The core language is
+unchanged; extensions are loaded with the same `import "name"` as the built-in modules.
+
+**Extensions.** An extension is a folder with `extension.json` (name, version, what it may touch, Python packages
+it needs, cheat-sheet entries) and `extension.py`. `import "name"` looks in the built-in modules first, then the
+bundled `extensions/` folder, then your own `~/.branlang/extensions/`. A missing Python package gives the exact
+`pip install` command. See [docs/EXTENSIONS.md](docs/EXTENSIONS.md).
+
+**Safe by default.** Extensions say whether they use files, the network or hardware. In the web IDE's safe mode
+those are blocked unless the server owner allows them (`BRANLANG_ALLOW_CAPABILITIES`), and only bundled
+extensions load.
+
+**branpkg.** `python branpkg.py install <folder | git URL | file.bl>`, `list`, `info`, `remove`, `new <name>`
+(a ready-to-edit extension from the template) and `test`. Installing never runs package code.
+`import "utils.bl"` also finds libraries installed with branpkg.
+
+**`control` extension.** Transfer functions, first- and second-order systems, series / parallel / closed-loop
+block diagrams, PID controllers, step, impulse and custom-input responses, poles, zeros, stability, steady-state
+gain, rise time / overshoot / settling time, and frequency (Bode) response. Checked against textbook values.
+
+**`sensor` extension.** A simulated sensor with repeatable readings: the template for new extensions.
+
 ## v0.2.0 (2026-12-06), safe web IDE for hosting
 
 Roadmap M3 is done: the web IDE can be hosted for other people by following [DEPLOY.md](DEPLOY.md). The language

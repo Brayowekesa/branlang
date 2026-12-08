@@ -1,0 +1,19 @@
+// Room monitor
+// Log a simulated temperature sensor, then report the average and the warmest reading.
+import "sensor"
+import "stats"
+
+mem room = sensor.simulated("temperature", 42)
+mem unit = sensor.unit(room)
+mem log = sensor.read_many(room, 12)
+
+for i from 0 to len(log) - 1:
+    show("reading {i + 1}: {log[i]} {unit}")
+
+show("average: {round(stats.average(log), 2)} {unit}")
+show("warmest: {max(log)} {unit}")
+
+when max(log) > 22:
+    show("Too warm: open a window.")
+otherwise:
+    show("Comfortable.")

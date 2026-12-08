@@ -60,6 +60,7 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [Uncaught errors](#uncaught-errors)
 - [Modules: `import`](#modules-import)
   - [Built-in modules: `import "name"`](#built-in-modules-import-name)
+  - [Extensions: `import "name"`](#extensions-import-name)
   - [Your own files: `import "file.bl"`](#your-own-files-import-filebl)
 - [Input and output](#input-and-output)
   - [Printing: `show`](#printing-show)
@@ -78,6 +79,8 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [plot](#plot)
   - [eng](#eng)
   - [Gen Z mode](#gen-z-mode)
+  - [control (extension)](#control-extension)
+  - [sensor (extension)](#sensor-extension)
 
 ## Running a program
 
@@ -1042,11 +1045,35 @@ show(stats.average([2, 4, 9]))
 
 Reading a member that a module does not have is an error that suggests the closest name.
 
+### Extensions: `import "name"`
+
+Extensions add more modules, for example for instruments or control systems. They are loaded the same way
+and work the same way as built-in modules. `import "name"` looks for a built-in module first, then for an
+extension that comes with BranLang (in the `extensions` folder), then for one you installed with
+`python branpkg.py install` (in `~/.branlang/extensions`). The `sensor` extension, a simulated sensor, comes
+with BranLang:
+
+```branlang
+import "sensor"
+mem probe = sensor.simulated("temperature", 7)
+show(sensor.read(probe), sensor.unit(probe))
+```
+```output
+21.88 C
+```
+
+An extension that uses files, the network or hardware is turned off in the web playground (safe mode), and
+importing it there is an error that `try`/`catch` can catch. `import "name"` with a name that is neither a
+module nor an extension is an error that lists the ones that are available. Writing and installing
+extensions is explained in [EXTENSIONS.md](EXTENSIONS.md); the bundled ones are listed in
+[Built-in functions and modules](#built-in-functions-and-modules).
+
 ### Your own files: `import "file.bl"`
 
 `import "file.bl"` runs another BranLang file and makes its variables, constants and functions available.
-The path is relative to the folder you run BranLang from. A file is only run once, however many times it
-is imported. For example, with this file saved as `shapes.bl`:
+The path is relative to the folder you run BranLang from; if the file is not there, BranLang also looks in
+`~/.branlang/libs` (where `python branpkg.py install file.bl` puts libraries). A file is only run once,
+however many times it is imported. For example, with this file saved as `shapes.bl`:
 
 <!-- check: file shapes.bl -->
 ```branlang
@@ -1167,6 +1194,17 @@ examples use the plain-English one.
 | `eng` | `eng.avogadro` | `eng.N_A` |
 | `eng` | `eng.electron_charge` | `eng.e_charge` |
 | `eng` | `eng.gas_constant` | `eng.R` |
+| `control` | `control.transfer_function` | `control.tf` |
+| `control` | `control.closed_loop` | `control.feedback` |
+| `control` | `control.step_response` | `control.step` |
+| `control` | `control.impulse_response` | `control.impulse` |
+| `control` | `control.simulate` | `control.response` |
+| `control` | `control.frequency_response` | `control.bode` |
+| `control` | `control.stable` | `control.is_stable` |
+| `control` | `control.steady_state_gain` | `control.dc_gain` |
+| `control` | `control.step_summary` | `control.step_info` |
+| `control` | `control.pid_controller` | `control.pid` |
+| `sensor` | `sensor.measure` | `sensor.read` |
 
 ### Built-ins
 
@@ -1378,3 +1416,50 @@ Load with `import "genz"`.
 | --- | --- | --- |
 | `genz.rate(score)` | Turn a 0-10 score into a verdict: "absolute W", "mid", "L", ... |  |
 | `genz.hype()` | A random bit of hype. Importing genz also makes error messages playful. |  |
+
+### control (extension)
+
+A bundled extension; load with `import "control"`. Control systems: transfer functions, block diagrams, step and impulse responses, PID controllers, poles, stability and Bode plots. Pure computation.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `control.transfer_function(num, den)` | A system G(s) = num(s) / den(s) from coefficient arrays, highest power first: control.tf([1], [1, 2, 1]) is 1 / (s^2 + 2s + 1). Short name: control.tf. | `control.tf` |
+| `control.tf(num, den)` | Short name for control.transfer_function. The result is an object {num, den, text}. | `control.transfer_function` |
+| `control.first_order(k, tau)` | The first-order system k / (tau s + 1). |  |
+| `control.second_order(wn, zeta, k)` | The second-order system k wn^2 / (s^2 + 2 zeta wn s + wn^2); k is optional (default 1). |  |
+| `control.describe(sys)` | The system as readable text, e.g. "1 / (s^2 + 2s + 1)". |  |
+| `control.series(a, b)` | Two (or more) systems one after the other: a * b. |  |
+| `control.parallel(a, b)` | Two (or more) systems whose outputs are added: a + b. |  |
+| `control.closed_loop(g, h)` | Negative feedback g / (1 + g h); h is optional (default 1, unity feedback). A third argument 1 gives positive feedback. Short name: control.feedback. | `control.feedback` |
+| `control.feedback(g, h, sign)` | Short name for control.closed_loop. | `control.closed_loop` |
+| `control.pid(kp, ki, kd, N)` | A PID controller kp + ki/s + kd s; with N (optional) the derivative is filtered, kd N s / (s + N), so it can be simulated. Also control.pid_controller. | `control.pid_controller` |
+| `control.pid_controller(kp, ki, kd, N)` | Plain name for control.pid. | `control.pid` |
+| `control.poles(sys)` | The poles (roots of the denominator), largest real part first; complex ones as complex numbers. |  |
+| `control.zeros(sys)` | The zeros (roots of the numerator). |  |
+| `control.stable(sys)` | true when every pole has a negative real part. Also control.is_stable. | `control.is_stable` |
+| `control.is_stable(sys)` | Short name for control.stable. | `control.stable` |
+| `control.steady_state_gain(sys)` | The DC gain G(0): where a stable system's step response settles. Also control.dc_gain. | `control.dc_gain` |
+| `control.dc_gain(sys)` | Short name for control.steady_state_gain. | `control.steady_state_gain` |
+| `control.step_response(sys, t_end, steps)` | Response to a unit step from t = 0 to t_end; gives {t, y} with steps + 1 points (steps is optional, default 500). Also control.step. | `control.step` |
+| `control.step(sys, t_end, steps)` | Short name for control.step_response. | `control.step_response` |
+| `control.impulse_response(sys, t_end, steps)` | Response to a unit impulse; gives {t, y}. Also control.impulse. | `control.impulse` |
+| `control.impulse(sys, t_end, steps)` | Short name for control.impulse_response. | `control.impulse_response` |
+| `control.simulate(sys, input, t_end, steps)` | Response to any input: a function of t, a number, or an array of values; gives {t, u, y}. Also control.response. | `control.response` |
+| `control.response(sys, input, t_end, steps)` | Short name for control.simulate. | `control.simulate` |
+| `control.step_summary(result)` | Rise time (10-90%), settling time (2% band), overshoot (%), peak, peak time and final value of a step result. Also control.step_info. | `control.step_info` |
+| `control.step_info(result)` | Short name for control.step_summary. | `control.step_summary` |
+| `control.frequency_response(sys, w_min, w_max, points)` | Bode data from w_min to w_max rad/s (log spaced, points optional, default 200); gives {w, magnitude_db, phase_deg}. Also control.bode. | `control.bode` |
+| `control.bode(sys, w_min, w_max, points)` | Short name for control.frequency_response. | `control.frequency_response` |
+
+### sensor (extension)
+
+A bundled extension; load with `import "sensor"`. A simulated sensor (temperature, pressure, humidity) with repeatable readings. The template for new extensions.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `sensor.simulated(kind, seed)` | A simulated sensor: kind is "temperature", "pressure" or "humidity"; the same seed gives the same readings (seed is optional). |  |
+| `sensor.read(device)` | The device's next reading, a number rounded to 2 digits. | `sensor.measure(device)` |
+| `sensor.read_many(device, n)` | The next n readings, as an array. |  |
+| `sensor.unit(device)` | The unit of the device's readings, like "C" or "kPa". |  |
+| `sensor.reset(device)` | Start the device's readings again from the first one. |  |
+| `sensor.kinds` | The kinds of simulated sensor: ["temperature", "pressure", "humidity"]. |  |

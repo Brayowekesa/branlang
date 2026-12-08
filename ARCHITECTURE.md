@@ -34,7 +34,10 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `vm.py` | Stack-based bytecode engine, the default (`python branlang.py file.bl`). |
 | `natives.py` | `make_builtins(Error, call, is_callable)`, the built-in functions shared by both engines (`len`, `map`, `range`, `vibe`, ...). |
 | `common.py` | `BranError` and its subclasses, `note_location`, `describe` (the user-facing error text, including the Gen Z wording), and `from_python_error` (turns Python exceptions into BranLang errors). |
-| `stdlib/` | Built-in modules loaded with `import "name"`: `math`, `solve`, `stats`, `matrix`, `plot`, `eng`, `genz`, plus `reference.py` (cheat-sheet data). Files starting with `_` are private helpers. |
+| `stdlib/` | Built-in modules loaded with `import "name"`: `math`, `solve`, `stats`, `matrix`, `plot`, `eng`, `genz`, plus `reference.py` (cheat-sheet data). Files starting with `_` are private helpers. `stdlib.is_module`/`load_module` are what both engines call for `import "name"`; they also load extensions. |
+| `extensions.py` | The extension loader (section 6): finds, lists, validates and loads extensions, checks capabilities and required packages, and finds `.bl` libraries in `$BRANLANG_HOME/libs`. |
+| `extensions/` | Bundled extensions, one folder each (`extensions/sensor/` is the simulated sensor and the template for new extensions). |
+| `branpkg.py` | The package tool: `python branpkg.py install / list / info / remove / new / test` for extensions and `.bl` libraries. |
 | `branlang.py` | Command line: `run(source, engine)`, `python branlang.py [--ast] [file.bl]`. Without a file it starts the REPL. |
 | `version.py` | The BranLang version (`VERSION`), shown by `python branlang.py --version` and the REPL banner. |
 | `repl.py` | Interactive prompt. It keeps state between inputs and prints the value of a bare expression. |
@@ -42,7 +45,7 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `sandbox.py` | Safe mode for the web IDE (section 7): `run_safely` (in-process, both engines) and `run_in_subprocess` (a limited worker process). |
 | `webguard.py` | Limits for a shared web IDE (safe mode only): programs running at once, requests per visitor. |
 | `Dockerfile`, `requirements-deploy.txt`, `DEPLOY.md` | Hosting the web IDE for other people (gunicorn, a user with no rights). |
-| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, and every `examples/*.bl`. |
+| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl` and `examples/*.bl`. |
 | `examples/` | Engineering and math demos, also shown in the IDE's Examples menu. All of them must run without errors. |
 | `docs/` | The language reference `docs/LANGUAGE.md` (generated; its hand-written source is `docs/language_template.md`), images and generated reports (for example `docs/TEST_RESULTS.md`). |
 | `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. |
@@ -117,13 +120,62 @@ TCP/RTU, sensor data acquisition, PLC links, real-time monitoring, control simul
 - An extension uses the **same `build(ctx)` contract** as a stdlib module and is loaded with `import "name"`.
   It needs no change to the lexer, parser or engines. If an extension seems to need new syntax, that is a
   Core proposal and goes through the roadmap first.
-- Extensions live **outside the core**, either in an `extensions/` folder or as separate packages, and are
-  discovered through one registry (planned: the `branpkg` work in the roadmap). Core never imports an extension.
+- Extensions live **outside the core**, in the `extensions/` folder or in the user's folder, and are found and
+  loaded only by `extensions.py`. Core code never imports an extension.
 - Extension dependencies (pyserial, pymodbus, ...) are installed only with the extension, never in the core `requirements.txt`.
 - Every hardware extension ships a **simulated backend** (a fake device), so its tests and examples run in CI
   and in the web IDE with no hardware attached.
 - Anything that touches hardware, the network or files must be **off by default in the web IDE** and switched on
   by an explicit setting. A program pasted into a public page must never reach a serial port or a PLC.
+
+### How extensions work
+
+An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md) has the full guide):
+
+```
+<name>/extension.json   {"name", "version", "description", "capabilities": [...], "requires": [...],
+                         "aliases": {"plain_name": "member"}, "reference": [{"call", "about", "aka"?}]}
+<name>/extension.py     def build(ctx): return {"member": python_function_taking_args_list_or_value}
+<name>/tests/*.bl       golden tests with .out / .err, run on both engines by run_tests.py
+<name>/examples/*.bl    must run without errors (run_tests.py runs them)
+```
+
+- **Names** match `^[a-z][a-z0-9_]*$` and may not be a stdlib module, a keyword or a built-in function
+  (validation rejects them). The folder name must equal `"name"`.
+- **Search order** for `import "name"` (no `.bl`): 1) stdlib `MODULE_NAMES`, 2) bundled `extensions/<name>/`,
+  3) the user folder `$BRANLANG_HOME/extensions/<name>/` (`BRANLANG_HOME` defaults to `~/.branlang`). The first
+  match wins, so a user extension can never replace a stdlib or bundled one. Folders starting with `_` or `.` are
+  ignored. An unknown bare name gives "Module not found: 'x'. There is no built-in module or extension called 'x'.
+  Available: ...".
+- **Loading** (`stdlib.is_module` / `stdlib.load_module` → `extensions.load_extension`): both engines treat the
+  result exactly like a stdlib module (one constant global holding a `stdlib.Module`; a missing member gives a
+  "Did you mean" error). `extension.py` is imported with `importlib` under its own module name
+  (`branlang_ext_<name>`, as a package, so it can use relative imports of its own helper files), so two
+  extensions never clash. `ctx` is the stdlib `ModuleContext` plus `ctx.extension_dir` (the folder) and
+  `ctx.safe_mode`. `"aliases"` are applied like stdlib `ALIASES`.
+- **Errors**: a broken manifest gives its plain-English validation message; a missing package in `"requires"`
+  (`"pip-name"` or `"pip-name:import_name"`, checked with `importlib.util.find_spec` before `extension.py` runs)
+  gives "The 'x' extension needs the Python package 'p'. Install it with: pip install p"; any Python exception
+  while importing or building becomes "The 'x' extension failed to load: its extension.py raised a Python
+  KeyError. ..." (the exception type only, never Python's message). `ctx.Error` raised by `build` passes through.
+  All of these are catchable BranLang errors with the import's line number.
+- **Capabilities** (`"files"`, `"network"`, `"hardware"`): in safe mode an extension loads only if every
+  capability it declares is in `BRANLANG_ALLOW_CAPABILITIES` (a comma list, empty by default; the sandbox worker
+  receives it), and in safe mode only bundled extensions are searched, never the user folder. Otherwise the import
+  fails with "The 'x' extension uses hardware, which is turned off in the web playground (safe mode)." The CLI and
+  REPL allow everything.
+- **`.bl` libraries**: `import "utils.bl"` reads `utils.bl` relative to the current folder, and if it is not
+  there, `$BRANLANG_HOME/libs/utils.bl` (not in safe mode, where file imports are blocked anyway).
+- **Cheat sheet**: each bundled extension's `"reference"` entries are a section of the web IDE's `/reference`
+  and of `docs/LANGUAGE.md` (`tools/gen_language_doc.py`). `tests/check_reference.py` checks that every member
+  and alias is listed there and used in the extension's own tests.
+- **`branpkg.py`** (standard library only): `install <folder | https:// or git@ URL | file.bl> [--force]` validates
+  the manifest and copies the folder to `$BRANLANG_HOME/extensions/<name>` (a git URL is cloned with
+  `git clone --depth 1` into a temporary folder first; `.bl` files go to `$BRANLANG_HOME/libs`). It never runs code
+  from the package, never installs Python packages (it prints the `pip install` command), refuses stdlib and
+  bundled names, refuses symbolic links, and does not overwrite without `--force`. `list`, `info <name>`,
+  `remove <name>` (user folder only), `new <name> [--dir PATH]` (copies `extensions/sensor`, renamed) and
+  `test <folder | name>` (the extension's tests on both engines and its examples).
 
 ## 7. Security model (current state)
 
@@ -157,6 +209,9 @@ TCP/RTU, sensor data acquisition, PLC links, real-time monitoring, control simul
   limited by BranLang having no way to reach files, the network or Python internals from a program. Any new
   built-in or module that touches files, the network or hardware **must** check `stdlib.is_safe_mode()` and raise
   `ctx.Error(stdlib.blocked_message(...))`.
+- **Extensions in safe mode** (section 6): only bundled extensions are searched (never `$BRANLANG_HOME`), and an
+  extension that declares a capability (`files`, `network`, `hardware`) is refused with a catchable error unless
+  `BRANLANG_ALLOW_CAPABILITIES` lists it. `.bl` libraries in `$BRANLANG_HOME/libs` are never read.
 - **Shared-server limits** (`webguard.py`, safe mode only): `RunSlots` caps how many programs run at once
   (`BRANLANG_MAX_RUNS`; a run waits up to 3 s for a slot, then gets 503 "busy"), `RateLimiter` caps requests per
   visitor (`/run` 30 a minute, `/complete` 6; 429 with `Retry-After`), requests over 1 MB get 413, and visitors are

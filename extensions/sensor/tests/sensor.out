@@ -1,0 +1,11 @@
+['temperature', 'pressure', 'humidity']
+C
+21.88
+[21.29, 21.77, 21.96]
+true
+true
+kPa 101.4
+10
+sensor.simulated(): the kind must be one of "temperature", "pressure", "humidity".
+sensor.read() needs a device from sensor.simulated(...) as its first argument.
+sensor.read_many(): n must be a whole number, 0 or more.

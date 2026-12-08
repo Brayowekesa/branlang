@@ -636,8 +636,8 @@ class VM:
             raise VMError(f"Invalid {type_name} input: '{text}'")
 
     def _import(self, filename):
-        if stdlib.is_builtin_module(filename):  # import "math": one global object named math
-            members = stdlib.load(filename, VMError, _call_value, _is_callable)
+        if stdlib.is_module(filename):  # import "math" or an extension: one global object named math
+            members = stdlib.load_module(filename, VMError, _call_value, _is_callable)
             self.globals[filename] = stdlib.Module(filename, {
                 key: NativeFunction(f"{filename}.{key}", value) if callable(value) else value
                 for key, value in members.items()})
@@ -645,12 +645,11 @@ class VM:
             return
         exports = self.module_cache.get(filename)
         if exports is None:
-            if stdlib.is_safe_mode():
-                raise VMError(stdlib.blocked_message(f"Importing a file ('{filename}')"))
+            path = stdlib.import_file_path(filename, VMError)  # also $BRANLANG_HOME/libs
             from lexer import Lexer
             from parser_ast import Parser
             try:
-                with open(filename, 'r', encoding='utf-8') as f: source = f.read()
+                with open(path, 'r', encoding='utf-8') as f: source = f.read()
             except FileNotFoundError:
                 raise VMError(f"Module not found: '{filename}'")
             try:
