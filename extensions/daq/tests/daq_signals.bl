@@ -1,0 +1,60 @@
+// daq extension: simulated signals and sources
+import "daq"
+
+fn r3(values):
+    return map(values, fn(v) => round(v, 3))
+
+fn attempt(label, f):
+    try:
+        show(label, "->", f())
+    catch e:
+        show(label, "!!", e)
+
+show(daq.kinds)
+
+show("--- sine ---")
+mem wave = daq.signal("sine", {"amplitude": 2, "frequency": 0.5})
+show(wave.kind, wave.amplitude, wave.frequency, wave.offset, wave.noise)
+show(r3(map([0, 0.5, 1, 1.5, 2], fn(t) => daq.value(wave, t))))
+
+show("--- square, ramp, step ---")
+mem sq = daq.signal("square", {"amplitude": 3, "offset": 1})
+show(map([0, 0.25, 0.5, 0.75, 1], fn(t) => daq.value(sq, t)))
+mem ramp = daq.signal("ramp", {"amplitude": 0.5, "offset": 10})
+show(map([0, 1, 2, 4], fn(t) => daq.read(ramp, t)))
+mem jump = daq.signal("step", {"amplitude": 5, "delay": 2})
+show(map([0, 1.9, 2, 3], fn(t) => daq.value(jump, t)))
+show("default step time:", daq.signal("step").delay)
+
+show("--- noise and temperature ---")
+mem hiss = daq.signal("noise", {"amplitude": 0.5, "seed": 4})
+mem a = r3(map([0, 1, 2], fn(t) => daq.value(hiss, t)))
+mem b = r3(map([0, 1, 2], fn(t) => daq.value(daq.signal("noise", {"amplitude": 0.5, "seed": 4}), t)))
+mem c = r3(map([0, 1, 2], fn(t) => daq.value(daq.signal("noise", {"amplitude": 0.5, "seed": 5}), t)))
+show("same seed, same values:", a == b, "other seed differs:", a != c)
+show("same time, same value:", daq.value(hiss, 1) == daq.value(hiss, 1))
+mem room = daq.signal("temperature", {"seed": 3})
+show(room.offset, room.amplitude, room.frequency, room.noise)
+mem warm = daq.value(room, 25)
+show("near 22 C at t = 25 s:", warm > 21 && warm < 23)
+mem clean = daq.signal("sine", {"noise": 0})
+mem noisy = daq.signal("sine", {"noise": 0.1, "seed": 1})
+mem gap = abs(daq.value(noisy, 0.3) - daq.value(clean, 0.3))
+show("noise moves the value a little:", gap > 0 && gap < 0.5)
+
+show("--- functions as sources ---")
+show(daq.value(fn(t) => t * t, 3))
+fn level(t):
+    return 100 - t
+show(daq.read(level, 40))
+
+show("--- mistakes ---")
+attempt("unknown kind", fn() => daq.signal("triangle"))
+attempt("unknown option", fn() => daq.signal("sine", {"amp": 2}))
+attempt("option not a number", fn() => daq.signal("sine", {"amplitude": "big"}))
+attempt("seed not whole", fn() => daq.signal("noise", {"seed": 1.5}))
+attempt("options not an object", fn() => daq.signal("sine", 3))
+attempt("no arguments", fn() => daq.signal())
+attempt("not a source", fn() => daq.value(42, 1))
+attempt("time not a number", fn() => daq.value(wave, "now"))
+attempt("source gives text", fn() => daq.value(fn(t) => "hot", 1))

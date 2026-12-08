@@ -1,0 +1,4 @@
+import "daq"
+mem flow = fn(t) => "fast"
+mem rec = daq.record({"level": daq.signal("sine"), "flow": flow}, {"rate": 10, "duration": 1})
+show(rec)

@@ -1,0 +1,28 @@
+['sine', 'square', 'ramp', 'step', 'noise', 'temperature']
+--- sine ---
+sine 2 0.5 0 0
+[0.0, 2.0, 0.0, -2.0, 0.0]
+--- square, ramp, step ---
+[4.0, 4.0, -2.0, -2.0, 4.0]
+[10.0, 10.5, 11.0, 12.0]
+[0.0, 0.0, 5.0, 5.0]
+default step time: 1
+--- noise and temperature ---
+same seed, same values: true other seed differs: true
+same time, same value: true
+20 2 0.01 0.2
+near 22 C at t = 25 s: true
+noise moves the value a little: true
+--- functions as sources ---
+9
+60
+--- mistakes ---
+unknown kind !! daq.signal(): the kind must be one of "sine", "square", "ramp", "step", "noise", "temperature".
+unknown option !! daq.signal(): unknown option 'amp'. Options are: amplitude, frequency, offset, noise, seed, delay.
+option not a number !! daq.signal(): the option 'amplitude' must be a number.
+seed not whole !! daq.signal(): the seed must be a whole number.
+options not an object !! daq.signal(): the options must be an object, like {"amplitude": 2}.
+no arguments !! daq.signal(kind, options) takes a kind and an optional options object.
+not a source !! daq.value(): the source must be a signal from daq.signal(...) or a function of t.
+time not a number !! daq.value(): the time t must be a number.
+source gives text !! daq.value(): the source did not give a number at t = 1. A source must give a number.

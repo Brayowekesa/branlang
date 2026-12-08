@@ -1,0 +1,33 @@
+--- one source ---
+['value'] 8 8 8
+[0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875]
+[0.0, 0.707, 1.0, 0.707, 0.0, -0.707, -1.0, -0.707]
+values is the first channel: true
+--- a number of samples ---
+[0.0, 0.5, 1.0, 1.5] [1.0, 2.0, 3.0, 4.0]
+rate defaults to 1: [0.0, 1.0, 2.0]
+--- several channels ---
+['temp', 'setpoint']
+[0.0, 1.0, 2.0, 3.0]
+[21.88, 21.29, 21.77, 21.96]
+[21.0, 23.0, 23.0, 23.0]
+same readings as the sensor itself: true
+--- real time ---
+[0.0, 0.01, 0.02] [0.0, 0.1, 0.2]
+--- mistakes ---
+no length !! daq.record(): say how long to record: {"rate": 10, "duration": 2} or {"samples": 20}.
+both lengths !! daq.record(): give either "samples" or "duration", not both.
+bad rate !! daq.record(): the rate (samples per second) must be a number above 0.
+bad samples !! daq.record(): samples must be a whole number, 1 or more.
+bad duration !! daq.record(): the duration (seconds) must be a number above 0.
+unknown option !! daq.record(): unknown option 'speed'. Options are: rate, duration, samples, real_time.
+real_time not true/false !! daq.record(): real_time must be true or false.
+options not an object !! daq.record(): the options must be an object, like {"rate": 10, "duration": 2}.
+not a source !! daq.record(): the first argument must be a source (a signal from daq.signal(...) or a function of t), or an object of named sources like {"temp": a, "pressure": b}.
+channel not a source !! daq.record(): the channel 'temp' is not a source. A source is a signal from daq.signal(...) or a function of t.
+channel called t !! daq.record(): a channel cannot be called 't'; that name is for the times.
+source gives text !! daq.record(): the source 'b' did not give a number at t = 0. A source must give a number.
+missing channel !! daq.channel(): the recording has no channel 'pressure'. Its channels are: temp, setpoint.
+channel of a non-recording !! daq.channel() needs a recording from daq.record(...) or daq.load_csv(...).
+too many samples !! daq.record(): at most 1,000,000 samples at a time.
+wrong count !! daq.record(source, options) takes a source (or an object of named sources) and an options object.

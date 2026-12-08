@@ -1,0 +1,45 @@
+[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+[1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0]
+--- average and summary ---
+3.5 0.0 5.0
+8 0.0 7.0 3.5 2.2913
+8 -1.0 1.0 0.0 1.0
+{'count': 1, 'min': 5, 'max': 5, 'mean': 5.0, 'std': 0.0}
+--- smoothing ---
+[1.0, 1.5, 2.5, 6.5, 7.5]
+[3.0, 4.5, 6.0, 9.0]
+['ramp', 'square'] true 1
+[0.0, 0.5, 1.0, 1.5, 2.5, 3.5, 4.5, 5.5]
+[1.0, 1.0, 0.333, 0.0, 0.0, 0.0, 0.0, 0.0]
+window 1 changes nothing: true
+--- decimate and resample ---
+[0, 3, 6]
+[0.0, 2.0, 4.0, 6.0] [0.0, 2.0, 4.0, 6.0] 0.5
+[0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0] [0.0, 0.5, 1.0, 2.5, 4.0, 6.5, 9.0] 2
+[0.0, 2.0, 4.0, 6.0] [1.0, -1.0, 1.0, -1.0]
+--- crossings ---
+down at t = 1.5
+up at t = 3.5
+down at t = 5.5
+1 2.5 up
+[{'t': 0.5, 'direction': 'up'}, {'t': 1.5, 'direction': 'down'}]
+no crossing: []
+touching the level counts once: [{'t': 1.0, 'direction': 'up'}]
+--- mistakes ---
+average of nothing !! daq.average(): there are no values to average.
+summary of nothing !! daq.summary(): there are no values to summarise.
+not numbers !! daq.average(): the data must be an array of numbers.
+not data !! daq.summary() needs a recording or an array of numbers as its first argument.
+missing channel !! daq.average(): the recording has no channel 'flow'. Its channels are: ramp, square.
+channel name on an array !! daq.average(): a channel name only works with a recording, not an array.
+channel name not text !! daq.summary(): the channel name must be text.
+bad window !! daq.smooth(): the window must be a whole number, 1 or more.
+smooth not data !! daq.smooth() needs a recording or an array of numbers as its first argument.
+bad factor !! daq.decimate(): the factor must be a whole number, 1 or more.
+decimate not data !! daq.decimate() needs a recording or an array as its first argument.
+bad rate !! daq.resample(): the rate (samples per second) must be a number above 0.
+resample an array !! daq.resample() needs a recording from daq.record(...) or daq.load_csv(...).
+resample one sample !! daq.resample(): the recording needs at least 2 samples, with times that go up.
+level not a number !! daq.crossings(): the level must be a number.
+wrong count !! daq.smooth(data, window) takes a recording or an array, and a window size.
