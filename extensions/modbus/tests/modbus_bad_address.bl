@@ -1,0 +1,6 @@
+// An exception from the device that is not caught stops the program with its line number
+import "modbus"
+mem tank = modbus.connect("sim")
+show(modbus.read_registers(tank, 99))
+show(modbus.read_registers(tank, 100))
+show("never printed")

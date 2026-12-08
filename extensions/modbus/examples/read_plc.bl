@@ -1,0 +1,31 @@
+// Reading a PLC's registers
+// Read every kind of Modbus data from the simulated tank and turn raw register values into engineering units.
+import "modbus"
+
+mem plc = modbus.connect("sim")
+
+// Holding registers (read/write settings), 40001 to 40004.
+mem settings = modbus.read_registers(plc, modbus.address_of(40001), 4)
+show("setpoint {settings[0] / 10} %, pump speed {settings[1]} %, alarms at {settings[2] / 10} % and {settings[3] / 10} %")
+
+// Input registers (read-only measurements), 30001 to 30006.
+mem values = modbus.read_inputs(plc, modbus.address_of(30001), 6)
+show("level {values[0] / 10} %")
+show("water temperature {values[1] / 10} C")
+show("outdoor temperature {modbus.to_signed(values[2]) / 10} C (raw register value {values[2]})")
+show("level as a 32-bit float in 30005-30006: {modbus.to_float([values[4], values[5]])} %")
+
+// Coils (outputs you can switch) and discrete inputs (switches you can only read).
+mem names = ["pump", "drain valve", "automatic"]
+mem coils = modbus.read_coils(plc, 0, 3)
+for i from 0 to 2:
+    show("coil {i + 1} ({names[i]}): {coils[i]}")
+mem alarms = modbus.read_discrete(plc, 0, 3)
+show("high alarm {alarms[0]}, low alarm {alarms[1]}, pump running {alarms[2]}")
+
+// A register that does not exist gives a Modbus exception, which try/catch can handle.
+try:
+    modbus.read_registers(plc, modbus.address_of(40200))
+catch e:
+    show(e)
+modbus.close(plc)

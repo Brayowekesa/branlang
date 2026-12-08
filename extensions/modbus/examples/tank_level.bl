@@ -1,0 +1,39 @@
+// Tank level over Modbus
+// Switch on automatic level control in the simulated tank, watch the level for two minutes and plot it.
+import "modbus"
+import "plot"
+
+// "sim" is a simulated device. For a real PLC write its address, like modbus.connect("192.168.0.10").
+mem tank = modbus.connect("sim", {"unit": 1})
+
+// Holding register 40001 (address 0) is the level setpoint in 0.1 %: 60.0 %.
+modbus.write_register(tank, modbus.address_of(40001), 600)
+// Coil 1 (address 0) is the pump, coil 3 (address 2) is automatic control.
+modbus.write_coil(tank, 2, true)
+
+mem times = []
+mem levels = []
+mem starts = 0
+mem pump_was_on = false
+for second from 0 to 120:
+    when second > 0:
+        modbus.step(tank)
+    // Input register 30001 (address 0) is the level in 0.1 %.
+    mem level = modbus.read_inputs(tank, 0)[0] / 10
+    push(times, second)
+    push(levels, level)
+    mem pump_on = modbus.read_coils(tank, 0)[0]
+    when pump_on && not pump_was_on:
+        starts += 1
+    pump_was_on = pump_on
+    when second % 20 == 0:
+        show("t = {second} s   level {level} %   pump {pump_on}")
+
+show("highest level: {max(levels)} %, pump starts: {starts}")
+modbus.close(tank)
+
+plot.line(times, levels)
+plot.name("Simulated tank, automatic control to 60 %")
+plot.xlabel("time (s)")
+plot.ylabel("level (%)")
+plot.show()

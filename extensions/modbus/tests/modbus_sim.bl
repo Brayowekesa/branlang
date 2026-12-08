@@ -1,0 +1,64 @@
+// The modbus extension on the simulated tank: every kind of read and write, and the simulation.
+import "modbus"
+
+mem tank = modbus.connect("sim")
+show(tank)
+show(tank.kind, tank.unit, tank.open)
+
+// Holding registers: setpoint 75.0 %, pump speed 80 %, alarms at 90.0 % and 10.0 %.
+show(modbus.read_registers(tank, 0, 4))
+show(modbus.read_holding(tank, 1))
+// Input registers: level, water temperature, outdoor temperature, time, level as a float.
+show(modbus.read_inputs(tank, 0, 4))
+show(modbus.read_input_registers(tank, 4, 2))
+show("level:", modbus.read_inputs(tank, 0)[0] / 10, "%")
+// Coils (pump, drain valve, automatic) and discrete inputs (high alarm, low alarm, pump running).
+show(modbus.read_coils(tank, 0, 3))
+show(modbus.read_discrete(tank, 0, 3))
+show(modbus.read_discrete_inputs(tank, 0, 1))
+
+// Writing.
+modbus.write_register(tank, 1, 50)
+modbus.write_holding(tank, 10, 1234)
+modbus.write_registers(tank, 20, [1, 2, 3, -1])
+show(modbus.read_registers(tank, 1), modbus.read_registers(tank, 10), modbus.read_registers(tank, 20, 4))
+modbus.write_coil(tank, 0, true)
+modbus.write_coils(tank, 10, [true, false, 1, 0, true])
+show(modbus.read_coils(tank, 0), modbus.read_coils(tank, 10, 5))
+show(modbus.read_discrete(tank, 2))
+
+// The pump at 50 % fills 1.0 % a second, and 0.2 % a second is used.
+show("time:", modbus.step(tank))
+show("time:", modbus.step(tank, 9))
+show(modbus.read_inputs(tank, 0, 4))
+show("level as a float:", modbus.to_float(modbus.read_inputs(tank, 4, 2)))
+
+// Automatic control: fill to the 75 % setpoint, start again below 70 %.
+modbus.write_register(tank, 1, 100)
+modbus.write_coil(tank, 2, true)
+for i from 1 to 6:
+    modbus.step(tank, 5)
+    show("t = {modbus.read_inputs(tank, 3)[0]} s: level {modbus.read_inputs(tank, 0)[0] / 10} %, pump {modbus.read_coils(tank, 0)[0]}")
+
+// Draining sets the low level alarm.
+modbus.write_coils(tank, 0, [false, true, false])
+modbus.step(tank, 200)
+show(modbus.read_inputs(tank, 0), modbus.read_discrete(tank, 0, 3))
+
+// The same seed gives the same temperatures; another seed gives others.
+mem a = modbus.connect("sim", {"seed": 7, "unit": 3})
+mem b = modbus.connect("sim", {"seed": 7})
+mem c = modbus.connect("sim", {"seed": 8})
+modbus.step(a, 3)
+modbus.step(b, 3)
+modbus.step(c, 3)
+show(a.unit, modbus.read_inputs(a, 1, 2), modbus.read_inputs(b, 1, 2), modbus.read_inputs(c, 1, 2))
+show("outdoor:", modbus.to_signed(modbus.read_inputs(a, 2)[0]) / 10, "C")
+
+// Closing.
+modbus.close(a)
+modbus.disconnect(b)
+modbus.close(b)
+show(a.open, b.open, tank.open)
+modbus.close(tank)
+modbus.close(c)
