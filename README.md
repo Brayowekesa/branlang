@@ -2,7 +2,7 @@
 
 ![The BranLang IDE: lab data fitted with a straight line and charted](docs/images/ide-light.png)
 
-**Version 0.3.0** (see [CHANGELOG.md](CHANGELOG.md)).
+**Version 0.4.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
@@ -457,8 +457,22 @@ eng.convert(1, "km", "kg")
 ## Extensions and branpkg
 
 Extensions add modules on top of the core language (instruments, control systems, ...). They are loaded
-like built-in modules, with `import "name"`. BranLang comes with `sensor`, a simulated sensor that is
-also the template for writing your own:
+like built-in modules, with `import "name"`. BranLang comes with these (each has a README in its folder):
+
+| Extension | What it does | Uses |
+|---|---|---|
+| `control` | transfer functions, PID, step and Bode responses, stability | nothing |
+| `daq` | simulated signals, recording several channels, smoothing, threshold crossings, CSV logs | files |
+| `serial` | serial/USB instruments with SCPI commands; simulated multimeter, power supply and echo | hardware |
+| `modbus` | Modbus TCP and RTU client (registers and coils); a simulated water tank | network, hardware |
+| `sensor` | a simulated sensor, and the template for writing your own | nothing |
+
+Every hardware extension has a simulator (`connect("sim")`), so you can learn and test with no device attached;
+for a real one, connect to its port or address instead (`pip install pyserial` for serial lines). Extensions that
+use files, the network or hardware are turned off in the web IDE's safe mode.
+`examples/plant_monitor.bl` records a Modbus tank and a serial multimeter together with `daq`.
+
+`sensor` in a few lines:
 
 ```
 import "sensor"

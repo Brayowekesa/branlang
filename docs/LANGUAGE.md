@@ -81,6 +81,7 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [Gen Z mode](#gen-z-mode)
   - [control (extension)](#control-extension)
   - [daq (extension)](#daq-extension)
+  - [modbus (extension)](#modbus-extension)
   - [sensor (extension)](#sensor-extension)
   - [serial (extension)](#serial-extension)
 
@@ -1215,6 +1216,12 @@ examples use the plain-English one.
 | `daq` | `daq.threshold` | `daq.crossings` |
 | `daq` | `daq.write_csv` | `daq.save_csv` |
 | `daq` | `daq.read_csv` | `daq.load_csv` |
+| `modbus` | `modbus.disconnect` | `modbus.close` |
+| `modbus` | `modbus.read_holding` | `modbus.read_registers` |
+| `modbus` | `modbus.read_input_registers` | `modbus.read_inputs` |
+| `modbus` | `modbus.read_discrete_inputs` | `modbus.read_discrete` |
+| `modbus` | `modbus.write_holding` | `modbus.write_register` |
+| `modbus` | `modbus.address` | `modbus.address_of` |
 | `sensor` | `sensor.measure` | `sensor.read` |
 | `serial` | `serial.readline` | `serial.read_line` |
 | `serial` | `serial.send` | `serial.write` |
@@ -1488,6 +1495,28 @@ A bundled extension; load with `import "daq"`. Data acquisition: sample simulate
 | `daq.load_csv(file)` | Read a CSV file (header t,<channel names>, then numbers) back as a recording. Off in the web playground. | `daq.read_csv(file)` |
 | `daq.logger(file, names)` | Start a CSV log file with the header t,<names> (overwrites the file) and give a logger for daq.log. |  |
 | `daq.log(logger, t, values)` | Append one row (time t and one value per channel) to a logger's file; gives the number of rows logged so far. |  |
+
+### modbus (extension)
+
+A bundled extension; load with `import "modbus"`. A Modbus TCP and RTU client: read and write holding registers, input registers, coils and discrete inputs on PLCs and instruments. Includes a simulated water tank to practise on.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `modbus.connect(target, options)` | Connect to a device: "sim" (the simulated tank), "192.168.0.10", "host:port" or "tcp://host:port" (Modbus TCP, port 502 by default), or "rtu:COM3" / "rtu:/dev/ttyUSB0" (Modbus RTU, needs pyserial). options is optional: {"unit": 1, "timeout": 1, "baud": 9600, "parity": "N"}. Gives a device object. |  |
+| `modbus.close(device)` | Close the connection. Using the device afterwards is an error; closing twice does nothing. | `modbus.disconnect(device)` |
+| `modbus.read_registers(device, address, count)` | Read count holding registers (read/write, function code 3) from a 0-based address; gives an array of numbers 0 to 65535. count is optional (default 1). | `modbus.read_holding(device, address, count)` |
+| `modbus.read_inputs(device, address, count)` | Read count input registers (read only, function code 4), like measurements; gives an array of numbers. | `modbus.read_input_registers(device, address, count)` |
+| `modbus.read_coils(device, address, count)` | Read count coils (on/off outputs, function code 1); gives an array of true/false. |  |
+| `modbus.read_discrete(device, address, count)` | Read count discrete inputs (on/off inputs such as switches, function code 2); gives an array of true/false. | `modbus.read_discrete_inputs(device, address, count)` |
+| `modbus.write_register(device, address, value)` | Write one holding register (function code 6). value is a whole number from 0 to 65535 (-32768 to -1 are sent as 16-bit signed). | `modbus.write_holding(device, address, value)` |
+| `modbus.write_registers(device, address, values)` | Write an array of holding registers starting at address (function code 16). |  |
+| `modbus.write_coil(device, address, on)` | Switch one coil on (true) or off (false) (function code 5). |  |
+| `modbus.write_coils(device, address, values)` | Write an array of true/false coils starting at address (function code 15). |  |
+| `modbus.step(device, seconds)` | Simulated device only: let the simulated tank run for some seconds (default 1); gives the simulated time in seconds. |  |
+| `modbus.to_float(registers, order)` | A 32-bit float from two registers, like modbus.to_float([16936, 0]) is 42.0. order is "big" (high word first, the default) or "little". |  |
+| `modbus.from_float(x, order)` | The two registers that hold x as a 32-bit float: modbus.from_float(42) is [16936, 0]. |  |
+| `modbus.to_signed(value)` | A register value read as a signed 16-bit number: 65535 is -1. Also works on an array. |  |
+| `modbus.address_of(number)` | The 0-based address for a register number in PLC style: 40001 gives 0, 30010 gives 9, 10001 gives 0, 1 gives 0. | `modbus.address(number)` |
 
 ### sensor (extension)
 
