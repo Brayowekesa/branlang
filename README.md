@@ -2,7 +2,7 @@
 
 ![The BranLang IDE: lab data fitted with a straight line and charted](docs/images/ide-light.png)
 
-**Version 0.4.0** (see [CHANGELOG.md](CHANGELOG.md)).
+**Version 0.5.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
@@ -162,7 +162,13 @@ user with no rights.
 ### Using the IDE
 
 *   **Run:** press **▶ RUN**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) from anywhere on the page.
-    Text in the STDIN box is fed to `ask()` calls, one line each.
+    Text in the STDIN box is fed to `ask()` calls, one line each. Output appears while the program runs.
+*   **■ Stop:** stops a running program (or press **Esc**). In safe mode it stops any program at once; on your own
+    computer (full mode) it stops programs that use the `monitor` extension, and any other program simply runs to
+    its end in the background.
+*   **Live charts:** charts made with the `monitor` extension draw themselves while the program runs, with alarm
+    limits as dashed red lines and the newest values underneath (red while past a limit). Try the
+    **Live tank monitor** example. Each live chart has a **Download PNG** button.
 *   **📚 Examples:** pick a program from the menu above the editor to load it. If you have changed the
     code in the editor, the IDE asks before replacing it.
 *   **Charts:** every `plot.show()` draws a chart under the output. Each has **Download SVG** and
@@ -465,12 +471,25 @@ like built-in modules, with `import "name"`. BranLang comes with these (each has
 | `daq` | simulated signals, recording several channels, smoothing, threshold crossings, CSV logs | files |
 | `serial` | serial/USB instruments with SCPI commands; simulated multimeter, power supply and echo | hardware |
 | `modbus` | Modbus TCP and RTU client (registers and coils); a simulated water tank | network, hardware |
+| `monitor` | live charts in the web IDE while the program runs, alarm limits, sparkline status text | nothing |
 | `sensor` | a simulated sensor, and the template for writing your own | nothing |
 
 Every hardware extension has a simulator (`connect("sim")`), so you can learn and test with no device attached;
 for a real one, connect to its port or address instead (`pip install pyserial` for serial lines). Extensions that
 use files, the network or hardware are turned off in the web IDE's safe mode.
-`examples/plant_monitor.bl` records a Modbus tank and a serial multimeter together with `daq`.
+`examples/plant_monitor.bl` records a Modbus tank and a serial multimeter together with `daq`, and
+`examples/live_monitor.bl` charts a simulated tank live with `monitor`.
+
+`monitor` in a few lines (in the web IDE the chart moves while the loop runs):
+
+```
+import "monitor"
+mem tank = monitor.chart("Tank level", {"unit": "%", "high": 80})
+for i from 0 to 20:
+    monitor.add(tank, i * 0.5, 50 + 2 * i)
+show(monitor.text(tank))   # Tank level: value ▁▁▂▂▂▃▃▄▄▄▅▅▅▆▆▇▇▇██ 90 % HIGH
+monitor.show(tank)         # the whole chart as a picture
+```
 
 `sensor` in a few lines:
 
@@ -590,7 +609,8 @@ runs every example in it on both engines (`tests/check_language_examples.py`).
 It also runs every program in `examples/` (in a temporary folder, so their charts don't litter the repo)
 and fails if any of them stops with an error.
 Bundled extensions are tested the same way: every `extensions/<name>/tests/*.bl` on both engines, and every
-`extensions/<name>/examples/*.bl`; `tests/check_extensions.py` checks the extension loader and `branpkg`.
+`extensions/<name>/examples/*.bl`; `tests/check_extensions.py` checks the extension loader and `branpkg`, and
+`tests/check_live_run.py` checks the web IDE's live run (streamed output and charts, Stop, safe-mode limits).
 
 GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
 The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).

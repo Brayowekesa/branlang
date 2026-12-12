@@ -1,0 +1,40 @@
+title -> monitor.chart(): the title must be text, not a number.
+options -> monitor.chart(): the options must be an object, like {"unit": "%", "high": 90}.
+unknown option -> monitor.chart(): unknown option 'colour'. Options are: names, unit, min, max, high, low, window, keep.
+names -> monitor.chart(): "names" must be an array of channel names, like ["level", "setpoint"].
+name t -> monitor.chart(): a channel cannot be called 't'; that name is for the times.
+same names -> monitor.chart(): the channel names must all be different.
+too many -> monitor.chart(): a chart can show at most 8 channels, not 9.
+min max -> monitor.chart(): "min" (5) must be smaller than "max" (1).
+limits -> monitor.chart(): the low limit for 'value' (20) must be smaller than the high limit (10).
+limit channel -> monitor.chart(): the "high" limits name a channel 'b' that the chart does not have. Its channels are: value.
+limit type -> monitor.chart(): "high" must be a number (for every channel) or an object of limits per channel, like {"temp": 80}; not text.
+window -> monitor.chart(): "window" (seconds of history to show) must be above 0.
+keep -> monitor.chart(): "keep" (how many points to keep) must be a whole number from 10 to 1,000,000.
+unit -> monitor.chart(): the unit must be text, like "%" or "V"; not a number.
+not a chart -> monitor.add() needs a chart from monitor.chart(title, options), not an object.
+arguments -> monitor.add(chart, t, value) takes a chart, the time t and a value (one number per channel).
+time -> monitor.add(): the time t must be a number, not text.
+value -> monitor.add(): the value must be a number, an array or an object of numbers, not text.
+one value, two channels -> monitor.add(): the chart 'Pair' has 2 channels (a, b), so give one value per channel: an array like [1, 2] or an object like {"a": 1, ...}.
+wrong count -> monitor.add(): got 3 value(s) but the chart 'Pair' has 2 channel(s): a, b.
+unknown channel -> monitor.add(): the chart 'Pair' has no channel 'z'. Its channels are: a, b.
+missing channel -> monitor.add(): no value for the channel 'b'. Give a value for every channel: a, b.
+bad number -> monitor.add(): the value for 'b' must be a number, not a true/false value.
+backwards -> monitor.add(): time can't go backwards: t = 4 comes after t = 5 on the chart 'Tank'.
+latest empty -> monitor.latest(): the chart 'Pair' has no values yet. Add some with monitor.add(chart, t, value).
+latest channel -> monitor.latest(): the chart 'Tank' has no channel 'level'. Its channels are: value.
+show empty -> monitor.show(): the chart 'Pair' has no values yet. Add some with monitor.add(chart, t, value).
+save name -> monitor.save(): 'tank.png' must end in .svg (charts are saved as SVG images).
+watch source -> monitor.watch(): the source must be a function of t, like fn(t) => sensor.read(probe), or an object of them per channel; not a number.
+watch two -> monitor.watch(): the chart 'Pair' has 2 channels, so give an object with a function of t per channel, like {"a": fn(t) => ...}.
+watch missing -> monitor.watch(): no source for the channel 'b'. Give a function of t for every channel: a, b.
+watch options -> monitor.watch(): unknown option 'speed'. Options are: rate, duration, samples, real_time, start.
+watch how long -> monitor.watch(): say how long to watch: {"rate": 10, "duration": 2} or {"samples": 20}.
+watch both -> monitor.watch(): give either "samples" or "duration", not both.
+watch rate -> monitor.watch(): the rate (samples per second) must be a number above 0.
+watch real_time -> monitor.watch(): real_time must be true or false.
+watch gives text -> monitor.watch(): the source gave text 'hot' at t = 6; it must give a finite number.
+sparkline -> monitor.sparkline(): values[1] must be a number, not text.
+sparkline width -> monitor.sparkline(): the width must be a whole number, 1 or more.
+missing member -> Module 'monitor' has no member 'plot'.

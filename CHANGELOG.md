@@ -2,6 +2,30 @@
 
 Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
+## v0.5.0 (2026-12-12), live charts: the monitor extension
+
+Roadmap M5 item 5. The core language is unchanged.
+
+**`monitor`**: live charts of values that change over time. `monitor.chart(title, options)` makes a chart (up to
+8 channels, a unit, a fixed range, high and low alarm limits per channel, a scrolling time window);
+`monitor.add(chart, t, value)` adds values and `monitor.watch(chart, source, options)` samples functions of t, in
+virtual or real time. `monitor.alarms`, `monitor.latest` and `monitor.data` (a daq-style recording) read it back,
+`monitor.text` gives a one-line status with a sparkline (`monitor.sparkline` for any array), and `monitor.show` /
+`monitor.save` give the finished chart as an SVG picture drawn by the plot module. It has no capabilities, so it
+works in the web playground too. Plain-English aliases: `create`, `push`, `last`, `recording`, `status`.
+
+**Web IDE live run:** the Run button now uses `/run_live`, which streams the program's output and its `monitor`
+charts while it runs (in safe mode too, with the same limits, plus a cap on live updates). A new **■ Stop** button
+(or Esc) stops the program: in safe mode the worker process is killed at once; in full mode `monitor.add` and
+`monitor.watch` end the program with "The program was stopped." `/run` is unchanged.
+
+**Examples:** `examples/live_monitor.bl` (a tank whose pump gets stuck, charted live, in the Examples menu) and
+`extensions/monitor/examples/sensor_status.bl`.
+
+**Tests:** `tests/check_live_run.py` (streaming in both modes, Stop, safe-mode limits while streaming, the
+endpoint's refusals and run slots) and `extensions/monitor/tests/` (golden tests on both engines, and
+`check_monitor.py` for live updates, Stop and real time).
+
 ## v0.4.0 (2026-12-08), hardware extensions: daq, serial and modbus
 
 Roadmap M5 items 1–3. The core language is unchanged. Each extension has a simulator, so everything works and is

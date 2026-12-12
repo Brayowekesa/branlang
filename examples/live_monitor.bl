@@ -1,0 +1,48 @@
+// Live tank monitor
+// A simulated water tank whose pump gets stuck: the level is charted live while the program runs, with alarm limits.
+import "monitor"
+
+// In the web IDE this chart draws itself while the program runs. From the command line, use
+// monitor.text(tank) for a one-line status, or monitor.show(tank) for the whole chart as a picture.
+mem options = {"names": ["level", "pump"], "unit": "%", "min": 0, "max": 110, "window": 3}
+options.high = {"level": 85}
+options.low = {"level": 15}
+mem tank = monitor.chart("Tank level", options)
+
+mem level = 50
+mem pump_on = true
+mem stuck = false
+
+// One step of the simulation every 0.05 s: the pump fills at 60 %/s, the outlet drains 30 %/s.
+// The controller switches the pump between 30 % and 70 %, until the pump gets stuck on at t = 1.4 s.
+fn simulate(t):
+    when t >= 1.4:
+        stuck = true
+        pump_on = true
+    otherwise when level > 70:
+        pump_on = false
+    otherwise when level < 30:
+        pump_on = true
+    mem inflow = 0
+    when pump_on:
+        inflow = 60
+    level = level + (inflow - 30) * 0.05
+    when level > 100:
+        level = 100
+    return level
+
+// The pump channel is 10 while the pump runs and 0 while it is off.
+fn pump_bar(t):
+    when pump_on:
+        return 10
+    return 0
+
+// Sample 20 times a second for 3 seconds, in real time, so the chart moves as it would on a real plant.
+mem sources = {"level": fn(t) => simulate(t), "pump": fn(t) => pump_bar(t)}
+monitor.watch(tank, sources, {"rate": 20, "duration": 3, "real_time": true})
+
+show(monitor.text(tank))
+for alarm in monitor.alarms(tank):
+    show("ALARM at t = {alarm.t} s: {alarm.name} went {alarm.kind} ({alarm.value} %, limit {alarm.limit} %)")
+mem rec = monitor.data(tank)
+show("Samples: {len(rec.t)}, highest level: {max(rec.channels.level)} %")

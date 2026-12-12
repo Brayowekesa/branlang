@@ -84,14 +84,15 @@ fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 - A template extension with a simulated backend and tests, to copy when writing new ones — done (2026-12-08):
   `extensions/sensor/`, copied by `python branpkg.py new <name>`.
 
-### M5. BranLang Engineering, first extensions (items 1–4 done in v0.3.0–v0.4.0; `monitor` next)
+### M5. BranLang Engineering, first extensions (items 1–5 done in v0.3.0–v0.5.0)
 Each extension ships with a simulator, tests that run in CI without hardware, and an example.
 1. `daq` — done (v0.4.0): reading and logging sensor data from files, simulated sources and serial devices.
 2. `serial` — done (v0.4.0): serial/USB instruments (pyserial), SCPI-style commands.
 3. `modbus` — done (v0.4.0): Modbus TCP and RTU client (read and write registers and coils).
 4. `control` — done (v0.3.0): control-system simulation (transfer functions, PID, step response) and plots. Pure computation,
    so it can start in parallel with M4.
-5. `monitor`: live charts of streaming values in the web IDE.
+5. `monitor` — done (v0.5.0): live charts of streaming values in the web IDE (the IDE's Run button streams
+   output and charts while the program runs, with a Stop button), alarm limits, and SVG pictures of the charts.
 6. Later: PLC links, IoT protocols (MQTT), as separate extensions.
 
 ### Later / open

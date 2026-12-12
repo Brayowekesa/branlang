@@ -243,6 +243,65 @@ class safe_mode:
         return False
 
 
+# ---- live updates (used by the monitor extension) --------------------------
+# The web IDE's live run (/run_live) shows charts while the program is still running:
+#     with capture_live(send, stop): run(...)
+# send(event) receives each live update, a dict that json.dumps can write. Code that sends
+# updates in batches registers a flush function with on_live_finish(); capture_live calls them
+# when the run ends, so the last batch is never lost. stop is a threading.Event set when the
+# person presses Stop; stop_requested() tells long-running members (monitor.add, monitor.watch)
+# to end the program with STOPPED_MESSAGE. The CLI and REPL never turn live updates on.
+STOPPED_MESSAGE = "The program was stopped."
+
+
+class capture_live:
+    """with capture_live(send, stop=None): run(...)  -> send(event) gets every live update."""
+    def __init__(self, send, stop=None):
+        self.send, self.stop = send, stop
+
+    def __enter__(self):
+        self.previous = (getattr(_local, 'live', None), getattr(_local, 'live_stop', None),
+                         getattr(_local, 'live_flush', None))
+        _local.live, _local.live_stop, _local.live_flush = self.send, self.stop, []
+        return self
+
+    def __exit__(self, *exc):
+        for flush in _local.live_flush:
+            try:
+                flush()
+            except Exception:
+                pass  # the program has finished; a lost last batch must not hide its result
+        _local.live, _local.live_stop, _local.live_flush = self.previous
+        return False
+
+
+def is_live():
+    """Whether live updates are being sent (the web IDE's live run)."""
+    return getattr(_local, 'live', None) is not None
+
+
+def emit_live(event):
+    """Send one live update. Returns False (and does nothing) when nobody is listening."""
+    send = getattr(_local, 'live', None)
+    if send is None:
+        return False
+    send(event)
+    return True
+
+
+def on_live_finish(flush):
+    """Call flush() when the live run ends (only while live updates are on)."""
+    flushers = getattr(_local, 'live_flush', None)
+    if flushers is not None and flush not in flushers:
+        flushers.append(flush)
+
+
+def stop_requested():
+    """True once the person watching a live run pressed Stop."""
+    stop = getattr(_local, 'live_stop', None)
+    return bool(stop is not None and stop.is_set())
+
+
 class LimitedOutput:
     """A stdout replacement that keeps at most `limit` characters and drops the rest,
     so a program that prints forever cannot fill the server's memory."""

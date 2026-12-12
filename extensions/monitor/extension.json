@@ -1,0 +1,27 @@
+{
+  "name": "monitor",
+  "version": "0.1.0",
+  "description": "Live charts of values that change over time: drawn while the program runs in the web IDE, with alarm limits, a one-line status with a sparkline, and the finished chart as an SVG picture.",
+  "capabilities": [],
+  "requires": [],
+  "aliases": {
+    "create": "chart",
+    "push": "add",
+    "last": "latest",
+    "recording": "data",
+    "status": "text"
+  },
+  "reference": [
+    {"call": "monitor.chart(title, options)", "about": "A new live chart. Options (all optional): names (channel names, default [\"value\"], up to 8), unit, min and max (the live view's range), high and low (alarm limits: a number, or an object per channel), window (seconds of history the live view shows), keep (points kept, default 10000).", "aka": ["monitor.create(title, options)"]},
+    {"call": "monitor.add(chart, t, value)", "about": "Add the values at time t: a number for a one-channel chart, or an array or object with one number per channel. Time can't go backwards. In the web IDE the chart updates while the program runs.", "aka": ["monitor.push(chart, t, value)"]},
+    {"call": "monitor.watch(chart, source, options)", "about": "Sample a source (a function of t, or an object of them per channel) and add each value: options {\"rate\": samples per second, \"duration\": seconds} or {\"samples\": n}, plus \"real_time\": true to wait between samples and \"start\" (default: just after the last point). Gives a daq-style recording of the samples."},
+    {"call": "monitor.latest(chart, name)", "about": "The newest value of a channel (name optional, default the first).", "aka": ["monitor.last(chart, name)"]},
+    {"call": "monitor.data(chart)", "about": "Everything the chart holds as a recording {t, names, channels, values, rate}, the same shape daq.record gives.", "aka": ["monitor.recording(chart)"]},
+    {"call": "monitor.alarms(chart)", "about": "Every time a channel went over its high limit or under its low limit: an array of {t, name, kind (\"high\" or \"low\"), value, limit}."},
+    {"call": "monitor.text(chart)", "about": "A one-line status with a sparkline of the last 20 values, like \"Tank: value ▁▂▄▆█ 56.3 %\", and HIGH or LOW while a channel is in alarm.", "aka": ["monitor.status(chart)"]},
+    {"call": "monitor.sparkline(values, width)", "about": "A tiny text chart of an array of numbers, like \"▁▃▅▇█\"; width (optional) averages the values into that many characters."},
+    {"call": "monitor.clear(chart)", "about": "Forget every value and alarm of the chart (its options stay)."},
+    {"call": "monitor.show(chart)", "about": "The whole chart as a picture, with the alarm limits as flat lines (saved as plot1.svg, ... from the command line; shown under the output in the web IDE)."},
+    {"call": "monitor.save(chart, file)", "about": "Save the chart as an SVG file. In the web playground the chart is shown instead."}
+  ]
+}

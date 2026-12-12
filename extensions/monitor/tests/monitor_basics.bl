@@ -1,0 +1,65 @@
+// monitor: charts, adding values, alarms, status text, sparklines and the plain-English aliases.
+import "monitor"
+
+mem tank = monitor.chart("Tank", {"unit": "%", "high": 80, "low": 20})
+show(tank.source, tank.title, tank.names, tank.unit)
+show(monitor.text(tank))
+for i from 0 to 10:
+    monitor.add(tank, i * 0.5, i * 10)
+show(monitor.text(tank))
+show("latest:", monitor.latest(tank), monitor.latest(tank, "value"))
+for alarm in monitor.alarms(tank):
+    show(alarm.t, alarm.name, alarm.kind, alarm.value, alarm.limit)
+mem rec = monitor.data(tank)
+show(len(rec.t), rec.names, rec.rate, rec.values[3], rec.channels.value[10])
+
+// Back inside the limits, then high again: a new alarm each time a channel enters an alarm.
+monitor.add(tank, 5.5, 50)
+show(monitor.text(tank))
+monitor.add(tank, 6, 95)
+show(len(monitor.alarms(tank)))
+monitor.add(tank, 6, 96)
+show("same time is fine:", monitor.latest(tank))
+
+// Several channels: an array or an object with one number per channel; limits per channel.
+mem room = monitor.chart("Room", {"names": ["temp", "humidity"], "high": {"temp": 25}})
+monitor.add(room, 0, [21.5, 40])
+monitor.add(room, 1, {"humidity": 42, "temp": 26.25})
+show(monitor.text(room))
+show(monitor.latest(room, "humidity"), monitor.alarms(room)[0].name)
+
+// watch: sample functions of t; the result is a daq-style recording.
+mem wave = monitor.chart("Wave")
+mem r = monitor.watch(wave, fn(t) => 2 * t, {"rate": 4, "samples": 5})
+show(r.t, r.values, r.rate)
+mem r2 = monitor.watch(wave, fn(t) => 2 * t, {"rate": 4, "duration": 0.5})
+show("continues after the last point:", r2.t)
+mem r3 = monitor.watch(wave, fn(t) => t, {"samples": 2, "start": 10})
+show(r3.t, len(monitor.data(wave).t))
+mem both = monitor.watch(room, {"temp": fn(t) => 20 + t, "humidity": fn(t) => 50}, {"rate": 1, "samples": 3})
+show(both.names, both.channels.temp, both.channels.humidity)
+
+// Sparklines and keep (only the newest points are kept).
+show(monitor.sparkline([1, 2, 3, 4, 5, 6, 7, 8]))
+show(monitor.sparkline([3, 3, 3]))
+show(monitor.sparkline([]))
+show(monitor.sparkline([0, 0, 10, 10, 0, 0, 10, 10], 4))
+mem small = monitor.chart("Small", {"keep": 10})
+for i from 1 to 25:
+    monitor.add(small, i, i)
+show(monitor.data(small).t)
+
+// clear forgets values and alarms.
+monitor.clear(tank)
+show(monitor.text(tank), len(monitor.alarms(tank)), len(monitor.data(tank).t))
+
+// Plain-English aliases.
+mem other = monitor.create("Other", {"unit": "V"})
+monitor.push(other, 0, 4.995)
+monitor.push(other, 1, 5.0004)
+show(monitor.last(other), len(monitor.recording(other).t), monitor.status(other))
+
+// The finished chart as an SVG file.
+monitor.save(room, "_monitor_test.svg")
+mem svg = read_file("_monitor_test.svg")
+show(svg.contains("<svg"), svg.contains("Room"), svg.contains("high limit 25"), svg.contains("humidity"))

@@ -41,6 +41,8 @@
         #run-button { padding: 8px 20px; font-size: 16px; font-weight: bold; background-color: var(--run-button-bg); color: white; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; }
         #run-button:hover { background-color: var(--run-button-hover-bg); }
         #run-button:disabled { opacity: 0.7; cursor: progress; }
+        #stop-button { padding: 8px 14px; font-size: 15px; font-weight: bold; }
+        #stop-button[hidden] { display: none; }
         #example-about { margin: 0 0 10px; font-size: 13px; color: var(--muted-color); }
         #example-about:empty { display: none; }
         .editor-pane .CodeMirror { flex: 1; min-height: 240px; height: auto; border: 1px solid var(--border-color); border-radius: 6px; }
@@ -59,6 +61,13 @@
         .plot-card img { display: block; width: 100%; height: auto; background: #ffffff; border: 1px solid var(--border-color); border-radius: 6px; }
         .plot-actions { display: flex; gap: 8px; margin-top: 6px; }
         .plot-actions .btn { font-size: 13px; padding: 4px 10px; }
+        #live { display: flex; flex-direction: column; gap: 14px; }
+        #live:not(:empty) { margin-top: 15px; }
+        .live-card { margin: 0; }
+        .live-card canvas { display: block; width: 100%; height: auto; background: #ffffff; border: 1px solid var(--border-color); border-radius: 6px; }
+        .live-status { margin-top: 6px; font-family: 'Courier New', monospace; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+        .live-status .alarm { color: #d73a49; font-weight: bold; }
+        .live-note { margin: 0; font-size: 13px; color: var(--muted-color); font-style: italic; }
         .thinking-widget { font-style: italic; color: var(--thinking-color); }
         /* Quick Reference drawer */
         .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 100vw); box-sizing: border-box; z-index: 20; display: flex; flex-direction: column; background-color: var(--bg-color); border-left: 1px solid var(--border-color); box-shadow: var(--shadow); transform: translateX(105%); visibility: hidden; transition: transform 0.25s ease, visibility 0.25s; }
@@ -112,6 +121,7 @@
                 <div class="editor-controls">
                     <select id="examples-select" aria-label="Load an example"><option value="">📚 Examples…</option></select>
                     <button id="run-button" title="Run (Ctrl+Enter)">▶ RUN</button>
+                    <button type="button" id="stop-button" class="btn" title="Stop the program (Esc)" hidden>■ Stop</button>
                 </div>
             </div>
             <p id="example-about"></p>
@@ -136,6 +146,7 @@ plot.show()
         <div class="io-pane">
             <div class="io-box"><h3>STDIN</h3><textarea id="stdin-area" placeholder="Provide all input here, one line per ask() call."></textarea></div>
             <div class="io-box"><h3>Output</h3><pre id="output" class="placeholder">Press ▶ RUN (or Ctrl+Enter) and your program's output and charts will appear here.</pre></div>
+            <div id="live" aria-live="off"></div>
             <div id="plots"></div>
         </div>
     </main>
@@ -220,50 +231,324 @@ plot.show()
             });
         };
 
-        // ---- Running code
+        // ---- Live charts (the monitor extension). They are drawn on a canvas from numbers only, and
+        // text goes in with textContent / fillText, so nothing a program sends can run script in the page.
+        const liveElement = document.getElementById('live');
+        const LIVE_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+        const LIVE_MAX_POINTS = 20000;
+        const LIVE_W = 640, LIVE_H = 340, LIVE_SCALE = 2;
+        const liveCharts = new Map();
+        let liveFrame = null;
+        const isNum = (v) => typeof v === 'number' && isFinite(v);
+        const formatNumber = (v) => {
+            const a = Math.abs(v);
+            if (a !== 0 && (a >= 1e6 || a < 1e-3)) return v.toExponential(2);
+            return String(Math.round(v * 1000) / 1000);
+        };
+        const niceTicks = (lo, hi, count) => {
+            const raw = (hi - lo) / count;
+            const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+            const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => st >= raw) || raw;
+            const ticks = [];
+            for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9 && ticks.length < 50; v += step) {
+                ticks.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+            }
+            return ticks;
+        };
+        const firstIndexAtOrAfter = (arr, x) => {
+            let lo = 0, hi = arr.length;
+            while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < x) lo = mid + 1; else hi = mid; }
+            return lo;
+        };
+        const limitsOf = (spec, key) => {
+            const out = [];
+            const seen = new Set();
+            Object.entries(spec[key] || {}).forEach(([name, v]) => {
+                if (isNum(v) && !seen.has(v)) { seen.add(v); out.push(v); }
+            });
+            return out;
+        };
+        const createLiveChart = (spec) => {
+            if (!Array.isArray(spec.names) || !spec.names.length || spec.names.length > LIVE_COLORS.length) return;
+            const card = document.createElement('figure');
+            card.className = 'live-card';
+            const canvas = document.createElement('canvas');
+            canvas.width = LIVE_W * LIVE_SCALE;
+            canvas.height = LIVE_H * LIVE_SCALE;
+            canvas.setAttribute('role', 'img');
+            canvas.setAttribute('aria-label', 'Live chart: ' + String(spec.title || ''));
+            const status = document.createElement('div');
+            status.className = 'live-status';
+            const actions = document.createElement('div');
+            actions.className = 'plot-actions';
+            const name = 'branlang-live-' + (liveElement.children.length + 1);
+            actions.append(makeButton('⬇ Download PNG', () => canvas.toBlob(blob => downloadBlob(blob, name + '.png'), 'image/png')));
+            card.append(canvas, status, actions);
+            liveElement.appendChild(card);
+            const keep = Math.min(isNum(spec.keep) ? spec.keep : LIVE_MAX_POINTS, LIVE_MAX_POINTS);
+            liveCharts.set(spec.id, { spec, keep, t: [], values: spec.names.map(() => []), canvas, status, card, shown: false, dirty: true });
+        };
+        const scheduleLiveDraw = () => {
+            if (liveFrame === null) liveFrame = requestAnimationFrame(() => {
+                liveFrame = null;
+                liveCharts.forEach(chart => { if (chart.dirty) { chart.dirty = false; drawLiveChart(chart); } });
+            });
+        };
+        const drawLiveChart = (chart) => {
+            const { spec, t, values, canvas } = chart;
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(LIVE_SCALE, 0, 0, LIVE_SCALE, 0, 0);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, LIVE_W, LIVE_H);
+            const font = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
+            ctx.fillStyle = '#191919';
+            ctx.font = '600 15px ' + font;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText(String(spec.title || ''), 16, 24);
+            const L = 60, R = LIVE_W - 18, T = 40, B = LIVE_H - 40;
+            if (!t.length) {
+                ctx.fillStyle = '#666666';
+                ctx.font = 'italic 13px ' + font;
+                ctx.textAlign = 'center';
+                ctx.fillText('Waiting for values…', (L + R) / 2, (T + B) / 2);
+                chart.status.replaceChildren();
+                return;
+            }
+            const tLast = t[t.length - 1];
+            const windowSec = isNum(spec.window) ? spec.window : null;
+            const start = windowSec ? firstIndexAtOrAfter(t, tLast - windowSec) : 0;
+            let x0 = windowSec ? Math.max(t[0], tLast - windowSec) : t[0], x1 = tLast;
+            if (x1 - x0 < 1e-9) { x0 -= 0.5; x1 += 0.5; }
+            const highs = limitsOf(spec, 'high'), lows = limitsOf(spec, 'low');
+            let y0 = isNum(spec.min) ? spec.min : Infinity, y1 = isNum(spec.max) ? spec.max : -Infinity;
+            if (!isNum(spec.min) || !isNum(spec.max)) {
+                let lo = Infinity, hi = -Infinity;
+                values.forEach(col => { for (let i = start; i < col.length; i++) { const v = col[i]; if (v < lo) lo = v; if (v > hi) hi = v; } });
+                highs.concat(lows).forEach(v => { if (v < lo) lo = v; if (v > hi) hi = v; });
+                if (hi - lo < 1e-12) { lo -= 1; hi += 1; }
+                const pad = (hi - lo) * 0.06;
+                if (!isNum(spec.min)) y0 = lo - pad;
+                if (!isNum(spec.max)) y1 = hi + pad;
+            }
+            const sx = (x) => L + (x - x0) / (x1 - x0) * (R - L);
+            const sy = (y) => B - (y - y0) / (y1 - y0) * (B - T);
+            // Grid and tick labels.
+            ctx.font = '11px ' + font;
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = '#e7e7e7';
+            ctx.fillStyle = '#666666';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            niceTicks(y0, y1, 5).forEach(v => {
+                const y = Math.round(sy(v)) + 0.5;
+                ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke();
+                ctx.fillText(formatNumber(v), L - 6, y);
+            });
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            niceTicks(x0, x1, 6).forEach(v => {
+                const x = Math.round(sx(v)) + 0.5;
+                ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, B); ctx.stroke();
+                ctx.fillText(formatNumber(v), x, B + 6);
+            });
+            ctx.strokeStyle = '#c2c2c2';
+            ctx.strokeRect(L + 0.5, T + 0.5, R - L, B - T);
+            ctx.fillText('time (s)', (L + R) / 2, B + 22);
+            if (spec.unit) {
+                ctx.save(); ctx.translate(16, (T + B) / 2); ctx.rotate(-Math.PI / 2);
+                ctx.textBaseline = 'middle'; ctx.fillText(String(spec.unit), 0, 0); ctx.restore();
+            }
+            // Alarm limits: dashed red lines.
+            ctx.save();
+            ctx.beginPath(); ctx.rect(L, T, R - L, B - T); ctx.clip();
+            ctx.setLineDash([6, 4]);
+            ctx.strokeStyle = '#d73a49';
+            ctx.lineWidth = 1.5;
+            highs.concat(lows).forEach(v => { const y = sy(v); ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke(); });
+            ctx.setLineDash([]);
+            // The channels: at most about two points per pixel.
+            const count = t.length - start;
+            const stride = Math.max(1, Math.floor(count / ((R - L) * 2)));
+            ctx.lineWidth = 2;
+            ctx.lineJoin = 'round';
+            values.forEach((col, ci) => {
+                ctx.strokeStyle = LIVE_COLORS[ci];
+                ctx.beginPath();
+                for (let i = start; i < t.length; i += stride) {
+                    const x = sx(t[i]), y = sy(col[i]);
+                    if (i === start) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                }
+                ctx.lineTo(sx(t[t.length - 1]), sy(col[t.length - 1]));
+                ctx.stroke();
+                if (count === 1) { ctx.fillStyle = LIVE_COLORS[ci]; ctx.beginPath(); ctx.arc(sx(t[start]), sy(col[start]), 3, 0, 2 * Math.PI); ctx.fill(); }
+            });
+            ctx.restore();
+            // Legend for several channels.
+            if (spec.names.length > 1) {
+                ctx.font = '12px ' + font;
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                let x = R;
+                const items = spec.names.map((n, i) => ({ text: String(n), color: LIVE_COLORS[i], w: ctx.measureText(String(n)).width + 26 }));
+                items.reverse().forEach(item => {
+                    x -= item.w;
+                    ctx.fillStyle = item.color; ctx.fillRect(x, 20, 12, 4);
+                    ctx.fillStyle = '#191919'; ctx.fillText(item.text, x + 16, 22);
+                });
+            }
+            // Status line: the newest value of each channel, in red while it is past a limit.
+            const parts = spec.names.map((n, ci) => {
+                const v = values[ci][values[ci].length - 1];
+                const high = spec.high ? spec.high[n] : null, low = spec.low ? spec.low[n] : null;
+                const alarm = isNum(high) && v > high ? 'HIGH' : isNum(low) && v < low ? 'LOW' : '';
+                const span = document.createElement('span');
+                span.textContent = String(n) + ' = ' + formatNumber(v) + (spec.unit ? ' ' + String(spec.unit) : '') + (alarm ? ' ' + alarm : '');
+                if (alarm) span.className = 'alarm';
+                return span;
+            });
+            const time = document.createElement('span');
+            time.textContent = 't = ' + formatNumber(tLast) + ' s';
+            chart.status.replaceChildren(time, ...parts);
+        };
+        const handleLive = (ev) => {
+            if (!ev || ev.type !== 'monitor') return;
+            if (ev.action === 'new') { if (!liveCharts.has(ev.id)) createLiveChart(ev); return; }
+            const chart = liveCharts.get(ev.id);
+            if (!chart) return;
+            if (ev.action === 'points' && Array.isArray(ev.t) && Array.isArray(ev.values)) {
+                ev.t.forEach((time, i) => {
+                    const row = chart.values.map((_, ci) => (ev.values[ci] || [])[i]);
+                    if (!isNum(time) || !row.every(isNum)) return;
+                    chart.t.push(time);
+                    row.forEach((v, ci) => chart.values[ci].push(v));
+                });
+                const extra = chart.t.length - chart.keep;
+                if (extra > chart.keep / 10) {  // trim in chunks, not on every point
+                    chart.t.splice(0, extra);
+                    chart.values.forEach(col => col.splice(0, extra));
+                }
+            } else if (ev.action === 'clear') {
+                chart.t = [];
+                chart.values = chart.values.map(() => []);
+            } else if (ev.action === 'shown') {
+                chart.shown = true;
+            }
+            chart.dirty = true;
+            scheduleLiveDraw();
+        };
+        const showNote = (text) => {
+            const note = document.createElement('p');
+            note.className = 'live-note';
+            note.textContent = text;
+            liveElement.appendChild(note);
+        };
+
+        // ---- Running code (streamed from /run_live, so output and live charts appear while it runs)
+        const stopButton = document.getElementById('stop-button');
         let running = false;
+        let runController = null;
+        let outputStarted = false;
+        const appendOutput = (text) => {
+            if (!outputStarted) { outputElement.className = ''; outputElement.textContent = ''; outputStarted = true; }
+            outputElement.append(text);
+        };
+        const showError = (text) => {
+            const errorLine = document.createElement('span');
+            errorLine.className = 'error-line';
+            errorLine.textContent = text;
+            if (outputElement.textContent && !outputElement.textContent.endsWith('\n')) outputElement.append('\n');
+            outputElement.appendChild(errorLine);
+        };
+        const showResult = (result) => {
+            outputElement.className = '';
+            outputElement.textContent = result.output || '';
+            // Live charts the program also turned into a picture (monitor.show) give way to the picture.
+            liveCharts.forEach((chart, id) => { if (chart.shown) { chart.card.remove(); liveCharts.delete(id); } });
+            if (result.error) {
+                // Keep what the program printed before the error, then the error in red.
+                showError(result.error);
+            } else if (!result.output) {
+                showMessage((result.plots && result.plots.length) || liveCharts.size
+                    ? 'Your program ran and drew the charts below.'
+                    : 'Your program ran without printing anything. Use show(...) to print values.');
+            }
+            showPlots(result.plots);
+        };
+        const readLiveStream = async (response) => {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            const handle = (line) => {
+                if (!line.trim()) return null;
+                let item;
+                try { item = JSON.parse(line); } catch (e) { return null; }
+                if (item.kind === 'output' && typeof item.text === 'string') appendOutput(item.text);
+                else if (item.kind === 'live') handleLive(item.event);
+                else if (item.kind === 'notice' && typeof item.text === 'string') showNote(item.text);
+                else if (item.kind === 'done' && item.result) return item.result;
+                return null;
+            };
+            for (;;) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                let newline;
+                while ((newline = buffer.indexOf('\n')) >= 0) {
+                    const result = handle(buffer.slice(0, newline));
+                    buffer = buffer.slice(newline + 1);
+                    if (result) return result;
+                }
+            }
+            return handle(buffer) || { ok: false, output: outputElement.textContent, plots: [],
+                error: 'BranLang Error: The connection to the server ended before the program finished.' };
+        };
         const runCode = async () => {
             if (running) return;
             running = true;
             runButton.disabled = true;
             runButton.textContent = '⏳ Running…';
+            stopButton.hidden = false;
+            runController = new AbortController();
             const code = editor.getValue();
             const stdin = document.getElementById('stdin-area').value;
             showMessage('Running your code…');
+            outputStarted = false;
             plotsElement.replaceChildren();
+            liveElement.replaceChildren();
+            liveCharts.clear();
             try {
-                const response = await fetch('/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, stdin: stdin }) });
-                const result = await response.json();
-                outputElement.className = '';
-                outputElement.textContent = result.output || '';
-                if (result.error) {
-                    // Keep what the program printed before the error, then the error in red.
-                    const errorLine = document.createElement('span');
-                    errorLine.className = 'error-line';
-                    errorLine.textContent = result.error;
-                    if (outputElement.textContent && !outputElement.textContent.endsWith('\n')) outputElement.append('\n');
-                    outputElement.appendChild(errorLine);
-                } else if (!result.output) {
-                    showMessage((result.plots && result.plots.length)
-                        ? 'Your program ran and drew the charts below.'
-                        : 'Your program ran without printing anything. Use show(...) to print values.');
-                }
-                showPlots(result.plots);
+                const response = await fetch('/run_live', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: code, stdin: stdin }), signal: runController.signal });
+                const type = response.headers.get('Content-Type') || '';
+                // Refused runs (too many, busy, too long) answer with plain JSON, like /run.
+                const result = type.includes('ndjson') ? await readLiveStream(response) : await response.json();
+                showResult(result);
             } catch (err) {
-                outputElement.className = 'error';
-                outputElement.textContent = "Couldn't reach the BranLang server. Is app.py still running?";
-                console.error(err);
+                if (err.name === 'AbortError') {
+                    if (!outputStarted) { outputElement.className = ''; outputElement.textContent = ''; }
+                    showError('■ Stopped.');
+                } else {
+                    outputElement.className = 'error';
+                    outputElement.textContent = "Couldn't reach the BranLang server. Is app.py still running?";
+                    console.error(err);
+                }
             } finally {
                 running = false;
+                runController = null;
                 runButton.disabled = false;
                 runButton.textContent = '▶ RUN';
+                stopButton.hidden = true;
             }
         };
+        const stopRun = () => { if (runController) runController.abort(); };
+        stopButton.addEventListener('click', stopRun);
         runButton.addEventListener('click', runCode);
         // Ctrl+Enter / Cmd+Enter runs from anywhere (the editor handles its own copy below).
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.defaultPrevented) { e.preventDefault(); runCode(); }
             if (e.key === 'Escape' && drawer.classList.contains('open')) setDrawer(false);
+            else if (e.key === 'Escape' && running) stopRun();
         });
 
         editor.setOption("extraKeys", {
@@ -317,6 +602,8 @@ plot.show()
                 editor.focus();
                 exampleAbout.textContent = '📚 ' + example.title + ': ' + example.description;
                 plotsElement.replaceChildren();
+                liveElement.replaceChildren();
+                liveCharts.clear();
                 showMessage(`Loaded "${example.title}". Press ▶ RUN (or Ctrl+Enter) to see what it does.`);
             } catch (err) {
                 showMessage("Sorry, that example couldn't be loaded.");

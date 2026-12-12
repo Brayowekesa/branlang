@@ -58,6 +58,11 @@ docker run ... -e BRANLANG_PROXY_COUNT=1 branlang-ide
 Only set `BRANLANG_PROXY_COUNT` when a proxy you control is in front: otherwise visitors could fake the header to
 get around the per-visitor limits. The proxy can add its own rate limit too (nginx: `limit_req`).
 
+The Run button streams output and live charts from `/run_live` while the program runs. The reply carries
+`X-Accel-Buffering: no`, which nginx obeys; for other proxies, turn response buffering off for `/run_live`
+(nginx: `proxy_buffering off;`), or the output appears only when the program ends. Each live run holds one
+gunicorn thread for at most the time limit plus 2 seconds.
+
 ## Check it
 
 After starting, open the IDE and run `show(read_file("app.py"))`. It must answer
