@@ -19,6 +19,23 @@ against a small MQTT broker started on this computer).
 
 **Docs:** `docs/TEST_RESULTS.md` now holds a fresh-environment run of v0.5.0 on Python 3.11–3.13.
 
+**Web IDE fixes (found by a review of v0.5.0):**
+- **Plot size (safe mode):** a 9-line program with huge plots made the server hold hundreds of MB per run. Plots
+  are now kept until they add up to 2,000,000 characters of drawing (`BRANLANG_PLOT_LIMIT`), then left out with
+  one note; error messages are cut at 10,000 characters; and the server never reads more from a worker than a run
+  within its limits can produce.
+- **Run slots (safe mode):** a visitor who never read the streamed reply kept a run slot for ever, so two of them
+  locked everyone out. The slot is now given back when the program ends (at the latest after the time limit plus
+  2 s), and a visitor who stops reading is cut off after 60 s (`BRANLANG_SEND_TIMEOUT`), so no server thread is
+  held either.
+- **Stop (full mode):** Stop now ends any program at its next loop step or function call, on both engines (before,
+  only programs that call `monitor.add` or `monitor.watch`), so a stopped program no longer runs on and uses memory.
+- **Local IDE (full mode):** the IDE now answers only requests for this computer's own address (`Host`) sent by
+  its own page (`Origin`). Before, a web page could use DNS rebinding or a cross-site request to run programs that
+  read and write your files. `BRANLANG_ALLOWED_HOSTS` allows more names.
+
+**Tests:** `tests/check_server_limits.py` reproduces each of the four and checks the fix.
+
 ## v0.5.0 (2026-12-12), live charts: the monitor extension
 
 Roadmap M5 item 5. The core language is unchanged.

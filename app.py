@@ -1,5 +1,6 @@
 from flask import Flask, Response, render_template, request, jsonify
-import io, contextlib, json, os
+import io, contextlib, ipaddress, json, os
+from urllib.parse import urlsplit
 import requests
 from dotenv import load_dotenv
 
@@ -35,7 +36,7 @@ def env_flag(name):
 
 
 def is_local_host(host):
-    return host in LOCAL_HOSTS or host.startswith("127.")
+    return is_loopback_name(host)
 
 
 def env_number(name, default):
@@ -50,7 +51,9 @@ app.config.update(
     SAFE_TIME_LIMIT=env_number("BRANLANG_TIME_LIMIT", sandbox.DEFAULT_TIME_LIMIT),
     SAFE_OUTPUT_LIMIT=int(env_number("BRANLANG_OUTPUT_LIMIT", sandbox.DEFAULT_OUTPUT_LIMIT)),
     SAFE_MEMORY_LIMIT_MB=int(env_number("BRANLANG_MEMORY_LIMIT_MB", sandbox.DEFAULT_MEMORY_LIMIT_MB)),
+    SAFE_PLOT_LIMIT=int(env_number("BRANLANG_PLOT_LIMIT", sandbox.DEFAULT_PLOT_LIMIT)),
     SAFE_MAX_CODE=100_000,  # characters of source code accepted in safe mode
+    SAFE_SEND_TIMEOUT=env_number("BRANLANG_SEND_TIMEOUT", 60),
 )
 
 # ---- protection for a shared IDE (safe mode only) -------------------------
@@ -60,6 +63,8 @@ app.config.update(
 # BRANLANG_AUTOCOMPLETE=1          allow AI autocomplete in safe mode (off by default: it spends your API quota)
 # BRANLANG_PROXY_COUNT=N           the app runs behind N reverse proxies: take the visitor's address from
 #                                  X-Forwarded-For (only set this when a proxy you control adds that header)
+# BRANLANG_SEND_TIMEOUT            seconds a visitor's connection may take to read a reply (default 60); a
+#                                  visitor who stops reading is cut off then, so a server thread is never held
 MAX_REQUEST_BYTES = 1_000_000
 BUSY_JSON = {"ok": False, "output": "", "plots": []}
 
@@ -84,6 +89,30 @@ if proxy_count > 0:
 configure_safety()
 
 
+class SendTimeout:
+    """WSGI middleware for safe mode: puts a timeout on the visitor's connection (gunicorn and the Flask
+    development server give the socket to the app). Without it, a visitor who never reads a reply blocks the
+    server thread that writes it for ever: a few such visitors take every thread. With it, the write fails
+    after SAFE_SEND_TIMEOUT seconds, the server drops the connection and closes the reply (which stops a live
+    run). Python counts the timeout over one whole write, so it is the most time one piece of a reply may take."""
+    def __init__(self, wsgi_app):
+        self.wsgi_app = wsgi_app
+
+    def __call__(self, environ, start_response):
+        timeout = app.config['SAFE_SEND_TIMEOUT']
+        if app.config['SAFE_MODE'] and timeout and timeout > 0:
+            sock = environ.get('gunicorn.socket') or environ.get('werkzeug.socket')
+            if hasattr(sock, 'settimeout'):
+                try:
+                    sock.settimeout(timeout)
+                except OSError:
+                    pass
+        return self.wsgi_app(environ, start_response)
+
+
+app.wsgi_app = SendTimeout(app.wsgi_app)
+
+
 def guard():
     return app.extensions['branlang_guard']
 
@@ -98,6 +127,66 @@ def too_many_requests(limiter, error_text):
     reply = jsonify({**BUSY_JSON, "error": error_text.format(wait=wait)})
     reply.headers['Retry-After'] = str(wait)
     return reply, 429
+
+
+# ---- full mode: answer only this computer's own pages ------------------------
+# In full mode programs can read and write your files, so the IDE must answer only pages it served itself.
+# A web page on another site cannot read the replies (no CORS headers), but it could still send requests,
+# and with DNS rebinding (a site whose name is switched to point at 127.0.0.1) its requests even look
+# same-origin to the browser. So in full mode every request must name a local host (Host header), and a
+# request from a browser page must come from this same address (Origin header). Other names can be allowed
+# with BRANLANG_ALLOWED_HOSTS=name1,name2 (and BRANLANG_HOST is allowed when python app.py binds to it).
+LOCAL_HOST_NAMES = ("localhost",)
+
+
+def is_loopback_name(name):
+    """True for localhost and loopback IP addresses (127.x.x.x, ::1). Not for names like 127.evil.example."""
+    if name in LOCAL_HOST_NAMES:
+        return True
+    try:
+        return ipaddress.ip_address(name).is_loopback
+    except ValueError:
+        return False
+
+
+def host_name(host):
+    """The name part of a Host header or URL netloc: no port, no [ ] around IPv6, lower case, no final dot."""
+    host = (host or "").strip().lower()
+    if host.startswith("["):
+        name = host[1:host.find("]")] if "]" in host else host[1:]
+    else:
+        name = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
+    return name.rstrip(".")
+
+
+def allowed_host_names():
+    names = {n.strip().lower().rstrip(".") for n in os.getenv("BRANLANG_ALLOWED_HOSTS", "").split(",") if n.strip()}
+    bound = app.config.get('BIND_HOST')
+    if bound and bound not in ("0.0.0.0", "::"):
+        names.add(host_name(bound))
+    return names
+
+
+def refused(message):
+    return jsonify({**BUSY_JSON, "error": "BranLang Error: " + message}), 403
+
+
+@app.before_request
+def only_local_pages():
+    if app.config['SAFE_MODE']:
+        return None  # safe mode can be reached by anyone on purpose, and programs cannot touch files there
+    name = host_name(request.host)
+    if not (is_loopback_name(name) or name in allowed_host_names()):
+        return refused(f"This IDE runs in full mode (programs can use your files), so it only answers requests "
+                       f"for this computer, like http://127.0.0.1:{request.environ.get('SERVER_PORT', '5000')}. "
+                       "To allow another name, set BRANLANG_ALLOWED_HOSTS.")
+    origin = request.headers.get("Origin")
+    if origin is not None:
+        parts = urlsplit(origin)
+        if parts.scheme not in ("http", "https") or parts.netloc.lower() != request.host.lower():
+            return refused("This IDE runs in full mode (programs can use your files), so it only answers its own "
+                           "page. A request from another web page was refused.")
+    return None
 
 
 @app.errorhandler(413)
@@ -165,7 +254,7 @@ def run_code_safely(source, stdin_text):
     result = sandbox.run_in_subprocess(
         source, stdin_text="" if stdin_text is None else stdin_text,
         time_limit=app.config['SAFE_TIME_LIMIT'], output_limit=app.config['SAFE_OUTPUT_LIMIT'],
-        memory_limit_mb=app.config['SAFE_MEMORY_LIMIT_MB'])
+        memory_limit_mb=app.config['SAFE_MEMORY_LIMIT_MB'], plot_limit=app.config['SAFE_PLOT_LIMIT'])
     return jsonify(result), (200 if result["ok"] else 400)
 
 
@@ -225,14 +314,19 @@ def run_live():
                                               "Try again in a few seconds."})
         reply.headers['Retry-After'] = "5"
         return reply, 503
+    # The slot is given back as soon as the worker process ends (at the latest after the time limit), not
+    # when the reply ends: a visitor who stops reading the stream must not keep a slot. It is also given
+    # back when the reply is closed before the stream started (then no worker ever ran).
+    release = webguard.Once(slots.release)
     try:
         events = sandbox.stream_in_subprocess(
             source, stdin_text="" if stdin_text is None else stdin_text,
             time_limit=app.config['SAFE_TIME_LIMIT'], output_limit=app.config['SAFE_OUTPUT_LIMIT'],
-            memory_limit_mb=app.config['SAFE_MEMORY_LIMIT_MB'])
-        return live_reply(events, on_close=slots.release)
+            memory_limit_mb=app.config['SAFE_MEMORY_LIMIT_MB'], plot_limit=app.config['SAFE_PLOT_LIMIT'],
+            on_exit=release)
+        return live_reply(events, on_close=release)
     except Exception:
-        slots.release()
+        release()
         raise
 
 
@@ -342,6 +436,7 @@ if __name__ == '__main__':
     port = int(os.getenv("BRANLANG_PORT", "5000"))
     forced = env_flag("BRANLANG_SAFE_MODE")
     app.config['SAFE_MODE'] = forced if forced is not None else not is_local_host(host)
+    app.config['BIND_HOST'] = host
     configure_safety()
     # The Flask debugger lets anyone who can reach it run Python code, so it is used only
     # when FLASK_DEBUG=1 asks for it, and only on localhost.

@@ -14,6 +14,8 @@ section 7), and you add a few protections around it.
 | Time limit per program | 5 seconds | `BRANLANG_TIME_LIMIT` |
 | Memory limit per program (Linux/macOS) | 512 MB | `BRANLANG_MEMORY_LIMIT_MB` |
 | Output limit per program | 100,000 characters | `BRANLANG_OUTPUT_LIMIT` |
+| Plots per program (later plots are left out with a note) | 2,000,000 characters of drawing | `BRANLANG_PLOT_LIMIT` |
+| Time a visitor may take to read a reply (then the connection is dropped) | 60 seconds | `BRANLANG_SEND_TIMEOUT` |
 | Programs running at the same time (others wait up to 3 s, then get "busy") | number of CPUs, at least 2 | `BRANLANG_MAX_RUNS` |
 | Runs per visitor per minute | 30 (bursts of 10) | `BRANLANG_RUNS_PER_MINUTE` |
 | Request size | 1 MB | — |
@@ -60,8 +62,9 @@ get around the per-visitor limits. The proxy can add its own rate limit too (ngi
 
 The Run button streams output and live charts from `/run_live` while the program runs. The reply carries
 `X-Accel-Buffering: no`, which nginx obeys; for other proxies, turn response buffering off for `/run_live`
-(nginx: `proxy_buffering off;`), or the output appears only when the program ends. Each live run holds one
-gunicorn thread for at most the time limit plus 2 seconds.
+(nginx: `proxy_buffering off;`), or the output appears only when the program ends. Each live run holds a run slot
+for at most the time limit plus 2 seconds, even if the visitor never reads the reply. It holds a gunicorn thread
+until the reply is sent; a visitor who stops reading is cut off after `BRANLANG_SEND_TIMEOUT` seconds.
 
 ## Check it
 

@@ -143,15 +143,27 @@ _saved_count = 0
 
 
 class capture_figures:
-    """with capture_figures() as figures: run(...)  -> figures is a list of SVG strings."""
+    """with capture_figures() as figures: run(...)  -> figures is a list of SVG strings.
+    With limit (characters, used in safe mode), figures are kept until their SVG text adds up to more than
+    `limit`; that figure and every later one are dropped, and one note is printed instead, so a program
+    that draws huge or endless plots cannot fill the server's memory."""
+    def __init__(self, limit=None):
+        self.limit = limit
+
     def __enter__(self):
-        self.previous = getattr(_local, 'figures', None)
-        _local.figures = []
+        self.previous = (getattr(_local, 'figures', None), getattr(_local, 'figure_room', None),
+                         getattr(_local, 'figures_cut', False))
+        _local.figures, _local.figure_room, _local.figures_cut = [], self.limit, False
         return _local.figures
 
     def __exit__(self, *exc):
-        _local.figures = self.previous
+        _local.figures, _local.figure_room, _local.figures_cut = self.previous
         return False
+
+
+def figures_cut_message(limit):
+    return (f"[Plot not shown: the plots add up to more than {limit:,} characters of drawing, which is the most "
+            "the web playground (safe mode) shows. Plot fewer points or fewer plots.]")
 
 
 def is_capturing():
@@ -159,16 +171,30 @@ def is_capturing():
     return getattr(_local, 'figures', None) is not None
 
 
+def _keep_figure(captured, svg):
+    """Add a captured figure, unless that goes over the capture's limit (see capture_figures)."""
+    room = getattr(_local, 'figure_room', None)
+    if room is not None:
+        if getattr(_local, 'figures_cut', False):
+            return
+        if len(svg) > room:
+            _local.figures_cut = True
+            print(figures_cut_message(room + sum(len(f) for f in captured)))
+            return
+        _local.figure_room = room - len(svg)
+    captured.append(svg)
+
+
 def emit_figure(svg, filename=None):
     """Show a finished figure. Returns where it went (a file name, or None when captured)."""
     global _saved_count
     captured = getattr(_local, 'figures', None)
     if captured is not None and filename is None:
-        captured.append(svg)
+        _keep_figure(captured, svg)
         return None
     if is_safe_mode():  # safe mode never writes files: a figure is captured or dropped
         if captured is not None:
-            captured.append(svg)
+            _keep_figure(captured, svg)
         return None
     if filename is None:
         _saved_count += 1
@@ -300,6 +326,36 @@ def stop_requested():
     """True once the person watching a live run pressed Stop."""
     stop = getattr(_local, 'live_stop', None)
     return bool(stop is not None and stop.is_set())
+
+
+class StopCheck:
+    """What the engines tick during a live run that can be stopped (the web IDE's full mode, liverun.py):
+    every CHECK_EVERY ticks it looks at the Stop flag and ends the program with STOPPED_MESSAGE, which
+    try/catch cannot catch. It also ticks the safe-mode Limits when there are any."""
+    CHECK_EVERY = 1000
+
+    def __init__(self, stop, inner=None):
+        self.stop, self.inner = stop, inner
+        self.countdown = self.CHECK_EVERY
+
+    def tick(self):
+        if self.inner is not None:
+            self.inner.tick()
+        self.countdown -= 1
+        if self.countdown <= 0:
+            self.countdown = self.CHECK_EVERY
+            if self.stop.is_set():
+                raise LimitError(STOPPED_MESSAGE)
+
+
+def run_ticker():
+    """What the engines call tick() on for every loop iteration and function call, or None when nothing
+    needs it: the safe-mode Limits (time limit), a StopCheck when the run can be stopped, or both.
+    Engines read it once per run, like limits()."""
+    stop = getattr(_local, 'live_stop', None)
+    if stop is None:
+        return limits()
+    return StopCheck(stop, limits())
 
 
 class LimitedOutput:

@@ -27,10 +27,13 @@ DEFAULT_OUTPUT_LIMIT = 100_000    # characters of output
 DEFAULT_MEMORY_LIMIT_MB = 512     # address space of the worker process (POSIX only)
 HARD_KILL_GRACE = 2.0             # extra seconds before the worker process is killed
 DEFAULT_LIVE_LIMIT = 2_000_000    # characters of live chart updates per run (the final charts still come)
+DEFAULT_PLOT_LIMIT = 2_000_000    # characters of plot drawings (SVG) per run; later plots are dropped with a note
+ERROR_LIMIT = 10_000              # characters of an error message (a program can throw a huge string)
 
 MEMORY_MESSAGE = "BranLang Error: The program used too much memory and was stopped."
 RECURSION_MESSAGE = "BranLang Error: Maximum recursion depth exceeded."
 INTERNAL_MESSAGE = "BranLang Error: Something went wrong inside BranLang while running this program."
+TOO_LARGE_MESSAGE = "BranLang Error: The program's results were too large for the web playground and were dropped."
 # Only these environment variables reach the worker process; secrets such as GOOGLE_API_KEY never do.
 # BRANLANG_ALLOW_CAPABILITIES says which extension capabilities safe mode allows (extensions.py).
 WORKER_ENV_KEYS = ("PATH", "SYSTEMROOT", "PYTHONPATH", "PYTHONHOME", "LANG", "LC_ALL", "TMP", "TEMP", "TMPDIR",
@@ -90,7 +93,8 @@ class _LiveBudget:
 
 
 def run_safely(source, stdin_text="", engine=None, time_limit=DEFAULT_TIME_LIMIT,
-               output_limit=DEFAULT_OUTPUT_LIMIT, send=None, live_limit=DEFAULT_LIVE_LIMIT):
+               output_limit=DEFAULT_OUTPUT_LIMIT, send=None, live_limit=DEFAULT_LIVE_LIMIT,
+               plot_limit=DEFAULT_PLOT_LIMIT):
     """Run a program in this process in safe mode and return its result as a dict.
     With send (a function taking one event dict), output and live chart updates are also sent while
     the program runs (see LIVE EVENTS)."""
@@ -106,7 +110,7 @@ def run_safely(source, stdin_text="", engine=None, time_limit=DEFAULT_TIME_LIMIT
         writer, live = output, contextlib.nullcontext()
     else:
         writer, live = _LiveOutput(output, send), stdlib.capture_live(_LiveBudget(send, live_limit))
-    with stdlib.capture_figures() as plots, stdlib.safe_mode(time_limit), live:
+    with stdlib.capture_figures(plot_limit) as plots, stdlib.safe_mode(time_limit), live:
         try:
             # branlang.run also prints uncaught errors to stderr; the result carries them instead.
             with contextlib.redirect_stdout(writer), contextlib.redirect_stderr(io.StringIO()):
@@ -119,12 +123,23 @@ def run_safely(source, stdin_text="", engine=None, time_limit=DEFAULT_TIME_LIMIT
             error = MEMORY_MESSAGE
         except Exception:
             error = INTERNAL_MESSAGE  # never show raw Python exception text
+    if error is not None and len(error) > ERROR_LIMIT:
+        error = error[:ERROR_LIMIT] + " [...]"
     return {"ok": error is None, "output": output.getvalue(), "error": error, "plots": list(plots)}
 
 
-def _worker_request(source, stdin_text, engine, time_limit, output_limit, memory_limit_mb, stream=False):
+def _worker_request(source, stdin_text, engine, time_limit, output_limit, memory_limit_mb, plot_limit,
+                    stream=False):
     return json.dumps({"source": source, "stdin": stdin_text, "engine": engine, "time_limit": time_limit,
-                       "output_limit": output_limit, "memory_limit_mb": memory_limit_mb, "stream": stream})
+                       "output_limit": output_limit, "memory_limit_mb": memory_limit_mb,
+                       "plot_limit": plot_limit, "stream": stream})
+
+
+def reply_limit(output_limit, plot_limit):
+    """The most characters the server reads as one line from a worker: the result of a run within its limits,
+    with room for JSON escapes (up to 6 characters per character). The worker keeps to its limits; this
+    bound is the server's own check, so a worker that misbehaves cannot fill the server's memory either."""
+    return 6 * (int(output_limit) + int(plot_limit) + ERROR_LIMIT) + 100_000
 
 
 def _worker_env():
@@ -148,78 +163,134 @@ def _worker_died(returncode, stderr, time_limit):
 
 
 def run_in_subprocess(source, stdin_text="", engine=None, time_limit=DEFAULT_TIME_LIMIT,
-                      output_limit=DEFAULT_OUTPUT_LIMIT, memory_limit_mb=DEFAULT_MEMORY_LIMIT_MB):
+                      output_limit=DEFAULT_OUTPUT_LIMIT, memory_limit_mb=DEFAULT_MEMORY_LIMIT_MB,
+                      plot_limit=DEFAULT_PLOT_LIMIT):
     """Run a program in safe mode in a separate, resource-limited worker process."""
-    request = _worker_request(source, stdin_text, engine, time_limit, output_limit, memory_limit_mb)
-    # An empty temporary folder as the working directory, so nothing can land next to the server.
-    with tempfile.TemporaryDirectory() as workdir:
-        try:
-            finished = subprocess.run(
-                [sys.executable, os.path.abspath(__file__)], input=request, capture_output=True,
-                text=True, encoding="utf-8", env=_worker_env(), cwd=workdir, timeout=time_limit + HARD_KILL_GRACE)
-        except subprocess.TimeoutExpired:
-            return _failed(time_limit_error(time_limit))
-    lines = finished.stdout.strip().splitlines()
+    request = _worker_request(source, stdin_text, engine, time_limit, output_limit, memory_limit_mb, plot_limit)
+    limit = reply_limit(output_limit, plot_limit)
+    with _Worker(time_limit) as worker:
+        worker.send(request)
+        # Read at most `limit` characters (plus one, to notice more): never the whole of a runaway reply.
+        reply = worker.process.stdout.read(limit + 1)
+        if len(reply) > limit:
+            worker.kill()
+            return _failed(TOO_LARGE_MESSAGE)
+    lines = reply.strip().splitlines()
     try:
         return json.loads(lines[-1])
     except (IndexError, ValueError):
         pass
-    return _worker_died(finished.returncode, finished.stderr, time_limit)
+    if worker.timed_out:
+        return _failed(time_limit_error(time_limit))
+    return _worker_died(worker.process.returncode, worker.stderr, time_limit)
+
+
+class _Worker:
+    """A worker process (this file run as a script) in an empty temporary folder, killed after
+    time_limit + HARD_KILL_GRACE seconds. on_exit, if given, is called once when the process has ended,
+    from a watcher thread, so it runs even when nobody reads the worker's output any more."""
+    def __init__(self, time_limit, on_exit=None):
+        self.time_limit, self.on_exit = time_limit, on_exit
+        self.timed_out = False
+
+    def __enter__(self):
+        self.workdir = tempfile.TemporaryDirectory()
+        self.errors = tempfile.TemporaryFile("w+", encoding="utf-8")
+        try:
+            self.process = subprocess.Popen(
+                [sys.executable, os.path.abspath(__file__)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=self.errors, text=True, encoding="utf-8", env=_worker_env(), cwd=self.workdir.name)
+        except BaseException:
+            self.errors.close()
+            self.workdir.cleanup()
+            if self.on_exit:
+                self.on_exit()
+            raise
+        self.timer = threading.Timer(self.time_limit + HARD_KILL_GRACE, self._hard_kill)
+        self.timer.daemon = True
+        self.timer.start()
+        if self.on_exit:
+            threading.Thread(target=self._watch, name="branlang-worker-watch", daemon=True).start()
+        return self
+
+    def _hard_kill(self):
+        self.timed_out = True
+        self.kill()
+
+    def _watch(self):
+        try:
+            self.process.wait()
+        finally:
+            self.on_exit()
+
+    def kill(self):
+        if self.process.poll() is None:
+            try:
+                self.process.kill()
+            except OSError:
+                pass
+
+    def send(self, request):
+        try:
+            self.process.stdin.write(request)
+            self.process.stdin.close()
+        except OSError:
+            pass  # the worker already ended; its exit code says why
+
+    def __exit__(self, *exc):
+        self.timer.cancel()
+        self.kill()
+        self.process.wait()
+        self.process.stdout.close()
+        self.errors.seek(0)
+        self.stderr = self.errors.read(100_000)  # enough to see why a worker died
+        self.errors.close()
+        self.workdir.cleanup()
+        return False
 
 
 LIVE_KINDS = ("output", "live", "notice")
 
 
 def stream_in_subprocess(source, stdin_text="", engine=None, time_limit=DEFAULT_TIME_LIMIT,
-                         output_limit=DEFAULT_OUTPUT_LIMIT, memory_limit_mb=DEFAULT_MEMORY_LIMIT_MB):
+                         output_limit=DEFAULT_OUTPUT_LIMIT, memory_limit_mb=DEFAULT_MEMORY_LIMIT_MB,
+                         plot_limit=DEFAULT_PLOT_LIMIT, on_exit=None):
     """Like run_in_subprocess, but a generator of LIVE EVENTS: output and chart updates while the program
     runs, then {"kind": "done", "result": ...}. Closing the generator early (the person pressed Stop or
-    left the page) kills the worker at once."""
-    request = _worker_request(source, stdin_text, engine, time_limit, output_limit, memory_limit_mb, stream=True)
+    left the page) kills the worker at once.
+    on_exit (optional) is called once when the worker process has ended, at the latest time_limit +
+    HARD_KILL_GRACE seconds after it started, even if nobody reads the events (the web IDE gives back the
+    run slot with it). It is not called if the generator is never started; the caller handles that."""
+    request = _worker_request(source, stdin_text, engine, time_limit, output_limit, memory_limit_mb, plot_limit,
+                              stream=True)
+    limit = reply_limit(output_limit, plot_limit)
     result = None
-    with tempfile.TemporaryDirectory() as workdir, tempfile.TemporaryFile("w+", encoding="utf-8") as errors:
-        worker = subprocess.Popen(
-            [sys.executable, os.path.abspath(__file__)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=errors, text=True, encoding="utf-8", env=_worker_env(), cwd=workdir)
-        timed_out = threading.Event()
-
-        def hard_kill():
-            timed_out.set()
-            worker.kill()
-
-        timer = threading.Timer(time_limit + HARD_KILL_GRACE, hard_kill)
-        timer.daemon = True
-        timer.start()
-        try:
-            try:
-                worker.stdin.write(request)
-                worker.stdin.close()
-            except OSError:
-                pass  # the worker already ended; its exit code says why
-            for line in worker.stdout:
-                try:
-                    item = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(item, dict):
-                    continue
-                if item.get("kind") == "done":
-                    result = item.get("result")
-                    break
-                if item.get("kind") in LIVE_KINDS:
-                    yield item
-        finally:
-            timer.cancel()
-            if worker.poll() is None:
+    with _Worker(time_limit, on_exit) as worker:
+        worker.send(request)
+        while True:
+            line = worker.process.stdout.readline(limit + 1)
+            if not line:
+                break
+            if len(line) > limit:
                 worker.kill()
-            worker.wait()
-            worker.stdout.close()
-        if not isinstance(result, dict):
-            if timed_out.is_set():
-                result = _failed(time_limit_error(time_limit))
-            else:
-                errors.seek(0)
-                result = _worker_died(worker.returncode, errors.read(), time_limit)
+                result = _failed(TOO_LARGE_MESSAGE)
+                break
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(item, dict):
+                continue
+            if item.get("kind") == "done":
+                result = item.get("result")
+                break
+            if item.get("kind") in LIVE_KINDS:
+                yield item
+    if not isinstance(result, dict):
+        if worker.timed_out:
+            result = _failed(time_limit_error(time_limit))
+        else:
+            result = _worker_died(worker.process.returncode, worker.stderr, time_limit)
     yield {"kind": "done", "result": result}
 
 
@@ -253,7 +324,8 @@ def _worker_main():
     try:
         result = run_safely(request["source"], request.get("stdin"), request.get("engine"),
                             request["time_limit"], request["output_limit"],
-                            send=send if request.get("stream") else None)
+                            send=send if request.get("stream") else None,
+                            plot_limit=request.get("plot_limit", DEFAULT_PLOT_LIMIT))
     except MemoryError:
         result = _failed(MEMORY_MESSAGE)
     if request.get("stream"):

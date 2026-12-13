@@ -187,7 +187,13 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
 - The CLI and REPL are trusted: the program runs with the user's permissions (`read_file`, `write_file`, `import "file.bl"`).
   They never turn safe mode on.
 - **Full mode.** `python app.py` binds to `127.0.0.1` by default and then runs `/run` programs in the server process
-  with the same permissions as the CLI. This is for use on your own machine.
+  with the same permissions as the CLI. This is for use on your own machine. Because a program there can read and
+  write your files, the IDE answers only its own page (`app.only_local_pages`, before every request): the `Host`
+  header must name this computer (`localhost` or a loopback IP such as `127.0.0.1` or `::1`; names like
+  `127.evil.example` do not count), and a request with an `Origin` header must come from exactly the address it
+  was sent to. This stops DNS rebinding (a web site whose name is switched to point at 127.0.0.1) and other web
+  pages sending requests (CSRF). Refusals are 403 with a fixed BranLang error. `BRANLANG_ALLOWED_HOSTS=a,b` allows
+  more names; the `BRANLANG_HOST` that `python app.py` binds to is allowed too. Safe mode does not check `Host`.
 - **Safe mode** (`sandbox.py`, `stdlib.safe_mode`). It is on whenever the IDE may be reachable by others:
   `python app.py` with `BRANLANG_HOST` not a loopback address, or the app served any other way (`flask run`,
   gunicorn, ...), where the bind address is unknown. `BRANLANG_SAFE_MODE=1`/`0` forces it on or off. In safe mode:
@@ -195,8 +201,9 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
     ("read_file() is turned off in the web playground (safe mode). ..."). Built-in modules (`import "math"`) work.
     Figures are only captured for the page, never written: `plot.save` shows the chart and prints a note instead.
   - **Time limit** (5 s, `BRANLANG_TIME_LIMIT`). `stdlib.safe_mode()` puts a `Limits` object in thread-local run
-    state, next to `capture_figures`. Each engine reads it once (`stdlib.limits()`, `None` outside safe mode) and
-    calls `tick()` on every loop iteration and function call: the VM on `LOOP` and on each frame push (`CALL`,
+    state, next to `capture_figures`. Each engine reads its ticker once (`stdlib.run_ticker()`: the `Limits`, a
+    `StopCheck` during a live run that can be stopped (see Live run), or `None`) and calls `tick()` on every loop
+    iteration and function call: the VM on `LOOP` and on each frame push (`CALL`,
     `call_method`), the AST interpreter in `visit_Loop`/`visit_For`/`visit_ForEach` and `BranFunction.__call__`.
     `tick()` checks the clock every 1000 ticks and raises `LimitError` ("The program took longer than 5 seconds and
     was stopped."). `LimitError` is a `BranError` that `try/catch` cannot catch, and `describe` prints it without a
@@ -207,6 +214,13 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
     limit plus 2 s. This also stops single operations the tick checks cannot interrupt (e.g. `10 ** 10 ** 9`).
   - **Output limit** (100,000 characters, `BRANLANG_OUTPUT_LIMIT`): `stdlib.LimitedOutput` keeps the first part,
     drops the rest and adds a note. Source code longer than 100,000 characters is refused.
+  - **Plot limit** (2,000,000 characters of SVG per run, `BRANLANG_PLOT_LIMIT`): `stdlib.capture_figures(limit)`
+    keeps figures until they add up to more than the limit; that figure and all later ones are dropped and one
+    note is printed. Error messages are cut at 10,000 characters (`sandbox.ERROR_LIMIT`).
+  - **Reply bound.** The server never reads more from a worker than a run within its limits can produce
+    (`sandbox.reply_limit`: 6 characters per allowed character, for JSON escapes, plus some room). A reply or a
+    stream line over it kills the worker and gives "The program's results were too large for the web playground".
+    So a worker that misbehaves still cannot fill the server's memory.
   - **Recursion**: both engines report "Maximum recursion depth exceeded." as a catchable error with a line number
     (the VM's frame limit; the AST interpreter turns Python's `RecursionError` into the same error).
   - `ask()` has no keyboard on the server: it gets empty input and raises "No more input available.".
@@ -222,6 +236,9 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   visitor (`/run` 30 a minute, `/complete` 6; 429 with `Retry-After`), requests over 1 MB get 413, and visitors are
   told apart by `X-Forwarded-For` only when `BRANLANG_PROXY_COUNT` says how many trusted proxies are in front.
   These limits live in one process, so the server runs one gunicorn worker with threads.
+  `app.SendTimeout` (WSGI middleware) puts a timeout on the visitor's socket (60 s, `BRANLANG_SEND_TIMEOUT`;
+  gunicorn and the Flask server pass the socket in the WSGI environ), so a visitor who stops reading a reply
+  cannot hold a server thread for ever: the write fails, the server drops the connection and closes the reply.
 - **Hosting**: `Dockerfile` (gunicorn, a user with no rights, no `.env` in the image) and [DEPLOY.md](DEPLOY.md).
 - The Flask debugger runs only with `FLASK_DEBUG=1`, and is refused on non-loopback addresses: it would let anyone run Python.
 - **Live run** (`/run_live`, the Run button): the reply is a stream of JSON lines while the program runs:
@@ -230,11 +247,15 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   `{"kind": "done", "result"}` with exactly what `/run` answers. In safe mode it is `sandbox.stream_in_subprocess`:
   the same worker, limits and slot as `/run`; the worker writes events to its real stdout (the program's output is
   JSON-encoded inside them, so a program cannot forge an event), live updates are capped at 2,000,000 characters
-  (then one notice), and closing the stream (Stop, or the visitor leaving) kills the worker. `app.LiveStream.close()`
-  gives the run slot back even if the reply never started. In full mode it is `liverun.stream_in_process`: a server
+  (then one notice), and closing the stream (Stop, or the visitor leaving) kills the worker. The run slot is given
+  back when the worker process ends (a watcher thread, `on_exit`), at the latest after the time limit plus 2 s, even
+  if the visitor never reads the reply; `app.LiveStream.close()` also gives it back if the reply never started
+  (`webguard.Once` makes sure it is given back once). In full mode it is `liverun.stream_in_process`: a server
   thread with its own stdout and stderr (per-thread routing, so two runs never mix), and Stop sets the event that
-  `stdlib.stop_requested()` reads. Programs that never call `monitor` cannot be stopped there; they run to their end,
-  as with `/run`. The page draws live charts on a canvas from numbers and puts text in with `textContent`, so a
+  `stdlib.stop_requested()` reads. During the run `stdlib.run_ticker()` gives the engines a `StopCheck`, which looks
+  at that event every 1000 ticks and raises `LimitError("The program was stopped.")`, so Stop ends any program that
+  loops or calls a function; `monitor.add`/`monitor.watch` also check it while they wait. Only one single long
+  Python step (e.g. `10 ** 10 ** 9`) runs to its end, since a thread cannot be interrupted. The page draws live charts on a canvas from numbers and puts text in with `textContent`, so a
   program cannot run script in the page.
 - Secrets (`GOOGLE_API_KEY` for `/complete`) are read from `.env`, which is git-ignored and must never be committed.
   `/complete` sends the key in a request header (never in the URL) and returns fixed error text, so the key cannot
