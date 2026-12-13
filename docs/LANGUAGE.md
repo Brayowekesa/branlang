@@ -82,6 +82,7 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [control (extension)](#control-extension)
   - [daq (extension)](#daq-extension)
   - [modbus (extension)](#modbus-extension)
+  - [monitor (extension)](#monitor-extension)
   - [sensor (extension)](#sensor-extension)
   - [serial (extension)](#serial-extension)
 
@@ -1222,6 +1223,11 @@ examples use the plain-English one.
 | `modbus` | `modbus.read_discrete_inputs` | `modbus.read_discrete` |
 | `modbus` | `modbus.write_holding` | `modbus.write_register` |
 | `modbus` | `modbus.address` | `modbus.address_of` |
+| `monitor` | `monitor.create` | `monitor.chart` |
+| `monitor` | `monitor.push` | `monitor.add` |
+| `monitor` | `monitor.last` | `monitor.latest` |
+| `monitor` | `monitor.recording` | `monitor.data` |
+| `monitor` | `monitor.status` | `monitor.text` |
 | `sensor` | `sensor.measure` | `sensor.read` |
 | `serial` | `serial.readline` | `serial.read_line` |
 | `serial` | `serial.send` | `serial.write` |
@@ -1517,6 +1523,24 @@ A bundled extension; load with `import "modbus"`. A Modbus TCP and RTU client: r
 | `modbus.from_float(x, order)` | The two registers that hold x as a 32-bit float: modbus.from_float(42) is [16936, 0]. |  |
 | `modbus.to_signed(value)` | A register value read as a signed 16-bit number: 65535 is -1. Also works on an array. |  |
 | `modbus.address_of(number)` | The 0-based address for a register number in PLC style: 40001 gives 0, 30010 gives 9, 10001 gives 0, 1 gives 0. | `modbus.address(number)` |
+
+### monitor (extension)
+
+A bundled extension; load with `import "monitor"`. Live charts of values that change over time: drawn while the program runs in the web IDE, with alarm limits, a one-line status with a sparkline, and the finished chart as an SVG picture.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `monitor.chart(title, options)` | A new live chart. Options (all optional): names (channel names, default ["value"], up to 8), unit, min and max (the live view's range), high and low (alarm limits: a number, or an object per channel), window (seconds of history the live view shows), keep (points kept, default 10000). | `monitor.create(title, options)` |
+| `monitor.add(chart, t, value)` | Add the values at time t: a number for a one-channel chart, or an array or object with one number per channel. Time can't go backwards. In the web IDE the chart updates while the program runs. | `monitor.push(chart, t, value)` |
+| `monitor.watch(chart, source, options)` | Sample a source (a function of t, or an object of them per channel) and add each value: options {"rate": samples per second, "duration": seconds} or {"samples": n}, plus "real_time": true to wait between samples and "start" (default: just after the last point). Gives a daq-style recording of the samples. |  |
+| `monitor.latest(chart, name)` | The newest value of a channel (name optional, default the first). | `monitor.last(chart, name)` |
+| `monitor.data(chart)` | Everything the chart holds as a recording {t, names, channels, values, rate}, the same shape daq.record gives. | `monitor.recording(chart)` |
+| `monitor.alarms(chart)` | Every time a channel went over its high limit or under its low limit: an array of {t, name, kind ("high" or "low"), value, limit}. |  |
+| `monitor.text(chart)` | A one-line status with a sparkline of the last 20 values, like "Tank: value ▁▂▄▆█ 56.3 %", and HIGH or LOW while a channel is in alarm. | `monitor.status(chart)` |
+| `monitor.sparkline(values, width)` | A tiny text chart of an array of numbers, like "▁▃▅▇█"; width (optional) averages the values into that many characters. |  |
+| `monitor.clear(chart)` | Forget every value and alarm of the chart (its options stay). |  |
+| `monitor.show(chart)` | The whole chart as a picture, with the alarm limits as flat lines (saved as plot1.svg, ... from the command line; shown under the output in the web IDE). |  |
+| `monitor.save(chart, file)` | Save the chart as an SVG file. In the web playground the chart is shown instead. |  |
 
 ### sensor (extension)
 

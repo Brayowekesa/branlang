@@ -133,6 +133,14 @@ def build(ctx):
 Both engines (the VM and the AST interpreter) load the extension the same way, so an extension works in both
 without doing anything special.
 
+**Live updates in the web IDE.** An extension can update the page while the program runs, the way `monitor`
+draws its charts: `stdlib.emit_live(event)` sends a dict that `json.dumps` can write (it does nothing and
+returns `False` outside the IDE's live run, so the CLI is unaffected). Send updates in batches, register a
+function that sends the last batch with `stdlib.on_live_finish(flush)`, and in long-running members check
+`stdlib.stop_requested()` and then `raise stdlib.LimitError(stdlib.STOPPED_MESSAGE)`, so the IDE's Stop button
+works. The page draws only the events it knows (today `{"type": "monitor", ...}`); feed other extensions'
+values into `monitor` with a function of t, like `monitor.watch(chart, fn(t) => my_device.read(d), options)`.
+
 ### Capabilities and safe mode
 
 The web playground runs programs in safe mode (ARCHITECTURE.md section 7). There:

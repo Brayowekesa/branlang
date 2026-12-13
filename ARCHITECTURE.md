@@ -15,7 +15,7 @@ source.bl ──► Lexer ──► tokens ──► Parser ──► AST ─┬
 Shared by both engines:  natives.py (built-in functions)
                          stdlib/    (import "math", "plot", ...)
                          common.py  (errors, line numbers, error messages)
-Front ends:              branlang.py (CLI + REPL), repl.py, app.py (web IDE), run_tests.py
+Front ends:              branlang.py (CLI + REPL), repl.py, app.py (web IDE; liverun.py, sandbox.py), run_tests.py
 ```
 
 BranLang has **one language and two engines**. The VM is the default. The AST interpreter is the
@@ -41,11 +41,12 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `branlang.py` | Command line: `run(source, engine)`, `python branlang.py [--ast] [file.bl]`. Without a file it starts the REPL. |
 | `version.py` | The BranLang version (`VERSION`), shown by `python branlang.py --version` and the REPL banner. |
 | `repl.py` | Interactive prompt. It keeps state between inputs and prints the value of a bare expression. |
-| `app.py`, `templates/index.html` | Flask web IDE: `/run`, `/reference`, `/examples`, `/complete` (optional Gemini autocomplete). |
-| `sandbox.py` | Safe mode for the web IDE (section 7): `run_safely` (in-process, both engines) and `run_in_subprocess` (a limited worker process). |
+| `app.py`, `templates/index.html` | Flask web IDE: `/run`, `/run_live` (what the Run button uses: output and live charts streamed while the program runs, section 7), `/reference`, `/examples`, `/complete` (optional Gemini autocomplete). |
+| `sandbox.py` | Safe mode for the web IDE (section 7): `run_safely` (in-process, both engines), `run_in_subprocess` (a limited worker process) and `stream_in_subprocess` (the same worker, streaming live events). |
+| `liverun.py` | The live run in full mode: `stream_in_process` runs the program in a server thread and yields the same live events as `stream_in_subprocess`. |
 | `webguard.py` | Limits for a shared web IDE (safe mode only): programs running at once, requests per visitor. |
 | `Dockerfile`, `requirements-deploy.txt`, `DEPLOY.md` | Hosting the web IDE for other people (gunicorn, a user with no rights). |
-| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl` and `examples/*.bl`. |
+| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, `tests/check_live_run.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl`, `tests/check_*.py` and `examples/*.bl`. |
 | `examples/` | Engineering and math demos, also shown in the IDE's Examples menu. All of them must run without errors. |
 | `docs/` | The language reference `docs/LANGUAGE.md` (generated; its hand-written source is `docs/language_template.md`), images and generated reports (for example `docs/TEST_RESULTS.md`). |
 | `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. |
@@ -104,6 +105,10 @@ def build(ctx):
 - Figures go through `stdlib.emit_figure(svg)`: the CLI writes SVG files, and the web IDE captures them with
   `capture_figures()` and shows them in the page.
 - State that belongs to one program run is cleared by `stdlib.reset_run_state()`, which `branlang.run` calls.
+- Live updates (the web IDE's live run) go through `stdlib.emit_live(event)`: a JSON-ready dict, sent only inside
+  `stdlib.capture_live(send, stop)` and ignored everywhere else (CLI, REPL, `/run`). `on_live_finish(flush)` sends a
+  last batch when the run ends, and `stop_requested()` tells long-running members that the person pressed Stop
+  (they raise `LimitError(STOPPED_MESSAGE)`, which `try`/`catch` cannot catch). The `monitor` extension uses this.
 - A module must work in both engines. It touches values only through `ctx`, never through engine internals.
 
 ## 6. Core and extensions
@@ -219,6 +224,18 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   These limits live in one process, so the server runs one gunicorn worker with threads.
 - **Hosting**: `Dockerfile` (gunicorn, a user with no rights, no `.env` in the image) and [DEPLOY.md](DEPLOY.md).
 - The Flask debugger runs only with `FLASK_DEBUG=1`, and is refused on non-loopback addresses: it would let anyone run Python.
+- **Live run** (`/run_live`, the Run button): the reply is a stream of JSON lines while the program runs:
+  `{"kind": "output", "text"}`, `{"kind": "live", "event"}` (from `stdlib.emit_live`), `{"kind": "notice", "text"}`,
+  `{"kind": "ping"}` (full mode, every idle second, so a closed page is noticed), and last
+  `{"kind": "done", "result"}` with exactly what `/run` answers. In safe mode it is `sandbox.stream_in_subprocess`:
+  the same worker, limits and slot as `/run`; the worker writes events to its real stdout (the program's output is
+  JSON-encoded inside them, so a program cannot forge an event), live updates are capped at 2,000,000 characters
+  (then one notice), and closing the stream (Stop, or the visitor leaving) kills the worker. `app.LiveStream.close()`
+  gives the run slot back even if the reply never started. In full mode it is `liverun.stream_in_process`: a server
+  thread with its own stdout and stderr (per-thread routing, so two runs never mix), and Stop sets the event that
+  `stdlib.stop_requested()` reads. Programs that never call `monitor` cannot be stopped there; they run to their end,
+  as with `/run`. The page draws live charts on a canvas from numbers and puts text in with `textContent`, so a
+  program cannot run script in the page.
 - Secrets (`GOOGLE_API_KEY` for `/complete`) are read from `.env`, which is git-ignored and must never be committed.
   `/complete` sends the key in a request header (never in the URL) and returns fixed error text, so the key cannot
   appear in a response. In safe mode `/complete` is off (403) unless `BRANLANG_AUTOCOMPLETE=1`, because it spends the owner's quota.

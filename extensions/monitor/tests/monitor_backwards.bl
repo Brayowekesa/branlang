@@ -1,0 +1,4 @@
+import "monitor"
+mem c = monitor.chart("Flow", {"unit": "L/min"})
+monitor.add(c, 2, 10)
+monitor.add(c, 1, 11)

@@ -1,5 +1,5 @@
-from flask import Flask, render_template, request, jsonify
-import io, contextlib, os
+from flask import Flask, Response, render_template, request, jsonify
+import io, contextlib, json, os
 import requests
 from dotenv import load_dotenv
 
@@ -10,6 +10,7 @@ load_dotenv()
 from branlang import run
 from common import BranError, describe
 import stdlib
+import liverun
 import sandbox
 import webguard
 
@@ -143,8 +144,8 @@ def run_code():
             # Plots shown before the error are still returned.
             return jsonify({"ok": False, "error": message, "output": buf.getvalue(), "plots": plots}), 400
 
-def run_code_safely(source, stdin_text):
-    """/run in safe mode: the program runs in a resource-limited worker process."""
+def bad_safe_request(source, stdin_text):
+    """A 400 reply when a safe-mode run request is not acceptable, else None."""
     if not isinstance(source, str) or not (stdin_text is None or isinstance(stdin_text, str)):
         return jsonify({"ok": False, "output": "", "plots": [],
                         "error": "BranLang Error: The code and the input must be text."}), 400
@@ -152,12 +153,87 @@ def run_code_safely(source, stdin_text):
         return jsonify({"ok": False, "output": "", "plots": [],
                         "error": "BranLang Error: The program is too long for the web playground "
                                  f"(safe mode accepts up to {app.config['SAFE_MAX_CODE']:,} characters)."}), 400
+    return None
+
+
+def run_code_safely(source, stdin_text):
+    """/run in safe mode: the program runs in a resource-limited worker process."""
+    bad = bad_safe_request(source, stdin_text)
+    if bad:
+        return bad
     # No keyboard on a server: a program that asks for input gets "No more input available."
     result = sandbox.run_in_subprocess(
         source, stdin_text="" if stdin_text is None else stdin_text,
         time_limit=app.config['SAFE_TIME_LIMIT'], output_limit=app.config['SAFE_OUTPUT_LIMIT'],
         memory_limit_mb=app.config['SAFE_MEMORY_LIMIT_MB'])
     return jsonify(result), (200 if result["ok"] else 400)
+
+
+# ---- live run --------------------------------------------------------------
+# /run_live is what the IDE's Run button uses: the same request as /run, but the reply is a stream of
+# JSON lines (application/x-ndjson) sent while the program runs, so output and live charts (the monitor
+# extension) appear at once. The events are described in sandbox.py (LIVE EVENTS); the last line is
+# {"kind": "done", "result": <what /run would answer>}. Closing the connection stops the run: in safe mode
+# the worker process is killed; in full mode monitor.add / monitor.watch end the program (liverun.py).
+# Refused requests (rate limit, busy, too long) get the same JSON replies as /run.
+class LiveStream:
+    """The reply body: one JSON line per event. close() (called by the server when the reply ends or the
+    visitor leaves) stops the run and gives back the safe-mode run slot, even if the body never started."""
+    def __init__(self, events, on_close=None):
+        self.events, self.on_close = events, on_close
+
+    def __iter__(self):
+        for event in self.events:
+            yield json.dumps(event) + "\n"
+
+    def close(self):
+        try:
+            self.events.close()
+        finally:
+            on_close, self.on_close = self.on_close, None
+            if on_close:
+                on_close()
+
+
+def live_reply(events, on_close=None):
+    reply = Response(LiveStream(events, on_close), mimetype='application/x-ndjson')
+    reply.headers['Cache-Control'] = 'no-cache'
+    reply.headers['X-Accel-Buffering'] = 'no'  # tell nginx-style proxies not to hold the stream back
+    return reply
+
+
+@app.route('/run_live', methods=['POST'])
+def run_live():
+    data = request.get_json() or {}
+    source = data.get('code', '')
+    stdin_text = data.get('stdin', None)
+    if not app.config['SAFE_MODE']:
+        if not isinstance(source, str) or not (stdin_text is None or isinstance(stdin_text, str)):
+            return jsonify({"ok": False, "output": "", "plots": [],
+                            "error": "BranLang Error: The code and the input must be text."}), 400
+        return live_reply(liverun.stream_in_process(source, stdin_text))
+    limited = too_many_requests(guard()["runs"], "BranLang Error: Slow down a little: too many runs in a "
+                                                "short time. Try again in {wait} seconds.")
+    if limited:
+        return limited
+    bad = bad_safe_request(source, stdin_text)
+    if bad:
+        return bad
+    slots = guard()["slots"]
+    if not slots.acquire():
+        reply = jsonify({**BUSY_JSON, "error": "BranLang Error: The playground is busy right now. "
+                                              "Try again in a few seconds."})
+        reply.headers['Retry-After'] = "5"
+        return reply, 503
+    try:
+        events = sandbox.stream_in_subprocess(
+            source, stdin_text="" if stdin_text is None else stdin_text,
+            time_limit=app.config['SAFE_TIME_LIMIT'], output_limit=app.config['SAFE_OUTPUT_LIMIT'],
+            memory_limit_mb=app.config['SAFE_MEMORY_LIMIT_MB'])
+        return live_reply(events, on_close=slots.release)
+    except Exception:
+        slots.release()
+        raise
 
 
 @app.route('/reference')

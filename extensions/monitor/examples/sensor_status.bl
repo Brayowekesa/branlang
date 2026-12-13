@@ -1,0 +1,19 @@
+// Sensor status with the monitor extension
+// A simulated temperature probe watched for a minute: one-line status, alarms and the chart as a picture.
+import "sensor"
+import "monitor"
+
+mem probe = sensor.simulated("temperature", 7)
+mem room = monitor.chart("Room temperature", {"unit": sensor.unit(probe), "high": 22, "low": 18})
+
+// One reading every 5 seconds for a minute (virtual time: the program does not wait).
+mem rec = monitor.watch(room, fn(t) => sensor.read(probe), {"rate": 0.2, "duration": 60})
+show(monitor.text(room))
+show("Readings:", len(rec.t), "from", rec.t[0], "s to", rec.t[len(rec.t) - 1], "s")
+show("Alarms:", len(monitor.alarms(room)))
+for alarm in monitor.alarms(room):
+    show("  at {alarm.t} s the temperature went {alarm.kind}: {alarm.value} (limit {alarm.limit})")
+
+// A tiny chart of the readings, then the whole chart as a picture (plot1.svg, or shown in the web IDE).
+show("Trend:", monitor.sparkline(rec.values, 12))
+monitor.show(room)
