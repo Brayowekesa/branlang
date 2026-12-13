@@ -1,5 +1,5 @@
 from flask import Flask, Response, render_template, request, jsonify
-import io, contextlib, ipaddress, json, os, time
+import io, contextlib, ipaddress, json, os, socket, threading, time
 from urllib.parse import urlsplit
 import requests
 from dotenv import load_dotenv
@@ -55,6 +55,7 @@ app.config.update(
     SAFE_MAX_CODE=100_000,  # characters of source code accepted in safe mode
     SAFE_SEND_TIMEOUT=env_number("BRANLANG_SEND_TIMEOUT", 15),
     SAFE_SEND_TIME_LIMIT=env_number("BRANLANG_SEND_TIME_LIMIT", 60),
+    SAFE_UPLOAD_TIME_LIMIT=env_number("BRANLANG_UPLOAD_TIME_LIMIT", 20),
 )
 
 # ---- protection for a shared IDE (safe mode only) -------------------------
@@ -67,6 +68,9 @@ app.config.update(
 # BRANLANG_SEND_TIMEOUT            seconds a visitor may take to read each 64 KB of a reply (default 15)
 # BRANLANG_SEND_TIME_LIMIT         seconds, after the program's time limit, to read the whole reply (default 60)
 # BRANLANG_OPEN_PER_VISITOR        requests (runs) one visitor can have open at the same time (default 4)
+# BRANLANG_MAX_OPEN                requests (runs) open at the same time in all (default 6; keep it below the
+#                                  server's thread count, so the page itself still loads)
+# BRANLANG_UPLOAD_TIME_LIMIT       seconds a visitor may take to send a request (default 20)
 MAX_REQUEST_BYTES = 1_000_000
 BUSY_JSON = {"ok": False, "output": "", "plots": []}
 
@@ -81,46 +85,70 @@ def configure_safety():
         "slots": webguard.RunSlots(env_number("BRANLANG_MAX_RUNS", max(2, os.cpu_count() or 2))),
         "runs": webguard.RateLimiter(env_number("BRANLANG_RUNS_PER_MINUTE", 30), burst=10),
         "completions": webguard.RateLimiter(env_number("BRANLANG_COMPLETIONS_PER_MINUTE", 6), burst=3),
-        "open": webguard.OpenRequests(env_number("BRANLANG_OPEN_PER_VISITOR", 4)),
+        "open": webguard.OpenRequests(env_number("BRANLANG_OPEN_PER_VISITOR", 4),
+                                      total=env_number("BRANLANG_MAX_OPEN", 6)),
     }
 
 
 class ServerGuard:
-    """WSGI middleware for safe mode, so that visitors who are slow or never read their reply cannot take the
-    server's threads (gunicorn runs a few threads; each request holds one until its reply is sent):
+    """WSGI middleware for safe mode, so that visitors who are slow, or who never send or read anything, cannot
+    take the server's threads (gunicorn runs a few threads; each request holds one until its reply is sent):
+    - a POST body is read here, whole, within SAFE_UPLOAD_TIME_LIMIT seconds (408 after that; 411 without a
+      Content-Length, 413 over MAX_REQUEST_BYTES), before the app sees it;
     - a timeout on the visitor's socket (gunicorn and the Flask development server give it to the app), and
       the reply is sent in pieces of PIECE bytes, so each piece must be taken within SAFE_SEND_TIMEOUT
       seconds (Python counts a socket timeout over one whole write); then the server drops the connection
       and closes the reply, which stops a live run;
-    - the whole reply must be sent within the time limit, plus 2 s, plus SAFE_SEND_TIME_LIMIT seconds;
-    - one visitor (address) can have at most SAFE_OPEN_PER_VISITOR POST requests open at the same time
-      (429 beyond that), counted from before the request body is read, so slow uploads count too."""
+    - the whole reply must be sent within the time limit, plus 2 s, plus SAFE_SEND_TIME_LIMIT seconds; after
+      that the connection is shut down, so the visitor sees a broken reply, not a short one that looks whole;
+    - at most SAFE_OPEN_PER_VISITOR POST requests open at the same time per visitor (429), and SAFE_MAX_OPEN in
+      all (503), counted from before the body is read, so slow uploads count too."""
     PIECE = 64 * 1024
 
     def __init__(self, wsgi_app):
         self.wsgi_app = wsgi_app
 
+    @staticmethod
+    def json_reply(start_response, status, error, retry_after=None):
+        body = json.dumps({**BUSY_JSON, "error": "BranLang Error: " + error}).encode()
+        headers = [("Content-Type", "application/json"), ("Content-Length", str(len(body))),
+                   ("Connection", "close")]
+        if retry_after:
+            headers.append(("Retry-After", retry_after))
+        start_response(status, headers)
+        return [body]
+
     def __call__(self, environ, start_response):
         if not app.config['SAFE_MODE']:
             return self.wsgi_app(environ, start_response)
-        timeout = app.config['SAFE_SEND_TIMEOUT']
-        if timeout and timeout > 0:
-            sock = environ.get('gunicorn.socket') or environ.get('werkzeug.socket')
-            if hasattr(sock, 'settimeout'):
-                try:
-                    sock.settimeout(timeout)
-                except OSError:
-                    pass
+        sock = environ.get('gunicorn.socket') or environ.get('werkzeug.socket')
+        if not hasattr(sock, 'settimeout'):
+            sock = None
+        send_timeout = app.config['SAFE_SEND_TIMEOUT']
         release = None
         if environ.get('REQUEST_METHOD') == 'POST':
-            open_requests, visitor = guard()["open"], environ.get('REMOTE_ADDR') or "unknown"
-            if not open_requests.acquire(visitor):
-                body = json.dumps({**BUSY_JSON, "error": "BranLang Error: Too many runs at once from your "
-                                   "address. Wait for one to finish, then try again."}).encode()
-                start_response("429 TOO MANY REQUESTS", [("Content-Type", "application/json"),
-                                                         ("Content-Length", str(len(body))), ("Retry-After", "5")])
-                return [body]
+            open_requests, visitor = guard()["open"], webguard.visitor_key(environ.get('REMOTE_ADDR'))
+            allowed = open_requests.acquire(visitor)
+            if allowed is not True:
+                if allowed == "visitor":
+                    return self.json_reply(start_response, "429 TOO MANY REQUESTS", "Too many runs at once from "
+                                           "your address. Wait for one to finish, then try again.", "5")
+                return self.json_reply(start_response, "503 SERVICE UNAVAILABLE", "The playground is busy "
+                                       "right now. Try again in a few seconds.", "5")
             release = webguard.Once(lambda: open_requests.release(visitor))
+            try:
+                refusal = self.read_body(environ, sock, start_response)
+            except BaseException:
+                release()
+                raise
+            if refusal is not None:
+                release()
+                return refusal
+        if sock is not None and send_timeout and send_timeout > 0:
+            try:
+                sock.settimeout(send_timeout)
+            except OSError:
+                pass
         try:
             body = self.wsgi_app(environ, start_response)
         except BaseException:
@@ -129,20 +157,80 @@ class ServerGuard:
             raise
         deadline = (time.monotonic() + app.config['SAFE_TIME_LIMIT'] + sandbox.HARD_KILL_GRACE
                     + app.config['SAFE_SEND_TIME_LIMIT'])
-        return GuardedBody(body, deadline, release)
+        return GuardedBody(body, deadline, release, sock)
+
+    def read_body(self, environ, sock, start_response):
+        """Read the whole POST body within SAFE_UPLOAD_TIME_LIMIT seconds and give it to the app from memory.
+        Returns None, or a refusal reply."""
+        try:
+            length = int(environ.get('CONTENT_LENGTH') or "")
+        except ValueError:
+            return self.json_reply(start_response, "411 LENGTH REQUIRED", "The request has no length.")
+        if length < 0:
+            return self.json_reply(start_response, "400 BAD REQUEST", "The request has a bad length.")
+        if length > MAX_REQUEST_BYTES:
+            return self.json_reply(start_response, "413 REQUEST ENTITY TOO LARGE", "The request is too large "
+                                   f"for the web playground (up to {MAX_REQUEST_BYTES:,} bytes).")
+        limit = app.config['SAFE_UPLOAD_TIME_LIMIT']
+        deadline = time.monotonic() + limit
+        stream, parts, got = environ['wsgi.input'], [], 0
+        # A socket timeout only bounds each wait for more bytes, and one read() can keep waiting for as long as
+        # the visitor keeps sending a byte now and then. So at the deadline the read side of the connection is
+        # shut: the read ends at once, and the 408 can still be sent.
+        cut = threading.Event()
+        def stop_reading():
+            cut.set()
+            try:
+                sock.shutdown(socket.SHUT_RD)
+            except OSError:
+                pass
+        timer = threading.Timer(limit, stop_reading) if sock is not None else None
+        if timer is not None:
+            timer.daemon = True
+            timer.start()
+        try:
+            while got < length:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise TimeoutError
+                if sock is not None:
+                    sock.settimeout(left)  # a visitor who sends nothing at all is noticed without the timer
+                part = stream.read(min(length - got, 65536))
+                if not part:
+                    break
+                parts.append(part)
+                got += len(part)
+        except (TimeoutError, OSError, ValueError):
+            got = -1
+        finally:
+            if timer is not None:
+                timer.cancel()
+        if got < length and (got < 0 or cut.is_set() or time.monotonic() >= deadline):
+            return self.json_reply(start_response, "408 REQUEST TIMEOUT", "The request took too long to arrive.")
+        body = b"".join(parts)
+        environ['wsgi.input'] = io.BytesIO(body)
+        environ['CONTENT_LENGTH'] = str(len(body))
+        return None
 
 
 class GuardedBody:
-    """A reply body sent in pieces of ServerGuard.PIECE bytes, cut short after `deadline`. close() closes
-    the inner body (a live run stops) and then calls on_close."""
-    def __init__(self, body, deadline, on_close):
-        self.body, self.deadline, self.on_close = body, deadline, on_close
+    """A reply body sent in pieces of ServerGuard.PIECE bytes. After `deadline` the connection is shut down and
+    the write is aborted, so the server drops the connection instead of ending the reply as if it were whole.
+    close() closes the inner body (a live run stops) and then calls on_close."""
+    def __init__(self, body, deadline, on_close, sock=None):
+        self.body, self.deadline, self.on_close, self.sock = body, deadline, on_close, sock
 
     def __iter__(self):
         for chunk in self.body:
             for start in range(0, len(chunk), ServerGuard.PIECE):
                 if time.monotonic() > self.deadline:
-                    return  # the visitor took too long to read the reply: the server ends the connection
+                    # The visitor took too long to read the reply.
+                    if self.sock is not None:
+                        try:
+                            self.sock.shutdown(socket.SHUT_RDWR)
+                        except OSError:
+                            pass
+                    raise ConnectionAbortedError("the visitor took too long to read the reply")
                 yield chunk[start:start + ServerGuard.PIECE]
         if self.on_close:
             self.on_close()  # the whole reply was handed to the server; close() comes after (Once)
@@ -172,7 +260,7 @@ def too_many_requests(limiter, error_text):
     """A 429 reply when this visitor is over the limit, else None. Only in safe mode."""
     if not app.config['SAFE_MODE']:
         return None
-    allowed, wait = limiter.check(request.remote_addr or "unknown")
+    allowed, wait = limiter.check(webguard.visitor_key(request.remote_addr))
     if allowed:
         return None
     reply = jsonify({**BUSY_JSON, "error": error_text.format(wait=wait)})
@@ -187,6 +275,8 @@ def too_many_requests(limiter, error_text):
 # same-origin to the browser. So in full mode every request must name a local host (Host header), and a
 # request from a browser page must come from this same address (Origin header). Other names can be allowed
 # with BRANLANG_ALLOWED_HOSTS=name1,name2 (and BRANLANG_HOST is allowed when python app.py binds to it).
+# Requests from other computers are refused unless BRANLANG_ALLOW_REMOTE=1 (the address python app.py binds to
+# counts as this computer).
 LOCAL_HOST_NAMES = ("localhost",)
 
 
@@ -212,6 +302,14 @@ def host_name(host):
     return name.rstrip(".")
 
 
+def is_this_computer(address):
+    """True for a loopback client address, or the address python app.py was bound to (a browser on this
+    computer then connects from it)."""
+    name = host_name(address or "")
+    bound = app.config.get('BIND_HOST')
+    return is_loopback_name(name) or bool(bound and name == host_name(bound))
+
+
 def allowed_host_names():
     names = {n.strip().lower().rstrip(".") for n in os.getenv("BRANLANG_ALLOWED_HOSTS", "").split(",") if n.strip()}
     bound = app.config.get('BIND_HOST')
@@ -228,10 +326,10 @@ def refused(message):
 def only_local_pages():
     if app.config['SAFE_MODE']:
         return None  # safe mode can be reached by anyone on purpose, and programs cannot touch files there
-    if not os.getenv("BRANLANG_ALLOWED_HOSTS", "").strip() and not is_loopback_name(request.remote_addr or ""):
+    if not (is_this_computer(request.remote_addr) or env_flag("BRANLANG_ALLOW_REMOTE")):
         # Another computer (possible only when full mode was forced on another address): Host proves nothing.
         return refused("This IDE runs in full mode (programs can use your files), so it only answers this "
-                       "computer. To allow other computers anyway, set BRANLANG_ALLOWED_HOSTS.")
+                       "computer. To allow other computers anyway, set BRANLANG_ALLOW_REMOTE=1.")
     name = host_name(request.host)
     if not (is_loopback_name(name) or name in allowed_host_names()):
         return refused(f"This IDE runs in full mode (programs can use your files), so it only answers requests "

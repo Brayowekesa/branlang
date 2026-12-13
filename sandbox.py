@@ -214,9 +214,11 @@ class _Worker:
             if self.on_exit:
                 threading.Thread(target=self._watch, name="branlang-worker-watch", daemon=True).start()
         except BaseException:  # e.g. no thread could be started: do not leave the worker or its files behind
-            self.__exit__(None, None, None)
-            if self.on_exit:
-                self.on_exit()
+            try:
+                self.__exit__(None, None, None)
+            finally:
+                if self.on_exit:
+                    self.on_exit()
             raise
         return self
 

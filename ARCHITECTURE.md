@@ -193,9 +193,10 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   `127.evil.example` do not count), and a request with an `Origin` header must come from exactly the address it
   was sent to. This stops DNS rebinding (a web site whose name is switched to point at 127.0.0.1) and other web
   pages sending requests (CSRF). Refusals are 403 with a fixed BranLang error. `BRANLANG_ALLOWED_HOSTS=a,b` allows
-  more names; the `BRANLANG_HOST` that `python app.py` binds to is allowed too. Unless `BRANLANG_ALLOWED_HOSTS` is
-  set, requests from another computer (a non-loopback client address, possible only when full mode was forced on
-  another address) are refused as well, because they can send any `Host`. Safe mode does not check `Host`.
+  more names; the `BRANLANG_HOST` that `python app.py` binds to is allowed too. Requests from another computer (a
+  client address that is neither loopback nor the bound address, possible only when full mode was forced on
+  another address) are refused as well, because they can send any `Host`, unless `BRANLANG_ALLOW_REMOTE=1`.
+  Safe mode does not check `Host`.
 - **Safe mode** (`sandbox.py`, `stdlib.safe_mode`). It is on whenever the IDE may be reachable by others:
   `python app.py` with `BRANLANG_HOST` not a loopback address, or the app served any other way (`flask run`,
   gunicorn, ...), where the bind address is unknown. `BRANLANG_SAFE_MODE=1`/`0` forces it on or off. In safe mode:
@@ -240,13 +241,20 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   told apart by `X-Forwarded-For` only when `BRANLANG_PROXY_COUNT` says how many trusted proxies are in front.
   These limits live in one process, so the server runs one gunicorn worker with threads.
   `app.ServerGuard` (WSGI middleware, inside `ProxyFix` so it sees the visitor's real address) keeps slow or
-  silent visitors from taking the server's threads: it puts a timeout on the visitor's socket (gunicorn and the
-  Flask server pass it in the WSGI environ) and sends the reply in 64 KB pieces, so each piece must be taken
-  within 15 s (`BRANLANG_SEND_TIMEOUT`; Python counts a socket timeout over one whole write); the whole reply must
-  be sent within the time limit + 2 s + 60 s (`BRANLANG_SEND_TIME_LIMIT`); and one visitor can have at most 4 POST
-  requests open at once (`BRANLANG_OPEN_PER_VISITOR`, `webguard.OpenRequests`, counted before the body is read;
-  429 beyond). When a write fails or the time is up, the server drops the connection and closes the reply, which
-  stops a live run. The per-minute rate limits are also checked before the body is read.
+  silent visitors from taking the server's threads. It reads each POST body whole within 20 s
+  (`BRANLANG_UPLOAD_TIME_LIMIT`; at the deadline the read side of the socket is shut, so a visitor sending a byte
+  now and then is cut off too; 408 then, 411 without a `Content-Length`, 413 over 1 MB). It puts a timeout on the
+  visitor's socket (gunicorn and the Flask server pass it in the WSGI environ) and sends the reply in 64 KB
+  pieces, so each piece must be taken within 15 s (`BRANLANG_SEND_TIMEOUT`; Python counts a socket timeout over
+  one whole write); the whole reply must be sent within the time limit + 2 s + 60 s (`BRANLANG_SEND_TIME_LIMIT`),
+  or the connection is shut mid-reply so the browser sees a broken reply, not a complete one. One visitor can
+  have at most 4 POST requests open at once (`BRANLANG_OPEN_PER_VISITOR`; 429 beyond) and all visitors together
+  6 (`BRANLANG_MAX_OPEN`; 503 beyond), counted by `webguard.OpenRequests` before the body is read. A visitor is
+  an IPv4 address or an IPv6 /64 network (`webguard.visitor_key`), since one IPv6 user usually has a whole /64.
+  When a write fails or the time is up, the server drops the connection and closes the reply, which stops a live
+  run. The per-minute rate limits are also checked before the body is read. The server reads at most
+  `sandbox.reply_limit` from a worker, 12 × (output + plot + error limit) characters plus 100,000 (JSON can turn
+  one character into 12), so raising `BRANLANG_PLOT_LIMIT` raises the memory one run can take on the server.
 - **Hosting**: `Dockerfile` (gunicorn, a user with no rights, no `.env` in the image) and [DEPLOY.md](DEPLOY.md).
 - The Flask debugger runs only with `FLASK_DEBUG=1`, and is refused on non-loopback addresses: it would let anyone run Python.
 - **Live run** (`/run_live`, the Run button): the reply is a stream of JSON lines while the program runs:

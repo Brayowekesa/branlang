@@ -17,7 +17,9 @@ section 7), and you add a few protections around it.
 | Plots per program (later plots are left out with a note) | 2,000,000 characters of drawing | `BRANLANG_PLOT_LIMIT` |
 | Time a visitor may take to read each 64 KB of a reply (then the connection is dropped) | 15 seconds | `BRANLANG_SEND_TIMEOUT` |
 | Time to read a whole reply, after the program's time limit and 2 seconds | 60 seconds | `BRANLANG_SEND_TIME_LIMIT` |
-| Runs one visitor can have open at the same time | 4 | `BRANLANG_OPEN_PER_VISITOR` |
+| Time a visitor may take to send a request | 20 seconds | `BRANLANG_UPLOAD_TIME_LIMIT` |
+| Runs one visitor (IPv4 address or IPv6 /64) can have open at the same time | 4 | `BRANLANG_OPEN_PER_VISITOR` |
+| Runs open at the same time in all (keep it below the gunicorn threads, 8) | 6 | `BRANLANG_MAX_OPEN` |
 | Programs running at the same time (others wait up to 3 s, then get "busy") | number of CPUs, at least 2 | `BRANLANG_MAX_RUNS` |
 | Runs per visitor per minute | 30 (bursts of 10) | `BRANLANG_RUNS_PER_MINUTE` |
 | Request size | 1 MB | — |
@@ -67,8 +69,11 @@ The Run button streams output and live charts from `/run_live` while the program
 (nginx: `proxy_buffering off;`), or the output appears only when the program ends. Each live run holds a run slot
 for at most the time limit plus 2 seconds, even if the visitor never reads the reply. It holds a gunicorn thread
 until the reply is sent: a visitor who stops reading is cut off after `BRANLANG_SEND_TIMEOUT` seconds, and one who
-reads very slowly after `BRANLANG_SEND_TIME_LIMIT`. One visitor can hold at most `BRANLANG_OPEN_PER_VISITOR` threads,
-so with the default 8 threads, two or more addresses are needed to fill them for a minute. For more protection, let
+reads very slowly after `BRANLANG_SEND_TIME_LIMIT`. One visitor can hold at most `BRANLANG_OPEN_PER_VISITOR` threads
+and all visitors together `BRANLANG_MAX_OPEN`, so at least 2 of the 8 threads stay free for the page itself; a few
+visitors who read slowly on purpose can still make others wait about a minute (503 "busy"). Raising
+`BRANLANG_PLOT_LIMIT` also raises the memory one run can take on the server (up to about 12 times the limit while
+the reply is read), so give the server more memory if you raise it. For more protection, let
 the proxy limit connections per visitor (nginx: `limit_conn`) and read request bodies before passing them on
 (nginx does by default). Visitors behind one shared address (a school network) share these per-visitor limits:
 raise them there.

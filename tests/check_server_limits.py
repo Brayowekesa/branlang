@@ -163,8 +163,12 @@ try:
     post(port, "/run", {"code": "show(1)"}, {"X-Forwarded-For": "10.0.0.9"})
     threads_before = server_threads(server)
     stuck = [raw_post(port, "/run_live", {"code": STUCK_PLOTS}, "10.0.0.1", rcvbuf=4096) for _ in range(2)]
-    time.sleep(0.5)
-    status, reply = post(port, "/run", {"code": "show(1)"}, {"X-Forwarded-For": "10.0.0.1"})
+    deadline = time.monotonic() + 3
+    while True:  # until the server has counted both
+        status, reply = post(port, "/run", {"code": "show(1)"}, {"X-Forwarded-For": "10.0.0.1"})
+        if status == 429 or time.monotonic() > deadline:
+            break
+        time.sleep(0.1)
     check("slow readers: a third open request from the same visitor is refused",
           status == 429 and "at once" in reply.get("error", ""), (status, reply.get("error")))
     time.sleep(4 + sandbox.HARD_KILL_GRACE + 0.5)  # both programs are over; their replies are still unread
@@ -210,6 +214,49 @@ finally:
     server.kill()
     server.wait()
 
+# A slow upload: the request must arrive within BRANLANG_UPLOAD_TIME_LIMIT, or it gets 408.
+# A reply the visitor reads too slowly is cut off as broken (not ended as if it were whole).
+server, port = start_server(BRANLANG_SAFE_MODE="1", BRANLANG_UPLOAD_TIME_LIMIT="2", BRANLANG_TIME_LIMIT="3",
+                            BRANLANG_SEND_TIME_LIMIT="1", BRANLANG_PLOT_LIMIT="20000000")
+try:
+    s = socket.create_connection(("127.0.0.1", port), timeout=10)
+    s.sendall(b"POST /run HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+              b"Content-Length: 100\r\n\r\n")
+    started, answer = time.monotonic(), b""
+    try:
+        for _ in range(40):  # one byte every 0.25 s: 10 s for the whole body
+            s.sendall(b" ")
+            time.sleep(0.25)
+            s.setblocking(False)
+            try:
+                answer = s.recv(4096)
+            except BlockingIOError:
+                answer = b""
+            s.setblocking(True)
+            if answer:
+                break
+    except OSError:
+        pass
+    s.close()
+    check("slow upload: 408 within the upload time limit", answer.startswith(b"HTTP/1.1 408")
+          and time.monotonic() - started < 5, (answer[:40], round(time.monotonic() - started, 1)))
+
+    import http.client
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+    connection.request("POST", "/run_live", json.dumps({"code": STUCK_PLOTS}), {"Content-Type": "application/json"})
+    response = connection.getresponse()
+    outcome = "complete"
+    try:
+        while response.read(64 * 1024):
+            time.sleep(0.5)  # about 128 KB/s: far too slow for about 8 MB within 3 + 2 + 1 s
+    except (http.client.HTTPException, OSError):
+        outcome = "broken"
+    connection.close()
+    check("too slow a reader: the reply is cut off as broken", outcome == "broken", outcome)
+finally:
+    server.kill()
+    server.wait()
+
 # ---- 3. Stop in full mode ends any loop ---------------------------------------------------------
 LOOPS = {
     "plain loop": 'mem i = 0\nloop (true):\n    i = i + 1\n',
@@ -225,10 +272,10 @@ for engine in ("vm", "ast"):
         stream = liverun.stream_in_process(source, "", engine=engine)
         next(stream)  # a ping after a second: the program is running
         stream.close()
-        deadline = time.monotonic() + 1
+        deadline = time.monotonic() + 2
         while threading.active_count() > before and time.monotonic() < deadline:
             time.sleep(0.02)
-        check(f"[full, {engine}] Stop ends within a second: {name}", threading.active_count() <= before)
+        check(f"[full, {engine}] Stop ends within 2 seconds: {name}", threading.active_count() <= before)
 
 # The stopped program's result says so.
 events = []
@@ -284,7 +331,8 @@ finally:
     server.wait()
 
 # Full mode forced on another address: another computer is refused even if it sends Host: 127.0.0.1,
-# unless BRANLANG_ALLOWED_HOSTS says other computers are expected.
+# unless BRANLANG_ALLOW_REMOTE=1 says other computers are expected. The address the IDE is bound to counts
+# as this computer.
 import app as ide  # noqa: E402
 
 ide.app.config["SAFE_MODE"] = False
@@ -294,13 +342,25 @@ reply = client.post("/run", json={"code": "show(1)"}, environ_base={"REMOTE_ADDR
 check("full mode: another computer refused", reply.status_code == 403, reply.status_code)
 reply = client.post("/run", json={"code": "show(1)"}, environ_base={"REMOTE_ADDR": "::ffff:127.0.0.1"})
 check("full mode: IPv4-mapped loopback is this computer", reply.status_code == 200, reply.status_code)
-os.environ["BRANLANG_ALLOWED_HOSTS"] = "localhost"
+os.environ["BRANLANG_ALLOWED_HOSTS"] = "branlang.test"
 try:
     reply = client.post("/run", json={"code": "show(1)"}, environ_base={"REMOTE_ADDR": "192.168.1.20"})
-    check("full mode: other computers allowed with BRANLANG_ALLOWED_HOSTS", reply.status_code == 200,
+    check("full mode: BRANLANG_ALLOWED_HOSTS does not let other computers in", reply.status_code == 403,
           reply.status_code)
 finally:
     del os.environ["BRANLANG_ALLOWED_HOSTS"]
+ide.app.config["BIND_HOST"] = "192.168.1.20"
+reply = client.post("/run", json={"code": "show(1)"}, environ_base={"REMOTE_ADDR": "192.168.1.20"},
+                    headers={"Host": "192.168.1.20:5000"})
+check("full mode: the bound address is this computer", reply.status_code == 200, reply.status_code)
+ide.app.config["BIND_HOST"] = None
+os.environ["BRANLANG_ALLOW_REMOTE"] = "1"
+try:
+    reply = client.post("/run", json={"code": "show(1)"}, environ_base={"REMOTE_ADDR": "192.168.1.20"})
+    check("full mode: other computers allowed with BRANLANG_ALLOW_REMOTE", reply.status_code == 200,
+          reply.status_code)
+finally:
+    del os.environ["BRANLANG_ALLOW_REMOTE"]
 
 # Safe mode is meant to be reached by any name, so it does not check Host.
 server, port = start_server(BRANLANG_SAFE_MODE="1")

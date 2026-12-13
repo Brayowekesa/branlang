@@ -163,7 +163,8 @@ user with no rights.
 On your own computer (full mode) the IDE answers only its own page at `http://127.0.0.1:5000` or
 `http://localhost:5000`. Requests for any other host name, or sent by another web page, are refused, so a web site
 you visit cannot use the IDE to read or change your files. Other computers are refused too. To open it under
-another name, list that name in `BRANLANG_ALLOWED_HOSTS` (comma-separated); setting it also lets other computers in.
+another name, list that name in `BRANLANG_ALLOWED_HOSTS` (comma-separated). To let other computers in anyway, set
+`BRANLANG_ALLOW_REMOTE=1` (they can then read and change your files too).
 
 ### Using the IDE
 
