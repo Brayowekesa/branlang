@@ -1,0 +1,24 @@
+{
+  "name": "mqtt",
+  "version": "0.1.0",
+  "description": "An MQTT 3.1.1 client for IoT devices and brokers: publish, subscribe with + and # wildcards, receive messages and read the latest values. Includes a simulated broker with a tank to practise on.",
+  "capabilities": ["network"],
+  "requires": [],
+  "aliases": {
+    "disconnect": "close",
+    "send": "publish",
+    "listen": "subscribe"
+  },
+  "reference": [
+    {"call": "mqtt.connect(target, options)", "about": "Connect to a broker: \"sim\" (the simulated broker and tank), \"192.168.0.20\", \"host:port\" or \"mqtt://host:port\" (port 1883 by default; TLS is not supported yet). options is optional: {\"client_id\": \"lab-pc\", \"username\": \"u\", \"password\": \"p\", \"keepalive\": 60, \"timeout\": 5}. Gives a client object."},
+    {"call": "mqtt.close(client)", "about": "Disconnect. Using the client afterwards is an error; closing twice does nothing.", "aka": ["mqtt.disconnect(client)"]},
+    {"call": "mqtt.publish(client, topic, message, options)", "about": "Send a message on a topic. message is text, a number, true/false, or an array or object (sent as JSON). options is optional: {\"qos\": 1, \"retain\": true}.", "aka": ["mqtt.send(client, topic, message, options)"]},
+    {"call": "mqtt.subscribe(client, filter, qos)", "about": "Receive the messages on topics that match filter; + matches one level and # all the rest, like \"plant/+/level\" or \"plant/#\". qos is optional (0 or 1); gives the QoS the broker granted.", "aka": ["mqtt.listen(client, filter, qos)"]},
+    {"call": "mqtt.unsubscribe(client, filter)", "about": "Stop receiving the messages of a filter you subscribed to."},
+    {"call": "mqtt.receive(client, seconds)", "about": "The next message, as an object with topic, payload (the text), value (a number, true/false, object or array when the text is one), qos and retain; null if none came within seconds (default 1)."},
+    {"call": "mqtt.messages(client)", "about": "All the messages that are waiting, as an array (it does not wait)."},
+    {"call": "mqtt.latest(client, topic)", "about": "The value of the last message seen on topic, or null; without a topic, an object of every topic's last value. Use it with monitor.watch to chart a topic."},
+    {"call": "mqtt.step(client, seconds)", "about": "Simulated broker only: let the simulated tank run for some seconds (default 1); gives the simulated time."},
+    {"call": "mqtt.matches(filter, topic)", "about": "Whether a topic filter matches a topic: mqtt.matches(\"plant/+/level\", \"plant/tank/level\") is true."}
+  ]
+}

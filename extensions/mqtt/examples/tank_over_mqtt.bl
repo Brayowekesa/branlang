@@ -1,0 +1,24 @@
+// Tank over MQTT: subscribe to a simulated plant, switch its pump from the level, and chart it.
+// With a real broker, change "sim" to its address, like "192.168.0.20", and replace mqtt.step(broker)
+// with mqtt.receive(broker, 1), which waits for the next message.
+import "mqtt"
+import "monitor"
+
+mem broker = mqtt.connect("sim")
+mqtt.subscribe(broker, "plant/tank/+")
+mem chart = monitor.chart("Tank level over MQTT", {"unit": "%", "high": 80, "low": 30})
+
+mqtt.publish(broker, "plant/pump/set", "on")
+for second from 1 to 40:
+    mqtt.step(broker)
+    mem level = mqtt.latest(broker, "plant/tank/level")
+    monitor.add(chart, second, level)
+    when level >= 75:
+        mqtt.publish(broker, "plant/pump/set", "off")
+    otherwise when level <= 35:
+        mqtt.publish(broker, "plant/pump/set", "on")
+
+show(monitor.text(chart))
+show("temperature:", mqtt.latest(broker, "plant/tank/temperature"), "C")
+show(len(mqtt.messages(broker)), "messages arrived on plant/tank/+")
+mqtt.close(broker)

@@ -1,0 +1,64 @@
+// The mqtt extension on the simulated broker: subscribe, retained messages, publish, receive, latest.
+import "mqtt"
+
+mem c = mqtt.connect("sim")
+show(c.kind, c.target, c.client_id, c.open)
+
+// Subscribing gives the retained messages at once.
+show("granted QoS:", mqtt.subscribe(c, "plant/#"))
+for m in mqtt.messages(c):
+    show(m.topic, m.payload, m.value, m.retain)
+show(mqtt.messages(c))
+
+// Switch the pump on; our own message comes back too, as we subscribed to plant/#.
+mqtt.publish(c, "plant/pump/set", "on")
+mem m = mqtt.receive(c)
+show(m.topic, m.value, m.retain)
+show(mqtt.receive(c).payload)
+
+// Waiting moves the simulated time on, one second at a time.
+mem got = mqtt.receive(c, 3)
+show(got.topic, got.value)
+show("level:", mqtt.latest(c, "plant/tank/level"))
+show(mqtt.latest(c, "no/such/topic"))
+
+// Only the level, with a + wildcard.
+mqtt.unsubscribe(c, "plant/#")
+mqtt.messages(c)
+mqtt.subscribe(c, "plant/+/level", 1)
+show(mqtt.messages(c))
+show("time:", mqtt.step(c, 4))
+for m in mqtt.messages(c):
+    show(m.topic, m.value, m.qos)
+
+// Payloads: numbers, true/false and JSON come back as values.
+mqtt.subscribe(c, "lab/#")
+mqtt.send(c, "lab/count", 42)
+mqtt.send(c, "lab/ratio", 0.5, {"qos": 1})
+mqtt.send(c, "lab/ok", true)
+mqtt.send(c, "lab/reading", {"name": "probe", "value": 21.5, "tags": [1, 2]})
+mqtt.send(c, "lab/text", "hello world")
+for m in mqtt.messages(c):
+    show(m.topic, m.payload, m.value)
+show(mqtt.receive(c, 0))
+
+// Retained messages are kept for later subscribers; an empty one (null) clears it.
+mqtt.unsubscribe(c, "lab/#")
+mqtt.publish(c, "lab/setpoint", 75, {"retain": true})
+mqtt.listen(c, "lab/setpoint")
+show(mqtt.messages(c))
+mqtt.unsubscribe(c, "lab/setpoint")
+mqtt.publish(c, "lab/setpoint", null, {"retain": true})
+mqtt.subscribe(c, "lab/setpoint")
+show(mqtt.messages(c))
+
+// The latest value of every topic seen so far.
+show(mqtt.latest(c))
+
+// Topic filters.
+show(mqtt.matches("plant/+/level", "plant/tank/level"), mqtt.matches("plant/#", "plant"))
+show(mqtt.matches("plant/+", "plant/tank/level"), mqtt.matches("#", "$SYS/uptime"))
+
+mqtt.disconnect(c)
+mqtt.close(c)
+show(c.open)

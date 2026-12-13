@@ -83,6 +83,7 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [daq (extension)](#daq-extension)
   - [modbus (extension)](#modbus-extension)
   - [monitor (extension)](#monitor-extension)
+  - [mqtt (extension)](#mqtt-extension)
   - [sensor (extension)](#sensor-extension)
   - [serial (extension)](#serial-extension)
 
@@ -1228,6 +1229,9 @@ examples use the plain-English one.
 | `monitor` | `monitor.last` | `monitor.latest` |
 | `monitor` | `monitor.recording` | `monitor.data` |
 | `monitor` | `monitor.status` | `monitor.text` |
+| `mqtt` | `mqtt.disconnect` | `mqtt.close` |
+| `mqtt` | `mqtt.send` | `mqtt.publish` |
+| `mqtt` | `mqtt.listen` | `mqtt.subscribe` |
 | `sensor` | `sensor.measure` | `sensor.read` |
 | `serial` | `serial.readline` | `serial.read_line` |
 | `serial` | `serial.send` | `serial.write` |
@@ -1541,6 +1545,23 @@ A bundled extension; load with `import "monitor"`. Live charts of values that ch
 | `monitor.clear(chart)` | Forget every value and alarm of the chart (its options stay). |  |
 | `monitor.show(chart)` | The whole chart as a picture, with the alarm limits as flat lines (saved as plot1.svg, ... from the command line; shown under the output in the web IDE). |  |
 | `monitor.save(chart, file)` | Save the chart as an SVG file. In the web playground the chart is shown instead. |  |
+
+### mqtt (extension)
+
+A bundled extension; load with `import "mqtt"`. An MQTT 3.1.1 client for IoT devices and brokers: publish, subscribe with + and # wildcards, receive messages and read the latest values. Includes a simulated broker with a tank to practise on.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `mqtt.connect(target, options)` | Connect to a broker: "sim" (the simulated broker and tank), "192.168.0.20", "host:port" or "mqtt://host:port" (port 1883 by default; TLS is not supported yet). options is optional: {"client_id": "lab-pc", "username": "u", "password": "p", "keepalive": 60, "timeout": 5}. Gives a client object. |  |
+| `mqtt.close(client)` | Disconnect. Using the client afterwards is an error; closing twice does nothing. | `mqtt.disconnect(client)` |
+| `mqtt.publish(client, topic, message, options)` | Send a message on a topic. message is text, a number, true/false, or an array or object (sent as JSON). options is optional: {"qos": 1, "retain": true}. | `mqtt.send(client, topic, message, options)` |
+| `mqtt.subscribe(client, filter, qos)` | Receive the messages on topics that match filter; + matches one level and # all the rest, like "plant/+/level" or "plant/#". qos is optional (0 or 1); gives the QoS the broker granted. | `mqtt.listen(client, filter, qos)` |
+| `mqtt.unsubscribe(client, filter)` | Stop receiving the messages of a filter you subscribed to. |  |
+| `mqtt.receive(client, seconds)` | The next message, as an object with topic, payload (the text), value (a number, true/false, object or array when the text is one), qos and retain; null if none came within seconds (default 1). |  |
+| `mqtt.messages(client)` | All the messages that are waiting, as an array (it does not wait). |  |
+| `mqtt.latest(client, topic)` | The value of the last message seen on topic, or null; without a topic, an object of every topic's last value. Use it with monitor.watch to chart a topic. |  |
+| `mqtt.step(client, seconds)` | Simulated broker only: let the simulated tank run for some seconds (default 1); gives the simulated time. |  |
+| `mqtt.matches(filter, topic)` | Whether a topic filter matches a topic: mqtt.matches("plant/+/level", "plant/tank/level") is true. |  |
 
 ### sensor (extension)
 

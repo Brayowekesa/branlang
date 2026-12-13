@@ -1,0 +1,4 @@
+// An mqtt error that nothing catches ends the program with its line number.
+import "mqtt"
+mem c = mqtt.connect("sim")
+mqtt.publish(c, "plant/#", "on")
