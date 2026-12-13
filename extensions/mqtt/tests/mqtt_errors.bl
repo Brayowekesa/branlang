@@ -1,0 +1,32 @@
+// The mqtt extension's errors are plain English and try/catch can catch them.
+import "mqtt"
+
+fn attempt(label, action):
+    try:
+        action()
+        show(label, "worked")
+    catch err:
+        show(label, "->", err)
+
+mem c = mqtt.connect("sim")
+attempt("wildcard topic", fn() => mqtt.publish(c, "plant/+/level", 1))
+attempt("empty topic", fn() => mqtt.publish(c, "", 1))
+attempt("bad filter #", fn() => mqtt.subscribe(c, "plant/#/level"))
+attempt("bad filter +", fn() => mqtt.subscribe(c, "plant/ta+nk"))
+attempt("QoS 2", fn() => mqtt.subscribe(c, "plant/#", 2))
+attempt("QoS 5", fn() => mqtt.publish(c, "a", 1, {"qos": 5}))
+attempt("bad option", fn() => mqtt.publish(c, "a", 1, {"priority": 1}))
+attempt("retain text", fn() => mqtt.publish(c, "a", 1, {"retain": "yes"}))
+attempt("function payload", fn() => mqtt.publish(c, "a", [fn(x) => x]))
+attempt("wait too long", fn() => mqtt.receive(c, -1))
+attempt("not a client", fn() => mqtt.receive({"id": 1}))
+attempt("TLS", fn() => mqtt.connect("mqtts://broker.local"))
+attempt("websocket", fn() => mqtt.connect("ws://broker.local:9001"))
+attempt("bad port", fn() => mqtt.connect("broker.local:99999"))
+attempt("unknown option", fn() => mqtt.connect("sim", {"port": 1883}))
+attempt("password alone", fn() => mqtt.connect("sim", {"password": "secret"}))
+attempt("keepalive", fn() => mqtt.connect("sim", {"keepalive": -5}))
+mqtt.close(c)
+attempt("closed client", fn() => mqtt.publish(c, "a", 1))
+attempt("step on closed", fn() => mqtt.step(c))
+attempt("matches", fn() => mqtt.matches("a/#", "a/+"))

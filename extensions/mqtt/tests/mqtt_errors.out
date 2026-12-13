@@ -1,0 +1,20 @@
+wildcard topic -> mqtt.publish(): 'plant/+/level' is not a topic you can publish to: a topic name cannot contain the wildcards + or # (those are only for subscribing).
+empty topic -> mqtt.publish(): '' is not a topic you can publish to: a topic cannot be empty.
+bad filter # -> mqtt.subscribe(): 'plant/#/level' is not a topic filter: # must be on its own and at the end, like "plant/#".
+bad filter + -> mqtt.subscribe(): 'plant/ta+nk' is not a topic filter: + must fill a whole level, like "plant/+/level".
+QoS 2 -> mqtt.subscribe(): QoS 2 is not supported yet. Use QoS 0 (at most once) or 1 (at least once).
+QoS 5 -> mqtt.publish(): the QoS must be 0 (at most once) or 1 (at least once).
+bad option -> mqtt.publish(): unknown option 'priority'. Options are: qos, retain.
+retain text -> mqtt.publish(): retain must be true or false.
+function payload -> mqtt.publish(): this array or object cannot be sent as JSON (it holds a function, a complex number, a number that is not finite, or itself).
+wait too long -> mqtt.receive(): the time to wait must be a number of seconds from 0 to 3600.
+not a client -> mqtt.receive() needs a client from mqtt.connect(...) as its first argument.
+TLS -> mqtt.connect(): 'mqtts://broker.local' is not an MQTT broker address: TLS connections (mqtts://) are not supported yet; use a broker's plain port, usually 1883.
+websocket -> mqtt.connect(): 'ws://broker.local:9001' is not an MQTT broker address: MQTT over WebSockets is not supported; use the broker's TCP port, usually 1883.
+bad port -> mqtt.connect(): 'broker.local:99999' is not an MQTT broker address: the port must be a whole number from 1 to 65535.
+unknown option -> mqtt.connect(): unknown option 'port'. Options are: client_id, username, password, keepalive, timeout, seed.
+password alone -> mqtt.connect(): a password needs a username too (MQTT 3.1.1 rule).
+keepalive -> mqtt.connect(): keepalive must be a whole number of seconds from 0 to 65535 (0 turns it off).
+closed client -> mqtt.publish(): the client is closed. Connect again with mqtt.connect(...).
+step on closed -> mqtt.step(): the client is closed. Connect again with mqtt.connect(...).
+matches -> mqtt.matches(): 'a/+' is not a topic name: a topic name cannot contain the wildcards + or # (those are only for subscribing).

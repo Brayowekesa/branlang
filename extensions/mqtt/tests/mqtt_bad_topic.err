@@ -1,0 +1,1 @@
+BranLang Error (line 4): mqtt.publish(): 'plant/#' is not a topic you can publish to: a topic name cannot contain the wildcards + or # (those are only for subscribing).

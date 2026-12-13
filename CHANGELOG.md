@@ -2,6 +2,23 @@
 
 Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
+## Unreleased
+
+**`mqtt`** (roadmap M5 item 6, first part): an MQTT 3.1.1 client written in plain Python (no paho-mqtt).
+`mqtt.connect` (a broker address, or `"sim"`), `publish` with QoS 0 or 1 and retained messages, `subscribe` and
+`unsubscribe` with `+` and `#` wildcards, `receive` (waits, and the IDE's Stop button ends the wait), `messages`,
+`latest` (the last value per topic, for `monitor.watch`) and `matches`. Payloads come back as numbers,
+true/false or JSON when they are one. The simulated broker has a tank and pump on it (`plant/tank/level`,
+`plant/pump/set`, ...). It uses the network, so it is off in the web IDE's safe mode. Not yet: TLS, QoS 2,
+MQTT 5, last will. Plain-English aliases: `send`, `listen`, `disconnect`.
+
+**Example:** `extensions/mqtt/examples/tank_over_mqtt.bl` (a level controller over MQTT, charted with `monitor`).
+
+**Tests:** `extensions/mqtt/tests/` (golden tests on both engines with the simulator, and `check_mqtt.py`
+against a small MQTT broker started on this computer).
+
+**Docs:** `docs/TEST_RESULTS.md` now holds a fresh-environment run of v0.5.0 on Python 3.11–3.13.
+
 ## v0.5.0 (2026-12-12), live charts: the monitor extension
 
 Roadmap M5 item 5. The core language is unchanged.

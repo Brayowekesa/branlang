@@ -1,0 +1,30 @@
+simulated sim branlang true
+granted QoS: 0
+plant/status online online true
+plant/pump/state off off true
+plant/tank/level 40.0 40.0 true
+plant/tank/temperature 19.74 19.74 true
+[]
+plant/pump/set on false
+on
+plant/tank/level 41.8
+level: 41.8
+null
+[{'topic': 'plant/tank/level', 'payload': '41.8', 'value': 41.8, 'qos': 0, 'retain': true}]
+time: 5
+plant/tank/level 43.6 0
+plant/tank/level 45.4 0
+plant/tank/level 47.2 0
+plant/tank/level 49.0 0
+lab/count 42 42
+lab/ratio 0.5 0.5
+lab/ok true true
+lab/reading {"name":"probe","value":21.5,"tags":[1,2]} {'name': 'probe', 'value': 21.5, 'tags': [1, 2]}
+lab/text hello world hello world
+null
+[{'topic': 'lab/setpoint', 'payload': '75', 'value': 75, 'qos': 0, 'retain': true}]
+[]
+{'plant/status': 'online', 'plant/pump/state': 'on', 'plant/tank/level': 49.0, 'plant/tank/temperature': 19.53, 'plant/pump/set': 'on', 'lab/count': 42, 'lab/ratio': 0.5, 'lab/ok': true, 'lab/reading': {'name': 'probe', 'value': 21.5, 'tags': [1, 2]}, 'lab/text': 'hello world', 'lab/setpoint': 75}
+true true
+false false
+false
