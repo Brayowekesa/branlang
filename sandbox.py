@@ -137,9 +137,10 @@ def _worker_request(source, stdin_text, engine, time_limit, output_limit, memory
 
 def reply_limit(output_limit, plot_limit):
     """The most characters the server reads as one line from a worker: the result of a run within its limits,
-    with room for JSON escapes (up to 6 characters per character). The worker keeps to its limits; this
-    bound is the server's own check, so a worker that misbehaves cannot fill the server's memory either."""
-    return 6 * (int(output_limit) + int(plot_limit) + ERROR_LIMIT) + 100_000
+    with room for JSON escapes (json.dumps writes a character above U+FFFF, like an emoji, as a surrogate
+    pair: 12 characters). The worker keeps to its limits; this bound is the server's own check, so a worker
+    that misbehaves cannot fill the server's memory either."""
+    return 12 * (max(0, int(output_limit)) + max(0, int(plot_limit)) + ERROR_LIMIT) + 100_000
 
 
 def _worker_env():
@@ -208,9 +209,15 @@ class _Worker:
             raise
         self.timer = threading.Timer(self.time_limit + HARD_KILL_GRACE, self._hard_kill)
         self.timer.daemon = True
-        self.timer.start()
-        if self.on_exit:
-            threading.Thread(target=self._watch, name="branlang-worker-watch", daemon=True).start()
+        try:
+            self.timer.start()
+            if self.on_exit:
+                threading.Thread(target=self._watch, name="branlang-worker-watch", daemon=True).start()
+        except BaseException:  # e.g. no thread could be started: do not leave the worker or its files behind
+            self.__exit__(None, None, None)
+            if self.on_exit:
+                self.on_exit()
+            raise
         return self
 
     def _hard_kill(self):
@@ -241,7 +248,11 @@ class _Worker:
         self.timer.cancel()
         self.kill()
         self.process.wait()
-        self.process.stdout.close()
+        for pipe in (self.process.stdin, self.process.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
         self.errors.seek(0)
         self.stderr = self.errors.read(100_000)  # enough to see why a worker died
         self.errors.close()

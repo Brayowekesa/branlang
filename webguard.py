@@ -4,6 +4,7 @@
 #
 #   RunSlots      at most N programs run at the same time; the rest wait a little, then get "busy"
 #   RateLimiter   at most N requests per minute from one visitor (token bucket per IP address)
+#   OpenRequests  at most N requests open at the same time per visitor
 #   Once          wraps a function so that only its first call runs (giving back a run slot exactly once)
 import threading
 import time
@@ -57,6 +58,32 @@ class RateLimiter:
                 if t + (now - last) * self.rate >= self.burst]
         for key in full:
             del self._buckets[key]
+
+
+class OpenRequests:
+    """At most `per_key` requests open at the same time per key (a visitor's address)."""
+
+    def __init__(self, per_key):
+        self.per_key = max(1, int(per_key))
+        self._open = {}
+        self._lock = threading.Lock()
+
+    def acquire(self, key):
+        """True when this visitor may open one more request. Call release(key) when it ends."""
+        with self._lock:
+            count = self._open.get(key, 0)
+            if count >= self.per_key:
+                return False
+            self._open[key] = count + 1
+            return True
+
+    def release(self, key):
+        with self._lock:
+            count = self._open.get(key, 0) - 1
+            if count > 0:
+                self._open[key] = count
+            else:
+                self._open.pop(key, None)
 
 
 class Once:

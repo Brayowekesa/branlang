@@ -7,10 +7,11 @@
 #   {"kind": "done", "result": {"ok", "output", "error", "plots"}}
 # "ping" is sent when nothing else happened for a second, so the server notices a closed page.
 # Closing the generator (Stop pressed, page closed) sets the stop flag. Both engines check it on every
-# loop iteration and function call (stdlib.run_ticker), and monitor.add and monitor.watch check it while
-# they wait, so the program ends with "The program was stopped." (try/catch cannot catch it) and its
-# thread finishes. Only one single long step that never loops or calls a BranLang function, such as
-# 10 ** 10 ** 9, runs on to its end, because Python cannot interrupt a thread.
+# loop iteration and function call (stdlib.run_ticker), and members that wait in real time (monitor.add,
+# monitor.watch, daq.record, mqtt.receive) check it while they wait, so the program ends with "The program
+# was stopped." (try/catch cannot catch it) and its thread finishes. Only one single long step that never
+# loops or calls a BranLang function, such as 10 ** 10 ** 9, runs on to its end, because Python cannot
+# interrupt a thread.
 import io
 import queue
 import sys

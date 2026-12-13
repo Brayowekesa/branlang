@@ -37,6 +37,19 @@ slots.release()
 check("slot free again", slots.acquire())
 slots.release()
 
+open_requests = webguard.OpenRequests(2)
+check("open 1", open_requests.acquire("a"))
+check("open 2", open_requests.acquire("a"))
+check("no third open request", not open_requests.acquire("a"))
+check("other visitor can open", open_requests.acquire("b"))
+open_requests.release("a")
+check("open again after one ends", open_requests.acquire("a"))
+
+once_calls = []
+once = webguard.Once(lambda: once_calls.append(1))
+once(); once()
+check("Once runs once", once_calls == [1], once_calls)
+
 # ---- through the web IDE --------------------------------------------------------
 try:
     import app as web
@@ -50,6 +63,9 @@ if web is not None:
     flask_app.config['SAFE_MODE'] = True
     web.configure_safety()
     guard = web.guard()
+    # Flask's test client never closes a reply it did not read, so each would stay "open" for ServerGuard;
+    # the open-requests limit itself is checked above and in check_server_limits.py with a real server.
+    guard["open"] = webguard.OpenRequests(1000)
 
     # Too many programs at the same time: the next one waits briefly, then gets "busy".
     guard["slots"] = webguard.RunSlots(1, wait_seconds=0.1)

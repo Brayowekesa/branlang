@@ -119,6 +119,8 @@ if flask is not None:
     check("0.0.0.0 is not local", not web.is_local_host("0.0.0.0"), "")
 
     web.app.config.update(SAFE_MODE=True, SAFE_TIME_LIMIT=TIME_LIMIT)
+    # Flask's test client never closes a reply it did not read, so each would stay "open" for ServerGuard.
+    web.guard()["open"] = web.webguard.OpenRequests(1000)
     client = web.app.test_client()
     for name in ("read_file blocked", "write_file blocked", "import .bl blocked", "try/catch catches it",
                  "import math works", "plots are captured", "infinite loop stopped", "huge output cut off",

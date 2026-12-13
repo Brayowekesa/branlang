@@ -100,6 +100,14 @@ result = sandbox.run_in_subprocess('mem s = "x" * 2000000\nthrow s\n', time_limi
 check("error text is limited", not result["ok"] and len(result["error"]) < sandbox.ERROR_LIMIT + 100,
       len(result["error"] or ""))
 
+# Characters above U+FFFF (emoji) take 12 characters each in the worker's JSON: a run within its limits
+# must still come through.
+EMOJI = ('import "plot"\nplot.title("\U0001F600" * 300000)\nplot.line([1, 2], [3, 4])\nplot.show()\n'
+         'show("\U0001F600" * 60000)\n')
+result = sandbox.run_in_subprocess(EMOJI, time_limit=10)
+check("emoji within the limits come through", result["ok"] and len(result["plots"]) == 1
+      and len(result["output"]) == 60001, result["error"])
+
 # The server's own bound: it never reads more than reply_limit characters from a worker, even if the worker
 # sends more than its limits allow (simulated with a tiny bound).
 real_reply_limit = sandbox.reply_limit
@@ -121,8 +129,9 @@ next(stream)  # started; now nobody reads
 check("on_exit runs when nobody reads", exited.wait(1 + sandbox.HARD_KILL_GRACE + 3))
 stream.close()
 
-# Through a real server: two visitors who send a request and never read the reply, with two run slots.
-# Their replies (about 8 MB of plots each) are far more than the connection's buffers hold.
+# Through a real server, behind one trusted proxy so the test can be several visitors (X-Forwarded-For).
+# Visitor 10.0.0.1 sends two runs and never reads the replies (about 8 MB of plots each, far more than the
+# connection's buffers hold); 2 run slots, at most 2 open requests per visitor.
 STUCK_PLOTS = BIG_PLOTS.replace("range(50000)", "range(120000)")
 
 
@@ -134,30 +143,69 @@ def server_threads(server):
         return None
 
 
+def raw_post(port, path, payload, visitor, rcvbuf=None):
+    """A socket that has sent a POST and has not read anything."""
+    body = json.dumps(payload).encode()
+    s = socket.socket()
+    if rcvbuf:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, rcvbuf)
+    s.connect(("127.0.0.1", port))
+    s.sendall(b"POST %s HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+              b"X-Forwarded-For: %s\r\nConnection: close\r\nContent-Length: %d\r\n\r\n"
+              % (path.encode(), visitor.encode(), len(body)) + body)
+    return s
+
+
 server, port = start_server(BRANLANG_SAFE_MODE="1", BRANLANG_TIME_LIMIT="4", BRANLANG_MAX_RUNS="2",
-                            BRANLANG_SEND_TIMEOUT="3", BRANLANG_PLOT_LIMIT="20000000")
+                            BRANLANG_SEND_TIMEOUT="3", BRANLANG_PLOT_LIMIT="20000000", BRANLANG_PROXY_COUNT="1",
+                            BRANLANG_OPEN_PER_VISITOR="2")
 try:
-    post(port, "/run", {"code": "show(1)"})
+    post(port, "/run", {"code": "show(1)"}, {"X-Forwarded-For": "10.0.0.9"})
     threads_before = server_threads(server)
-    body = json.dumps({"code": STUCK_PLOTS}).encode()
-    stuck = []
-    for _ in range(2):
-        s = socket.socket()
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
-        s.connect(("127.0.0.1", port))
-        s.sendall(b"POST /run_live HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
-                  b"Content-Length: %d\r\n\r\n" % len(body) + body)
-        stuck.append(s)
-    time.sleep(4 + sandbox.HARD_KILL_GRACE + 1)  # both programs are over by now
-    status, reply = post(port, "/run", {"code": 'show("hello")'})
-    check("slow readers: a third visitor can still run", status == 200 and reply.get("output") == "hello\n",
+    stuck = [raw_post(port, "/run_live", {"code": STUCK_PLOTS}, "10.0.0.1", rcvbuf=4096) for _ in range(2)]
+    time.sleep(0.5)
+    status, reply = post(port, "/run", {"code": "show(1)"}, {"X-Forwarded-For": "10.0.0.1"})
+    check("slow readers: a third open request from the same visitor is refused",
+          status == 429 and "at once" in reply.get("error", ""), (status, reply.get("error")))
+    time.sleep(4 + sandbox.HARD_KILL_GRACE + 0.5)  # both programs are over; their replies are still unread
+    status, reply = post(port, "/run", {"code": 'show("hello")'}, {"X-Forwarded-For": "10.0.0.2"})
+    check("slow readers: another visitor can still run", status == 200 and reply.get("output") == "hello\n",
           (status, reply.get("error")))
-    time.sleep(3 + 2)  # past the send timeout: the server must have given up on both connections
+    time.sleep(3 + 3)  # past the send timeout: the server must have given up on both connections
     threads_after = server_threads(server)
     check("slow readers: the server threads writing to them are free again",
           threads_before is None or threads_after <= threads_before, (threads_before, threads_after))
+    status, _ = post(port, "/run", {"code": "show(1)"}, {"X-Forwarded-For": "10.0.0.1"})
+    check("slow readers: the visitor can run again once those replies are dropped", status == 200, status)
     for s in stuck:
         s.close()
+
+    # A visitor who reads steadily (about 1 MB/s here) gets the whole reply, even though one piece of it,
+    # the last line, is far bigger than what can be sent within the 3 s send timeout at that speed.
+    import http.client
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+    connection.request("POST", "/run_live", json.dumps({"code": STUCK_PLOTS}),
+                       {"Content-Type": "application/json", "X-Forwarded-For": "10.0.0.3"})
+    response = connection.getresponse()
+    received = bytearray()
+    try:
+        while True:
+            piece = response.read(256 * 1024)
+            if not piece:
+                break
+            received += piece
+            time.sleep(0.25)
+    except (http.client.HTTPException, OSError):
+        pass  # the server cut the reply off: the check below fails
+    connection.close()
+    last = received.rstrip().rsplit(b"\n", 1)[-1]
+    try:
+        done = json.loads(last)
+    except ValueError:
+        done = {}
+    done = done if isinstance(done, dict) else {}
+    check("steady slow reader gets the whole reply", done.get("kind") == "done" and done["result"]["ok"]
+          and len(done["result"]["plots"]) == 6, (len(received), last[:80]))
 finally:
     server.kill()
     server.wait()
@@ -168,6 +216,8 @@ LOOPS = {
     "calls": 'fn f(n):\n    return n + 1\nmem i = 0\nloop (true):\n    i = f(i)\n',
     "try/catch can't catch Stop": 'mem i = 0\nloop (true):\n    try:\n        i = i + 1\n    catch e:\n        show(e)\n',
     "recursion": 'fn deep(n):\n    when n > 50:\n        return 0\n    return deep(n + 1)\nloop (true):\n    deep(0)\n',
+    "heavy built-in work per pass": 'loop (true):\n    mem a = range(300000)\n',
+    "daq.record in real time": 'import "daq"\nmem r = daq.record(fn(t) => t, {"rate": 0.1, "samples": 5, "real_time": true})\n',
 }
 for engine in ("vm", "ast"):
     for name, source in LOOPS.items():
@@ -175,10 +225,10 @@ for engine in ("vm", "ast"):
         stream = liverun.stream_in_process(source, "", engine=engine)
         next(stream)  # a ping after a second: the program is running
         stream.close()
-        deadline = time.monotonic() + 3
+        deadline = time.monotonic() + 1
         while threading.active_count() > before and time.monotonic() < deadline:
             time.sleep(0.02)
-        check(f"[full, {engine}] Stop ends: {name}", threading.active_count() <= before)
+        check(f"[full, {engine}] Stop ends within a second: {name}", threading.active_count() <= before)
 
 # The stopped program's result says so.
 events = []
@@ -232,6 +282,25 @@ try:
 finally:
     server.kill()
     server.wait()
+
+# Full mode forced on another address: another computer is refused even if it sends Host: 127.0.0.1,
+# unless BRANLANG_ALLOWED_HOSTS says other computers are expected.
+import app as ide  # noqa: E402
+
+ide.app.config["SAFE_MODE"] = False
+ide.configure_safety()
+client = ide.app.test_client()
+reply = client.post("/run", json={"code": "show(1)"}, environ_base={"REMOTE_ADDR": "192.168.1.20"})
+check("full mode: another computer refused", reply.status_code == 403, reply.status_code)
+reply = client.post("/run", json={"code": "show(1)"}, environ_base={"REMOTE_ADDR": "::ffff:127.0.0.1"})
+check("full mode: IPv4-mapped loopback is this computer", reply.status_code == 200, reply.status_code)
+os.environ["BRANLANG_ALLOWED_HOSTS"] = "localhost"
+try:
+    reply = client.post("/run", json={"code": "show(1)"}, environ_base={"REMOTE_ADDR": "192.168.1.20"})
+    check("full mode: other computers allowed with BRANLANG_ALLOWED_HOSTS", reply.status_code == 200,
+          reply.status_code)
+finally:
+    del os.environ["BRANLANG_ALLOWED_HOSTS"]
 
 # Safe mode is meant to be reached by any name, so it does not check Host.
 server, port = start_server(BRANLANG_SAFE_MODE="1")

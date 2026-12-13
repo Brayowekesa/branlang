@@ -193,7 +193,9 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   `127.evil.example` do not count), and a request with an `Origin` header must come from exactly the address it
   was sent to. This stops DNS rebinding (a web site whose name is switched to point at 127.0.0.1) and other web
   pages sending requests (CSRF). Refusals are 403 with a fixed BranLang error. `BRANLANG_ALLOWED_HOSTS=a,b` allows
-  more names; the `BRANLANG_HOST` that `python app.py` binds to is allowed too. Safe mode does not check `Host`.
+  more names; the `BRANLANG_HOST` that `python app.py` binds to is allowed too. Unless `BRANLANG_ALLOWED_HOSTS` is
+  set, requests from another computer (a non-loopback client address, possible only when full mode was forced on
+  another address) are refused as well, because they can send any `Host`. Safe mode does not check `Host`.
 - **Safe mode** (`sandbox.py`, `stdlib.safe_mode`). It is on whenever the IDE may be reachable by others:
   `python app.py` with `BRANLANG_HOST` not a loopback address, or the app served any other way (`flask run`,
   gunicorn, ...), where the bind address is unknown. `BRANLANG_SAFE_MODE=1`/`0` forces it on or off. In safe mode:
@@ -218,7 +220,8 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
     keeps figures until they add up to more than the limit; that figure and all later ones are dropped and one
     note is printed. Error messages are cut at 10,000 characters (`sandbox.ERROR_LIMIT`).
   - **Reply bound.** The server never reads more from a worker than a run within its limits can produce
-    (`sandbox.reply_limit`: 6 characters per allowed character, for JSON escapes, plus some room). A reply or a
+    (`sandbox.reply_limit`: 12 characters per allowed character, for JSON escapes such as an emoji's surrogate
+    pair, plus some room). A reply or a
     stream line over it kills the worker and gives "The program's results were too large for the web playground".
     So a worker that misbehaves still cannot fill the server's memory.
   - **Recursion**: both engines report "Maximum recursion depth exceeded." as a catchable error with a line number
@@ -236,9 +239,14 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   visitor (`/run` 30 a minute, `/complete` 6; 429 with `Retry-After`), requests over 1 MB get 413, and visitors are
   told apart by `X-Forwarded-For` only when `BRANLANG_PROXY_COUNT` says how many trusted proxies are in front.
   These limits live in one process, so the server runs one gunicorn worker with threads.
-  `app.SendTimeout` (WSGI middleware) puts a timeout on the visitor's socket (60 s, `BRANLANG_SEND_TIMEOUT`;
-  gunicorn and the Flask server pass the socket in the WSGI environ), so a visitor who stops reading a reply
-  cannot hold a server thread for ever: the write fails, the server drops the connection and closes the reply.
+  `app.ServerGuard` (WSGI middleware, inside `ProxyFix` so it sees the visitor's real address) keeps slow or
+  silent visitors from taking the server's threads: it puts a timeout on the visitor's socket (gunicorn and the
+  Flask server pass it in the WSGI environ) and sends the reply in 64 KB pieces, so each piece must be taken
+  within 15 s (`BRANLANG_SEND_TIMEOUT`; Python counts a socket timeout over one whole write); the whole reply must
+  be sent within the time limit + 2 s + 60 s (`BRANLANG_SEND_TIME_LIMIT`); and one visitor can have at most 4 POST
+  requests open at once (`BRANLANG_OPEN_PER_VISITOR`, `webguard.OpenRequests`, counted before the body is read;
+  429 beyond). When a write fails or the time is up, the server drops the connection and closes the reply, which
+  stops a live run. The per-minute rate limits are also checked before the body is read.
 - **Hosting**: `Dockerfile` (gunicorn, a user with no rights, no `.env` in the image) and [DEPLOY.md](DEPLOY.md).
 - The Flask debugger runs only with `FLASK_DEBUG=1`, and is refused on non-loopback addresses: it would let anyone run Python.
 - **Live run** (`/run_live`, the Run button): the reply is a stream of JSON lines while the program runs:
@@ -254,8 +262,10 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   thread with its own stdout and stderr (per-thread routing, so two runs never mix), and Stop sets the event that
   `stdlib.stop_requested()` reads. During the run `stdlib.run_ticker()` gives the engines a `StopCheck`, which looks
   at that event every 1000 ticks and raises `LimitError("The program was stopped.")`, so Stop ends any program that
-  loops or calls a function; `monitor.add`/`monitor.watch` also check it while they wait. Only one single long
-  Python step (e.g. `10 ** 10 ** 9`) runs to its end, since a thread cannot be interrupted. The page draws live charts on a canvas from numbers and puts text in with `textContent`, so a
+  loops or calls a function (it looks at the event on every tick, so a pass full of built-in work stops at once
+  too). Members that wait in real time use `stdlib.sleep_until(target)`, which ends the wait on Stop and at the
+  safe-mode time limit (`monitor.watch`, `daq.record`; `mqtt.receive` checks `stdlib.stop_requested()`). Only one
+  single long Python step (e.g. `10 ** 10 ** 9`) runs to its end, since a thread cannot be interrupted. The page draws live charts on a canvas from numbers and puts text in with `textContent`, so a
   program cannot run script in the page.
 - Secrets (`GOOGLE_API_KEY` for `/complete`) are read from `.env`, which is git-ignored and must never be committed.
   `/complete` sends the key in a request header (never in the URL) and returns fixed error text, so the key cannot

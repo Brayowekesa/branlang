@@ -138,7 +138,8 @@ draws its charts: `stdlib.emit_live(event)` sends a dict that `json.dumps` can w
 returns `False` outside the IDE's live run, so the CLI is unaffected). Send updates in batches, register a
 function that sends the last batch with `stdlib.on_live_finish(flush)`, and in long-running members check
 `stdlib.stop_requested()` and then `raise stdlib.LimitError(stdlib.STOPPED_MESSAGE)`, so the IDE's Stop button
-works. The page draws only the events it knows (today `{"type": "monitor", ...}`); feed other extensions'
+works. To wait in real time, call `stdlib.sleep_until(time.monotonic() + seconds)`: it ends the wait on Stop and at
+the web playground's time limit. (Loops and BranLang function calls are already stopped by the engines.) The page draws only the events it knows (today `{"type": "monitor", ...}`); feed other extensions'
 values into `monitor` with a function of t, like `monitor.watch(chart, fn(t) => my_device.read(d), options)`.
 
 ### Capabilities and safe mode

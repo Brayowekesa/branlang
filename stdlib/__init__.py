@@ -179,7 +179,7 @@ def _keep_figure(captured, svg):
             return
         if len(svg) > room:
             _local.figures_cut = True
-            print(figures_cut_message(room + sum(len(f) for f in captured)))
+            print(figures_cut_message(max(0, room) + sum(len(f) for f in captured)))
             return
         _local.figure_room = room - len(svg)
     captured.append(svg)
@@ -330,22 +330,34 @@ def stop_requested():
 
 class StopCheck:
     """What the engines tick during a live run that can be stopped (the web IDE's full mode, liverun.py):
-    every CHECK_EVERY ticks it looks at the Stop flag and ends the program with STOPPED_MESSAGE, which
+    on every tick it looks at the Stop flag (Event.is_set() costs almost nothing, and a loop whose every pass
+    does a lot of built-in work must still stop at once) and ends the program with STOPPED_MESSAGE, which
     try/catch cannot catch. It also ticks the safe-mode Limits when there are any."""
-    CHECK_EVERY = 1000
-
     def __init__(self, stop, inner=None):
         self.stop, self.inner = stop, inner
-        self.countdown = self.CHECK_EVERY
 
     def tick(self):
         if self.inner is not None:
             self.inner.tick()
-        self.countdown -= 1
-        if self.countdown <= 0:
-            self.countdown = self.CHECK_EVERY
-            if self.stop.is_set():
-                raise LimitError(STOPPED_MESSAGE)
+        if self.stop.is_set():
+            raise LimitError(STOPPED_MESSAGE)
+
+
+def sleep_until(target):
+    """Wait until time.monotonic() reaches target, for members that run in real time (monitor.watch,
+    daq.record). Ends the program when Stop is pressed (STOPPED_MESSAGE) and, in safe mode, when the wait
+    would pass the time limit."""
+    run_limits = limits()
+    while True:
+        if stop_requested():
+            raise LimitError(STOPPED_MESSAGE)
+        now = time.monotonic()
+        if now >= target:
+            return
+        if run_limits is not None and target > run_limits.deadline:
+            time.sleep(max(0.0, run_limits.deadline - now))
+            raise LimitError(time_limit_message(run_limits.time_limit))
+        time.sleep(min(0.1, target - now))
 
 
 def run_ticker():

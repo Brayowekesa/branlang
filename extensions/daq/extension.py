@@ -26,6 +26,8 @@ import math
 import random
 import time
 
+import stdlib
+
 KINDS = ["sine", "square", "ramp", "step", "noise", "temperature"]
 OPTIONS = ["amplitude", "frequency", "offset", "noise", "seed", "delay"]
 # Defaults per kind (anything not listed uses BASE).
@@ -240,10 +242,8 @@ def build(ctx):
         start = time.monotonic()
         for i in range(n):
             t = round(i / rate, 9)
-            if real_time:
-                wait = start + t - time.monotonic()
-                if wait > 0:
-                    time.sleep(wait)
+            if real_time:  # Stop and the safe-mode time limit end the wait
+                stdlib.sleep_until(start + t)
             times.append(t)
             for name in names:
                 channels[name].append(sample("record", named[name], t, name if len(names) > 1 else None))

@@ -26,13 +26,17 @@ against a small MQTT broker started on this computer).
   within its limits can produce.
 - **Run slots (safe mode):** a visitor who never read the streamed reply kept a run slot for ever, so two of them
   locked everyone out. The slot is now given back when the program ends (at the latest after the time limit plus
-  2 s), and a visitor who stops reading is cut off after 60 s (`BRANLANG_SEND_TIMEOUT`), so no server thread is
-  held either.
+  2 s). Replies are sent in 64 KB pieces: a visitor who stops reading is cut off after 15 s
+  (`BRANLANG_SEND_TIMEOUT`), and one who reads very slowly after 60 s more than the time limit
+  (`BRANLANG_SEND_TIME_LIMIT`). One visitor can have at most 4 runs open at once (`BRANLANG_OPEN_PER_VISITOR`),
+  and the per-minute limit is checked before the request is read, so one visitor cannot hold all server threads.
 - **Stop (full mode):** Stop now ends any program at its next loop step or function call, on both engines (before,
   only programs that call `monitor.add` or `monitor.watch`), so a stopped program no longer runs on and uses memory.
+  `daq.record` in real time now ends its wait on Stop, and at the safe-mode time limit, like `monitor.watch`.
 - **Local IDE (full mode):** the IDE now answers only requests for this computer's own address (`Host`) sent by
   its own page (`Origin`). Before, a web page could use DNS rebinding or a cross-site request to run programs that
-  read and write your files. `BRANLANG_ALLOWED_HOSTS` allows more names.
+  read and write your files. Requests from other computers are refused too (they matter only when full mode was
+  forced on another address). `BRANLANG_ALLOWED_HOSTS` allows more names and other computers.
 
 **Tests:** `tests/check_server_limits.py` reproduces each of the four and checks the fix.
 
