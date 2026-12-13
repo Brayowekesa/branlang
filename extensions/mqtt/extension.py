@@ -108,7 +108,10 @@ def parse_publish(flags, body):
     """(topic, payload bytes, qos, retain, packet id or None)."""
     qos, retain = (flags >> 1) & 3, bool(flags & 1)
     (size,) = struct.unpack(">H", body[:2])
-    topic = body[2:2 + size].decode("utf-8", errors="replace")
+    try:
+        topic = body[2:2 + size].decode("utf-8")
+    except UnicodeDecodeError:
+        raise struct.error("a topic that is not UTF-8") from None
     if len(body) < 2 + size + (2 if qos else 0):
         raise struct.error("short publish")
     rest = body[2 + size:]
@@ -266,15 +269,30 @@ class TcpConnection:
         self.buffer = bytearray()
         self.next_pid = 0
         self.last_sent = time.monotonic()
+        self.dead = False
+        self.on_dead = None         # set by the module: marks the client closed
+
+    def fatal(self, message):
+        """The connection cannot be used any more: close it, mark the client closed, give the error."""
+        if not self.dead:
+            self.dead = True
+            try:
+                self.sock.close()
+            except OSError:
+                pass
+            if self.on_dead is not None:
+                self.on_dead()
+        return self.Error(message)
 
     def lost(self):
-        return self.Error(f"The connection to the MQTT broker at {self.where} was lost.")
+        return self.fatal(f"The connection to the MQTT broker at {self.where} was lost.")
 
     def send(self, data):
         try:
+            self.sock.settimeout(self.timeout)  # reads leave a short timeout; a send may wait for the broker
             self.sock.sendall(data)
         except OSError:
-            raise self.lost() from None
+            raise self.lost() from None  # a half-sent packet would spoil the stream, so the connection ends
         self.last_sent = time.monotonic()
 
     def pid(self):
@@ -292,12 +310,13 @@ class TcpConnection:
         try:
             found = decode_length(self.buffer)
         except ValueError:
-            raise self.Error(f"The broker at {self.where} sent data that does not follow the MQTT protocol.") from None
+            raise self.fatal(f"The broker at {self.where} sent data that does not follow the MQTT protocol, so the "
+                             "connection was closed.") from None
         if found is None:
             return None
         size, start = found
         if size > MAX_PACKET:
-            raise self.Error(f"The broker at {self.where} sent a message bigger than 1 MB, so the connection "
+            raise self.fatal(f"The broker at {self.where} sent a message bigger than 1 MB, so the connection "
                              "was closed.")
         if len(self.buffer) < start + size:
             return None
@@ -305,8 +324,9 @@ class TcpConnection:
         del self.buffer[:start + size]
         return first >> 4, first & 0x0F, body
 
-    def read_packet(self, deadline):
-        """The next packet, or None at the deadline. A PUBLISH is handled here and never returned."""
+    def read_packet(self, deadline, until_message=False):
+        """The next packet, or None at the deadline. A PUBLISH is handled here; it is returned (as
+        (PUBLISH, 0, b"")) only when until_message is true, so a waiting receive ends at once."""
         polled = False  # at the deadline, still take in what has already arrived, without waiting
         while True:
             found = self.take_packet()
@@ -314,6 +334,8 @@ class TcpConnection:
                 ptype, flags, body = found
                 if ptype == PUBLISH:
                     self.handle_publish(flags, body)
+                    if until_message:
+                        return PUBLISH, 0, b""
                     continue
                 if ptype == PINGRESP:
                     continue
@@ -333,18 +355,21 @@ class TcpConnection:
             except OSError:
                 raise self.lost() from None
             if not data:
-                raise self.Error(f"The MQTT broker at {self.where} closed the connection.")
+                raise self.fatal(f"The MQTT broker at {self.where} closed the connection.")
             self.buffer += data
 
     def handle_publish(self, flags, body):
         try:
             topic, payload, qos, retain, pid = parse_publish(flags, body)
-        except (struct.error, IndexError):
-            raise self.Error(f"The broker at {self.where} sent a message that does not follow the MQTT protocol.") from None
+            if qos == 3:
+                raise struct.error("QoS 3 does not exist")
+        except (struct.error, IndexError, ValueError):
+            raise self.fatal(f"The broker at {self.where} sent a message that does not follow the MQTT protocol, so the "
+                             "connection was closed.") from None
         if qos == 1:
             self.send(packet(PUBACK, 0, struct.pack(">H", pid)))
         elif qos == 2:
-            raise self.Error(f"The broker at {self.where} sent a QoS 2 message, which this client does not "
+            raise self.fatal(f"The broker at {self.where} sent a QoS 2 message, which this client does not "
                              "support yet. Subscribe with QoS 0 or 1.")
         self.on_message(topic, payload, qos, retain)
 
@@ -361,12 +386,14 @@ class TcpConnection:
                 return body
             if got in (CONNACK, SUBACK, UNSUBACK, PUBACK):
                 continue  # a late answer to something earlier
-            raise self.Error(f"The broker at {self.where} sent a packet this client did not expect "
+            raise self.fatal(f"The broker at {self.where} sent a packet this client did not expect "
                              f"(type {got}), so the connection was closed.")
 
     def pump(self):
-        """Take in whatever has arrived, without waiting."""
-        self.read_packet(time.monotonic())
+        """Take in whatever has arrived, without waiting (stray acknowledgements are skipped)."""
+        now = time.monotonic()
+        while self.read_packet(now) is not None:
+            pass
 
     def close(self):
         try:
@@ -465,7 +492,7 @@ def build(ctx):
         if not (isinstance(obj, dict) and type(obj.get("id")) is int and obj.get("kind") in ("simulated", "tcp")):
             raise Error(f"{function}() needs a client from mqtt.connect(...) as its first argument.")
         client = clients.get(obj["id"])
-        if client is None or obj.get("open") is not True:
+        if client is None or client.obj is not obj or obj.get("open") is not True:
             raise Error(f"{function}(): the client is closed. Connect again with mqtt.connect(...).")
         return client
 
@@ -590,6 +617,12 @@ def build(ctx):
             except (OSError, OverflowError, ValueError):
                 raise Error(f"Could not connect to the MQTT broker at {label} (a network error).") from None
             conn = TcpConnection(Error, sock, label, options["keepalive"], options["timeout"], client.deliver)
+            number_id = next_id[0]
+
+            def dead():
+                clients.pop(number_id, None)
+                obj["open"] = False
+            conn.on_dead = dead
             try:
                 conn.send(connect_packet(client_id, options["keepalive"], options["username"], options["password"]))
                 deadline = time.monotonic() + options["timeout"]
@@ -619,10 +652,14 @@ def build(ctx):
         obj = args[0]
         if not (isinstance(obj, dict) and type(obj.get("id")) is int):
             raise Error("mqtt.close() needs a client from mqtt.connect(...) as its first argument.")
-        client = clients.pop(obj["id"], None)
-        if client is not None and client.conn is not None:
+        client = clients.get(obj["id"])
+        if client is None or client.obj is not obj:
+            obj["open"] = False  # closing twice does nothing
+            return None
+        del clients[obj["id"]]
+        if client.conn is not None:
             client.conn.close()
-        obj["open"] = False  # closing twice does nothing
+        obj["open"] = False
         return None
 
     def publish(args):
@@ -712,7 +749,7 @@ def build(ctx):
             deadline = time.monotonic() + seconds
             conn.pump()
             while not client.inbox:
-                if conn.read_packet(deadline) is None and time.monotonic() >= deadline:
+                if conn.read_packet(deadline, until_message=True) is None:
                     break
         return client.inbox.popleft() if client.inbox else None
 

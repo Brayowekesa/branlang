@@ -34,7 +34,7 @@ mem secure = mqtt.connect("192.168.0.20", {"username": "lab", "password": "secre
 | --- | --- | --- |
 | `client_id` | `"branlang-"` and 8 random letters (`"branlang"` on the simulator) | The name the broker knows this client by. Two clients with the same id push each other off the broker. |
 | `username`, `password` | none | For brokers that need a login. A password needs a username too. |
-| `keepalive` | 60 | Seconds; the client sends a small "ping" when it has been quiet for half this time, so the broker knows it is still there. 0 turns it off. |
+| `keepalive` | 60 | Seconds; while an mqtt call runs, the client sends a small "ping" when it has been quiet for half this time, so the broker knows it is still there. A program that makes no mqtt call for 1.5 times this long (a long `wait`, say) is dropped by the broker; raise it or set 0 to turn it off. |
 | `timeout` | 5 | Seconds to wait for the broker to answer a connection, a subscription or a QoS 1 message. |
 | `seed` | 0 | Simulator only: another seed gives other noise on the temperature. |
 

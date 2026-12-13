@@ -1,5 +1,6 @@
 // Tank over MQTT: subscribe to a simulated plant, switch its pump from the level, and chart it.
-// With a real broker, change "sim" to its address, like "192.168.0.20" (and leave out mqtt.step).
+// With a real broker, change "sim" to its address, like "192.168.0.20", and replace mqtt.step(broker)
+// with mqtt.receive(broker, 1), which waits for the next message.
 import "mqtt"
 import "monitor"
 

@@ -241,6 +241,12 @@ try:
     started = time.monotonic()
     call("receive", a, 0.5)
     same("receive waits", 0.4 < time.monotonic() - started < 2, True)
+    # a message that arrives while receive waits ends the wait at once
+    threading.Timer(0.4, lambda: call("publish", b, "lab/late", 1)).start()
+    started = time.monotonic()
+    late = call("receive", a, 5)
+    same("receive returns promptly", (late["topic"] if late else None, time.monotonic() - started < 1.5),
+         ("lab/late", True))
 
     # retained messages
     call("publish", b, "cfg/setpoint", {"value": 75}, {"retain": True, "qos": 1})
@@ -289,7 +295,14 @@ try:
     call("subscribe", c, "x/#")
     error("broker closes", lambda: call("receive", c, 2),
           f"The MQTT broker at {ADDRESS} closed the connection.")
+    same("closed after a lost connection", c["open"], False)
+    error("use after a lost connection", lambda: call("publish", c, "x/1", 1),
+          "mqtt.publish(): the client is closed. Connect again with mqtt.connect(...).")
     call("close", c)
+    d = call("connect", ADDRESS)
+    call("close", {"id": d["id"]})
+    same("a copied id does not close another client", (d["open"], call("subscribe", d, "y/#")), (True, 0))
+    call("close", d)
     BROKER.close_after_subscribe = False
 
     # refused credentials, a silent broker, nothing listening
@@ -306,8 +319,10 @@ try:
     error("refused", lambda: call("connect", f"127.0.0.1:{free}"),
           f"Could not connect to the MQTT broker at 127.0.0.1:{free}: the connection was refused. Check that "
           "the broker is running and that the port is right (MQTT uses 1883).")
-    error("step on tcp", lambda: call("step", call("connect", ADDRESS)),
+    e = call("connect", ADDRESS)
+    error("step on tcp", lambda: call("step", e),
           'mqtt.step() only works on the simulated broker from mqtt.connect("sim"). A real broker runs by itself.')
+    call("close", e)
 finally:
     server.shutdown()
     server.server_close()
