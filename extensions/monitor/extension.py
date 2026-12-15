@@ -303,16 +303,7 @@ def build(ctx):
 
     def sleep_until(target):
         """Wait until time.monotonic() reaches target, while honouring Stop and the safe-mode time limit."""
-        limits = stdlib.limits()
-        while True:
-            check_stop()
-            now = time.monotonic()
-            if now >= target:
-                return
-            if limits is not None and target > limits.deadline:
-                time.sleep(max(0.0, limits.deadline - now))
-                raise stdlib.LimitError(stdlib.time_limit_message(limits.time_limit))
-            time.sleep(min(0.1, target - now))
+        stdlib.sleep_until(target)
 
     def watch(args):
         count("watch", args, 3, 3, "(chart, source, options) takes a chart, a source (a function of t, or an "

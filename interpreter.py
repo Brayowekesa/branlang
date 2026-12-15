@@ -64,7 +64,7 @@ class Interpreter:
         self._interactive_mode = stdin_text is None
         self._stdin_lines = stdin_text.splitlines() if stdin_text is not None else []
         self._stdin_index = 0
-        self._limits = stdlib.limits()  # safe mode (web playground): time limit, else None
+        self._limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
         self._define_builtins()
     def _define_builtins(self):
         call = lambda fn, args: fn(self, args)  # hook for map/filter/reduce and stdlib modules

@@ -95,6 +95,7 @@ def run_single_test(test_name, engine='vm', test_dir=TEST_DIR, cwd=ROOT_DIR):
 #   check_language_examples.py  every example in docs/LANGUAGE.md runs on both engines
 #   check_extensions.py         extensions.py (manifests, search order, safe mode) and branpkg.py
 #   check_live_run.py           the web IDE's live run (/run_live): streaming, Stop, safe-mode limits
+#   check_server_limits.py      shared-server limits: plot size, slow readers, Stop in full mode, Host/Origin
 CHECKS = [
     ("check_reference.py", "reference/coverage check"),
     ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
@@ -103,6 +104,7 @@ CHECKS = [
     ("check_web_guard.py", "web IDE limits check"),
     ("check_extensions.py", "extension system and branpkg check"),
     ("check_live_run.py", "web IDE live run check"),
+    ("check_server_limits.py", "web IDE server limits check"),
 ]
 
 def run_check(script, description):

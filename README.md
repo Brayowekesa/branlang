@@ -151,7 +151,8 @@ command line. Whenever the IDE could be reached by other people (`BRANLANG_HOST`
 `0.0.0.0`, or the app served by `flask run`, gunicorn or another server) it switches to **safe mode**: each program
 runs in a separate, limited process; `read_file`, `write_file` and importing `.bl` files give a catchable error;
 `plot.save` shows the chart instead of writing a file; and a program is stopped after 5 seconds, 512 MB of memory
-or 100,000 characters of output (the rest is cut off with a note). `BRANLANG_SAFE_MODE=1` or `0` forces it on or off;
+or 100,000 characters of output (the rest is cut off with a note). Plots are shown until they add up to
+2,000,000 characters of drawing (`BRANLANG_PLOT_LIMIT`); later plots are left out with a note. `BRANLANG_SAFE_MODE=1` or `0` forces it on or off;
 `BRANLANG_TIME_LIMIT`, `BRANLANG_MEMORY_LIMIT_MB` and `BRANLANG_OUTPUT_LIMIT` change the limits; `BRANLANG_PORT`
 sets the port. The Flask debugger is off unless `FLASK_DEBUG=1`, and never runs on an address other than localhost.
 Safe mode also limits how many programs run at once and how many runs one visitor can start per minute,
@@ -159,13 +160,19 @@ and turns AI autocomplete off (it would spend your Gemini quota) unless `BRANLAN
 To host the IDE for other people, follow [DEPLOY.md](DEPLOY.md): a ready Docker image runs it in safe mode as a
 user with no rights.
 
+On your own computer (full mode) the IDE answers only its own page at `http://127.0.0.1:5000` or
+`http://localhost:5000`. Requests for any other host name, or sent by another web page, are refused, so a web site
+you visit cannot use the IDE to read or change your files. Other computers are refused too. To open it under
+another name, list that name in `BRANLANG_ALLOWED_HOSTS` (comma-separated). To let other computers in anyway, set
+`BRANLANG_ALLOW_REMOTE=1` (they can then read and change your files too).
+
 ### Using the IDE
 
 *   **Run:** press **▶ RUN**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) from anywhere on the page.
     Text in the STDIN box is fed to `ask()` calls, one line each. Output appears while the program runs.
 *   **■ Stop:** stops a running program (or press **Esc**). In safe mode it stops any program at once; on your own
-    computer (full mode) it stops programs that use the `monitor` extension, and any other program simply runs to
-    its end in the background.
+    computer (full mode) it stops it at its next loop step or function call. Only one single, very long calculation
+    (like `10 ** 10 ** 9`) runs to its end in the background first.
 *   **Live charts:** charts made with the `monitor` extension draw themselves while the program runs, with alarm
     limits as dashed red lines and the newest values underneath (red while past a limit). Try the
     **Live tank monitor** example. Each live chart has a **Download PNG** button.

@@ -4,6 +4,10 @@
 #
 #   RunSlots      at most N programs run at the same time; the rest wait a little, then get "busy"
 #   RateLimiter   at most N requests per minute from one visitor (token bucket per IP address)
+#   OpenRequests  at most N requests open at the same time per visitor, and M in all
+#   visitor_key   the key that tells visitors apart (an IPv4 address, or an IPv6 /64 network)
+#   Once          wraps a function so that only its first call runs (giving back a run slot exactly once)
+import ipaddress
 import threading
 import time
 
@@ -56,3 +60,69 @@ class RateLimiter:
                 if t + (now - last) * self.rate >= self.burst]
         for key in full:
             del self._buckets[key]
+
+
+class OpenRequests:
+    """At most `per_key` requests open at the same time per key (a visitor), and at most `total` in all."""
+
+    def __init__(self, per_key, total=None):
+        self.per_key = max(1, int(per_key))
+        self.total = None if total is None else max(1, int(total))
+        self._open = {}
+        self._count = 0
+        self._lock = threading.Lock()
+
+    def acquire(self, key):
+        """True when one more request may open; otherwise "visitor" (this visitor has too many open) or
+        "total" (too many in all). Call release(key) after a True."""
+        with self._lock:
+            count = self._open.get(key, 0)
+            if count >= self.per_key:
+                return "visitor"
+            if self.total is not None and self._count >= self.total:
+                return "total"
+            self._open[key] = count + 1
+            self._count += 1
+            return True
+
+    def release(self, key):
+        with self._lock:
+            count = self._open.get(key, 0) - 1
+            if count < 0:
+                return
+            self._count -= 1
+            if count > 0:
+                self._open[key] = count
+            else:
+                self._open.pop(key, None)
+
+
+def visitor_key(address):
+    """How visitors are told apart: the IPv4 address, or the /64 network of an IPv6 address (one person
+    usually has a whole /64, so single IPv6 addresses would let them be any number of visitors)."""
+    if not address:
+        return "unknown"
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 6:
+        mapped = ip.ipv4_mapped
+        if mapped is not None:
+            return str(mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
+
+
+class Once:
+    """Wraps fn so that only the first call runs it; later calls do nothing. Thread-safe."""
+
+    def __init__(self, fn):
+        self._fn = fn
+        self._lock = threading.Lock()
+
+    def __call__(self):
+        with self._lock:
+            fn, self._fn = self._fn, None
+        if fn is not None:
+            fn()

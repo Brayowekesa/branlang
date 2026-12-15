@@ -215,7 +215,7 @@ class VM:
         self.const_globals = set()
         self.input = input_state or InputState(stdin_text)
         self.module_cache = module_cache if module_cache is not None else {}
-        self.limits = stdlib.limits()  # safe mode (web playground): time limit, else None
+        self.limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
         for name, fn in BUILTINS.items():
             self.globals[name] = NativeFunction(name, fn)
             self.const_globals.add(name)

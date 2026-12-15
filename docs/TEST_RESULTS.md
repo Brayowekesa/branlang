@@ -34,8 +34,9 @@ The tracked files were unchanged after each run.
 
 **Not covered:** Windows and macOS (CI runs Linux only); the IDE's Stop button pressed in a real browser
 (the Stop path is covered by `check_live_run.py`); and the `/complete` autocomplete route (it needs a Gemini
-API key). In full mode, Stop only ends programs that call `monitor.add` or `monitor.watch`; this is known and
-described in the v0.5.0 changelog.
+API key). In v0.5.0, full-mode Stop only ended programs that call `monitor.add` or `monitor.watch`; this is fixed
+after v0.5.0 (see the changelog, "Unreleased"), together with three other shared-server problems, and covered by
+`tests/check_server_limits.py`.
 
 The same checks, apart from the live-run rows, run automatically on every push and pull request
 (`.github/workflows/tests.yml`, Python 3.11–3.13); `check_live_run.py` runs there as part of `run_tests.py`.
