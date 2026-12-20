@@ -4,11 +4,15 @@
 # checks what is in it, installs it into a fresh virtual environment in a temporary folder (offline:
 # --no-index --no-deps), and runs the installed `branlang` and `branpkg` commands there, away from the
 # checkout: --version, a program on both engines (a stdlib module and a bundled extension), the REPL,
-# `branpkg list`, `branpkg new` + `branpkg test`, and `branlang-ide` without the [ide] extra.
+# `branpkg list`, `branpkg new` + `branpkg test`, `branpkg test daq` (writes nothing into the install),
+# and `branlang-ide` without the [ide] extra.
 #
 # Building needs setuptools in the Python that runs the tests (CI installs it). If that Python cannot
-# build even a one-file project, the check prints SKIPPED and passes. BRANLANG_BUILD_PYTHON can name
-# another Python to build with. Run: python tests/check_packaging.py   (exit code 0 = passed or skipped)
+# build even a one-file project, or no virtual environment can be made, the check prints SKIPPED and
+# passes - unless CI or BRANLANG_REQUIRE_PACKAGING=1 is set (the GitHub workflow sets it): then a skip is
+# a failure. BRANLANG_BUILD_PYTHON can name another Python to build with.
+# Run: python tests/check_packaging.py   (exit code 0 = passed or skipped)
+import fnmatch
 import os
 import shutil
 import subprocess
@@ -38,9 +42,48 @@ def run(cmd, cwd, env=None, stdin=""):
                           text=True, encoding="utf-8", timeout=TIMEOUT)
 
 
+REQUIRED = os.environ.get("BRANLANG_REQUIRE_PACKAGING") == "1" or os.environ.get("CI", "").lower() in ("1", "true")
+
+
 def skip(reason):
+    if REQUIRED:
+        print(f"check_packaging.py: FAILED: the check could not run ({reason}), and CI or "
+              "BRANLANG_REQUIRE_PACKAGING=1 says it must")
+        sys.exit(1)
     print(f"check_packaging.py: SKIPPED ({reason})")
     sys.exit(0)
+
+
+def bundled_extension_files():
+    """Every file of the bundled extensions that the wheel must carry, relative to extensions/: all files
+    git tracks (or, without git, all files not matched by an extension's .gitignore), minus __pycache__,
+    .gitignore and the checkout-only tests/check_*.py scripts."""
+    try:
+        r = subprocess.run(["git", "ls-files", "-z", "extensions"], cwd=ROOT, capture_output=True)
+    except OSError:
+        r = None
+    if r is not None and r.returncode == 0 and r.stdout:
+        files = [Path(p).relative_to("extensions").as_posix() for p in r.stdout.decode().split("\0") if p]
+    else:
+        files = []
+        for folder in extensions._candidate_folders(ROOT / "extensions"):
+            ignore = folder / ".gitignore"
+            patterns = [p.strip().lstrip("/") for p in ignore.read_text().splitlines()
+                        if p.strip() and not p.startswith("#")] if ignore.is_file() else []
+            for path in folder.rglob("*"):
+                inner = path.relative_to(folder).as_posix()
+                if path.is_file() and not any(fnmatch.fnmatch(inner, p) or fnmatch.fnmatch(path.name, p)
+                                              for p in patterns):
+                    files.append(path.relative_to(ROOT / "extensions").as_posix())
+    keep = []
+    for name in files:
+        parts = name.split("/")
+        if parts[0].startswith(("_", ".")) or "__pycache__" in parts or parts[-1] == ".gitignore":
+            continue
+        if len(parts) == 3 and parts[1] == "tests" and fnmatch.fnmatch(parts[2], "check_*.py"):
+            continue
+        keep.append(name)
+    return sorted(keep)
 
 
 def build_wheel(project, out):
@@ -73,10 +116,16 @@ def check_wheel_contents(wheel):
     for module in sorted(ROOT.glob("*.py")) + sorted((ROOT / "stdlib").glob("*.py")):
         name = module.relative_to(ROOT).as_posix()
         check(name in names, f"the wheel is missing {name}: add it to py-modules in pyproject.toml")
-    for folder in extensions._candidate_folders(ROOT / "extensions"):
-        for file in ("extension.json", "extension.py"):
-            check(f"branlang_data/extensions/{folder.name}/{file}" in names,
-                  f"the wheel is missing the bundled extension file {folder.name}/{file}")
+    # Every bundled extension file, so a new data file or subfolder is not silently dropped by the
+    # package-data globs in pyproject.toml.
+    expected = bundled_extension_files()
+    check(any(name.endswith("/extension.json") for name in expected), "no bundled extension files were found")
+    for name in expected:
+        check(f"branlang_data/extensions/{name}" in names,
+              f"the wheel is missing extensions/{name}: add a matching pattern to package-data in pyproject.toml")
+    shipped = sorted(n[len("branlang_data/extensions/"):] for n in names if n.startswith("branlang_data/extensions/"))
+    extra = [n for n in shipped if n not in expected]
+    check(not extra, f"the wheel has extension files that are not in the repository: {extra}")
     entry_points = next((n for n in names if n.endswith(".dist-info/entry_points.txt")), None)
     text = zipfile.ZipFile(wheel).read(entry_points).decode() if entry_points else ""
     for script in ("branlang = branlang:main", "branpkg = branpkg:main", "branlang-ide = branlang:ide_main"):
@@ -113,6 +162,7 @@ def check_installed(venv, work):
     r = run([python, "-c", "import extensions, branlang; print(extensions.BUNDLED_DIR); print(branlang.__file__)"],
             work, env)
     check(r.returncode == 0, f"the installed modules do not import:\n{r.stderr}")
+    bundled = None
     if r.returncode == 0:
         bundled, module = r.stdout.splitlines()[:2]
         check(Path(bundled).resolve().is_relative_to(venv.resolve()) and bundled.endswith(
@@ -139,6 +189,8 @@ def check_installed(venv, work):
           f"branpkg list gave: {r.stdout!r} {r.stderr!r}")
 
     r = run([branpkg, "new", "demo_gauge", "--dir", work], work, env)
+    check("branpkg test" in r.stdout and "python branpkg.py" not in r.stdout and "github.com" in r.stdout,
+          f"branpkg new should name the installed command and the online guide: {r.stdout!r}")
     check(r.returncode == 0 and (work / "demo_gauge" / "extension.json").is_file()
           and (work / "demo_gauge" / "tests" / "demo_gauge.bl").is_file(),
           f"branpkg new did not copy the template: {r.stdout!r} {r.stderr!r}")
@@ -152,8 +204,23 @@ def check_installed(venv, work):
         r = run([branlang, "uses_demo.bl"], work, env)
         check(r.returncode == 0, f"an installed user extension does not load: {r.stdout!r} {r.stderr!r}")
 
-    r = run([branpkg, "test", "control"], work, env)
-    check(r.returncode == 0 and "control:" in r.stdout, f"branpkg test control (bundled) failed:\n{r.stdout[-1500:]}{r.stderr}")
+    # A bundled extension's tests run in a copy: daq's tests write CSV files, which must not land in the install.
+    installed_daq = Path(bundled) / "daq" if bundled else None
+    check(installed_daq is not None and installed_daq.is_dir(), f"the installed daq extension is missing: {installed_daq}")
+    listing = lambda: sorted(p for p in installed_daq.rglob("*") if "__pycache__" not in p.parts) if installed_daq else []
+    before = listing()
+    r = run([branpkg, "test", "daq"], work, env)
+    check(r.returncode == 0 and "daq:" in r.stdout, f"branpkg test daq (bundled) failed:\n{r.stdout[-1500:]}{r.stderr}")
+    after = listing()
+    check(before == after, f"branpkg test daq wrote into the install: {[str(p) for p in after if p not in before]}")
+    check(not list(work.glob("_daq_*")), "branpkg test daq wrote files into the current folder")
+
+    # Messages name the installed commands, not the checkout scripts.
+    r = run([branlang, "one.bl", "two.bl"], work, env)
+    check(r.returncode == 1 and r.stdout.startswith("Usage: branlang [--vm") and "python branlang.py" not in r.stdout,
+          f"branlang usage text gave: {r.stdout!r}")
+    r = run([branpkg, "--help"], work, env)
+    check("  branpkg install" in r.stdout and "python branpkg.py" not in r.stdout, f"branpkg --help gave: {r.stdout!r}")
 
     r = run([python, "-c", "import flask"], work, env)
     if r.returncode != 0:  # the [ide] extra is not installed (the normal case here: --no-deps)

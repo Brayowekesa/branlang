@@ -3,8 +3,10 @@
 #
 # The source files stay where they are in the repository (top-level modules plus stdlib/). The bundled
 # extensions, the web IDE's page and the examples are shipped as data in a `branlang_data/` folder next
-# to the modules, so they never clash with other packages' files; `extensions.data_dir()` finds them both
-# there (installed) and at the top of a checkout. tests/check_packaging.py builds and installs the wheel.
+# to the modules, so they cannot clash with other packages' top-level folders; `extensions.data_dir()` finds
+# them both there (installed) and at the top of a checkout. The modules themselves are installed as
+# top-level modules with generic names (app, common, lexer, vm, stdlib, ...), which can clash with other
+# packages: install into a virtual environment or with pipx (README.md, "Install"). tests/check_packaging.py builds and installs the wheel.
 [build-system]
 requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"

@@ -118,9 +118,10 @@ def run_check(script, description):
         capture_output=True, text=True, encoding='utf-8', cwd=ROOT_DIR, env=env, input="",
     )
     if result.returncode == 0:
-        if "SKIPPED" in result.stdout:  # e.g. check_packaging.py without setuptools: say so, it still passes
-            return True, "PASSED (" + result.stdout.strip().splitlines()[-1] + ")"
-        return True, "PASSED"
+        # A check that cannot run here prints "<script name>: SKIPPED (reason)" and passes: show that line.
+        marker = Path(script).name + ": SKIPPED"
+        skipped = [line for line in result.stdout.splitlines() if line.startswith(marker)]
+        return True, f"PASSED ({skipped[0]})" if skipped else "PASSED"
     return False, f"FAILED: {description}.\n" + result.stdout + result.stderr
 
 

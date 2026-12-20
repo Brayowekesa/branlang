@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+env:
+  # tests/check_packaging.py must really build and install the package here, never skip
+  BRANLANG_REQUIRE_PACKAGING: "1"
+
 jobs:
   test:
     runs-on: ubuntu-latest

@@ -3,9 +3,11 @@ import io, contextlib, ipaddress, json, os, socket, threading, time
 from urllib.parse import urlsplit
 import requests
 from dotenv import load_dotenv
+from extensions import INSTALLED
 
-# Load .env
-load_dotenv()
+# Load .env. A pip-installed BranLang (branlang-ide) reads it from the current folder only, never from a
+# folder above site-packages; a checkout keeps python-dotenv's own search.
+load_dotenv(os.path.join(os.getcwd(), '.env') if INSTALLED else None)
 
 # Use centralized runner from branlang.py
 from branlang import run

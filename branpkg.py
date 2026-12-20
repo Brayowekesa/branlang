@@ -28,23 +28,24 @@ ROOT = Path(__file__).resolve().parent
 TEMPLATE = extensions.BUNDLED_DIR / "sensor"   # `branpkg new` copies this extension
 TEMPLATE_NAME = "sensor"
 SKIP_NAMES = {".git", "__pycache__", ".DS_Store"}
+PROG = extensions.BRANPKG   # "python branpkg.py" in a checkout, "branpkg" when installed with pip
 
 USAGE = """\
 branpkg - install and manage BranLang extensions and .bl libraries.
 
 Usage:
-  python branpkg.py install <folder | git URL | file.bl> [--force]
+  {prog} install <folder | git URL | file.bl> [--force]
         Install an extension from a folder or a git repository (https:// or git@),
         or a .bl library file. --force replaces one that is already installed.
-  python branpkg.py list
+  {prog} list
         Show the bundled and installed extensions and libraries.
-  python branpkg.py info <name>
+  {prog} info <name>
         Show an extension's details and the functions it adds.
-  python branpkg.py remove <name | file.bl>
+  {prog} remove <name | file.bl>
         Remove an installed extension or library (bundled ones cannot be removed).
-  python branpkg.py new <name> [--dir PATH]
+  {prog} new <name> [--dir PATH]
         Create a new extension from the template, in PATH/<name> (default: ./<name>).
-  python branpkg.py test <folder | name>
+  {prog} test <folder | name>
         Run an extension's tests on both engines, and its examples.
 
 Extensions and libraries are installed in: {home}
@@ -142,7 +143,7 @@ def cmd_install(args):
     force = "--force" in args
     args = [a for a in args if a != "--force"]
     if len(args) != 1:
-        raise Failure("Usage: python branpkg.py install <folder | git URL | file.bl> [--force]")
+        raise Failure(f"Usage: {PROG} install <folder | git URL | file.bl> [--force]")
     source = args[0]
     if is_git_url(source):
         install_git(source, force)
@@ -168,7 +169,7 @@ def describe_line(info):
 
 def cmd_list(args):
     if args:
-        raise Failure("Usage: python branpkg.py list")
+        raise Failure(f"Usage: {PROG} list")
     found = extensions.list_extensions(include_user=True)
     for source, title in (("bundled", "Bundled extensions"), ("user", "Installed extensions")):
         group = [info for info in found if info["source"] == source]
@@ -182,10 +183,10 @@ def cmd_list(args):
 
 def cmd_info(args):
     if len(args) != 1:
-        raise Failure("Usage: python branpkg.py info <name>")
+        raise Failure(f"Usage: {PROG} info <name>")
     info = extensions.find_extension(args[0], include_user=True)
     if info is None:
-        raise Failure(f"There is no extension called '{args[0]}'. See them all with: python branpkg.py list")
+        raise Failure(f"There is no extension called '{args[0]}'. See them all with: {PROG} list")
     if "error" in info:
         raise Failure(info["error"])
     say(f"{info['name']} {info['version']} ({info['source']})")
@@ -205,7 +206,7 @@ def cmd_info(args):
 
 def cmd_remove(args):
     if len(args) != 1:
-        raise Failure("Usage: python branpkg.py remove <name | file.bl>")
+        raise Failure(f"Usage: {PROG} remove <name | file.bl>")
     name = args[0]
     if name.endswith(".bl"):
         target = extensions.user_libs_dir() / Path(name).name
@@ -255,7 +256,7 @@ def cmd_new(args):
         folder = args[at + 1]
         args = args[:at] + args[at + 2:]
     if len(args) != 1:
-        raise Failure("Usage: python branpkg.py new <name> [--dir PATH]")
+        raise Failure(f"Usage: {PROG} new <name> [--dir PATH]")
     name = args[0]
     reason = extensions.name_problem(name)
     if reason:
@@ -278,9 +279,9 @@ def cmd_new(args):
     say("Next steps:")
     say(f"  1. Edit {target / extensions.MANIFEST} (description, capabilities, reference)")
     say(f"     and {target / extensions.ENTRY} (build(ctx) returns the members).")
-    say(f"  2. Run its tests on both engines:  python branpkg.py test {target}")
-    say(f"  3. Install it for your programs:   python branpkg.py install {target}")
-    say("See docs/EXTENSIONS.md for the details.")
+    say(f"  2. Run its tests on both engines:  {PROG} test {target}")
+    say(f"  3. Install it for your programs:   {PROG} install {target}")
+    say(f"See {extensions.EXTENSIONS_GUIDE} for the details.")
 
 
 # ---- test ---------------------------------------------------------------------
@@ -295,7 +296,7 @@ def resolve_folder(text):
 
 def cmd_test(args):
     if len(args) != 1:
-        raise Failure("Usage: python branpkg.py test <folder | name>")
+        raise Failure(f"Usage: {PROG} test <folder | name>")
     folder = resolve_folder(args[0])
     try:
         manifest = extensions.read_manifest(folder)
@@ -313,6 +314,11 @@ def cmd_test(args):
                 raise Failure(f"'{name}' is the name of an extension that comes with BranLang.")
             copy_package(folder, Path(home) / "extensions" / name)
             os.environ["BRANLANG_HOME"] = home
+        elif extensions.INSTALLED:
+            # A pip-installed BranLang: the tests run in a copy, so files they write (e.g. daq's CSV files)
+            # never land in site-packages. The bundled extension itself is still the one imported.
+            folder = Path(home) / "test_run" / name
+            copy_package(extensions.BUNDLED_DIR / name, folder)
         try:
             return run_extension_tests(run_tests, folder, name)
         finally:
@@ -359,14 +365,14 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help", "help"):
-        say(USAGE.format(home=extensions.user_home()))
+        say(USAGE.format(home=extensions.user_home(), prog=PROG))
         return 0
     command, args = argv[0], argv[1:]
     if "--help" in args or "-h" in args:
-        say(USAGE.format(home=extensions.user_home()))
+        say(USAGE.format(home=extensions.user_home(), prog=PROG))
         return 0
     if command not in COMMANDS:
-        say(f"Unknown command '{command}'. Commands: " + ", ".join(COMMANDS) + ". See: python branpkg.py --help")
+        say(f"Unknown command '{command}'. Commands: " + ", ".join(COMMANDS) + f". See: {PROG} --help")
         return 1
     try:
         return COMMANDS[command](args) or 0

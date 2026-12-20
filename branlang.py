@@ -65,8 +65,10 @@ def main(argv=None):
         repl.main(engine or DEFAULT_ENGINE)  # no file: interactive prompt
         sys.exit(0)
     if len(args) != 1:
-        print("Usage: python branlang.py [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)\n"
-              "       python branlang.py --version")
+        from extensions import INSTALLED
+        prog = "branlang" if INSTALLED else "python branlang.py"
+        print(f"Usage: {prog} [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)\n"
+              f"       {prog} --version")
         sys.exit(1)
     filename = args[0]
     stdin_text = None
@@ -92,8 +94,7 @@ def ide_main():
         print(f"The BranLang web IDE needs the Python package '{e.name}'. Install the IDE extras with:\n"
               '    pip install "branlang[ide]"', file=sys.stderr)
         sys.exit(1)
-    dotenv.load_dotenv(os.path.join(os.getcwd(), '.env'))  # GOOGLE_API_KEY etc. from the current folder
-    import app
+    import app  # an installed app.py reads .env (GOOGLE_API_KEY) from the current folder only
     app.main()
 
 

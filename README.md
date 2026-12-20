@@ -80,7 +80,11 @@ pip install .                 # from a checkout of this repository
 pip install ".[ide]"          # the same, plus Flask etc. for the web IDE
 ```
 `branlang` is not on PyPI yet; once it is, `pip install branlang` (or `pip install "branlang[ide]"`) will do the same.
-Installing into a virtual environment (`python -m venv .venv`) or with `pipx install .` keeps it apart from other Python tools.
+
+**Use a virtual environment or pipx.** BranLang's modules are installed as top-level Python modules with
+generic names (`app`, `common`, `version`, `lexer`, `vm`, `stdlib`, `extensions`, `run_tests`, ...). In a shared
+Python installation they can clash with other packages that use the same names, so install it into a virtual
+environment (`python -m venv .venv`, then activate it) or with `pipx install .`.
 
 The install adds these commands:
 
