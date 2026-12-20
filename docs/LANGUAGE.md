@@ -1571,7 +1571,7 @@ A bundled extension; load with `import "plc"`. A Siemens S7 PLC client (S7comm o
 
 | Use | What it does | Other names |
 | --- | --- | --- |
-| `plc.connect(target, options)` | Connect to a PLC: "sim" (the simulated PLC and tank), or an IP address like "192.168.0.1" (or "host:port", port 102 by default). options is optional: {"rack": 0, "slot": 1, "timeout": 2}; S7-1200/1500 use rack 0, slot 1 and need PUT/GET access, S7-300 uses slot 2. Gives a device object. |  |
+| `plc.connect(target, options)` | Connect to a PLC: "sim" (the simulated PLC and tank), or an IP address like "192.168.0.1" (or "host:port", port 102 by default). options is optional: {"rack": 0, "slot": 1, "timeout": 2} (the longest one request may take; after a timeout the device is closed); S7-1200/1500 use rack 0, slot 1 and need PUT/GET access, S7-300 uses slot 2. Gives a device object. |  |
 | `plc.close(device)` | Close the connection. Using the device afterwards is an error; closing twice does nothing. | `plc.disconnect(device)` |
 | `plc.read(device, address, type)` | Read one value by its Siemens address, like plc.read(cpu, "DB1.DBD12", "real"). Types: "bool", "byte", "int", "word", "dint", "dword", "real"; bit addresses ("M0.1") are bool and byte addresses ("MB0") are byte unless you say otherwise. address can also be a tag. |  |
 | `plc.write(device, address, value, type)` | Write one value, like plc.write(cpu, "DB1.DBD0", 75.5, "real") or plc.write(cpu, "M0.0", true); bits are written alone, the bits next to them do not change. address can also be a tag. |  |
@@ -1580,7 +1580,7 @@ A bundled extension; load with `import "plc"`. A Siemens S7 PLC client (S7comm o
 | `plc.tag(name, address, type)` | A named value in the PLC, like plc.tag("level", "DB1.DBD12", "real"); use it with plc.read, plc.write, plc.read_tags and plc.write_tags. |  |
 | `plc.read_tags(device, tags)` | Read an array of tags together (few requests); gives an object of values by tag name, like {"level": 40.0, "pump": false}. |  |
 | `plc.write_tags(device, tags, values)` | Write several tags together: values is an object by tag name, like plc.write_tags(cpu, tags, {"setpoint": 75, "auto": true}). |  |
-| `plc.step(device, seconds)` | Simulated PLC only: run the simulated PLC and tank for some seconds (default 1, in steps of 0.1 s, one scan cycle each); gives the simulated time in seconds. |  |
+| `plc.step(device, seconds)` | Simulated PLC only: run the simulated PLC and tank for some seconds (default 1; one scan cycle every 0.1 s, other times rounded to the nearest cycle); gives the simulated time in seconds. |  |
 
 ### sensor (extension)
 

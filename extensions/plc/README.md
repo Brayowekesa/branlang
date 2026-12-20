@@ -97,7 +97,16 @@ A target can be `"host"`, `"host:port"` (port 102 by default) or `"s7://host:por
 you can look at: `show(cpu)` prints its kind, target, rack, slot, the PDU size the PLC agreed to (the biggest
 message it takes: 240 bytes on many CPUs, 480 or 960 on newer ones) and whether it is open. Longer reads and
 writes are split into several requests by themselves. Call `plc.close(cpu)` (also `plc.disconnect`) when you
-are done.
+are done. BranLang has no hook at the end of a program to close connections for you: they close when the
+program's process ends (the command line) or when Python frees them, so in the REPL and the web IDE close each
+device yourself.
+
+`timeout` is the longest one request may take, from sending it to the end of the answer: a PLC that answers
+too slowly, a byte at a time, or with endless pieces of an answer cannot make the program wait longer, and the
+web IDE's Stop button ends the wait at once. When a request gets no proper answer (a timeout, a lost
+connection, an answer that does not follow the protocol), the connection is out of step, so the extension
+closes it and the device's `open` becomes false; the error ends with "connect again with plc.connect(...)".
+Errors the PLC answers with properly, such as "address out of range", keep the connection open.
 
 **Connecting to a real S7-1200 or S7-1500.** These CPUs only answer S7comm requests when you allow it in TIA
 Portal, and only for data blocks with fixed addresses:
@@ -129,7 +138,8 @@ The PLC at 192.168.0.1:102 did not answer within 2 seconds.
 `plc.connect("sim")` is a simulated S7-1200 (rack 0, slot 1, PDU size 480) running a program that controls a
 1000 L water tank with an inlet valve, an outlet pump and a heater. It answers the same S7 messages as a real
 PLC. Time only moves when you call `plc.step(cpu, seconds)` (one second by default); the PLC scans its program
-every 0.1 s, so `plc.step(cpu, 0.5)` runs five scan cycles. The same program always prints the same values.
+every 0.1 s, so `plc.step(cpu, 0.5)` runs five scan cycles; other times are rounded to the nearest cycle,
+halves up (`plc.step(cpu, 0.25)` runs three, `plc.step(cpu, 0.04)` none). The same program always prints the same values.
 
 | Address | Type | Meaning |
 | --- | --- | --- |

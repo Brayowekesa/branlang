@@ -28,12 +28,18 @@ import math
 import re
 import socket
 import struct
+import time
 
+import stdlib
 from common import BranError
 
 DEFAULT_PORT = 102
 PDU_REQUEST = 480        # the PDU size asked for in Setup Communication (the PLC may give less)
 MAX_ITEMS = 20           # the most items one Read Var / Write Var request may carry
+MAX_FRAGMENTS = 64       # the most COTP Data packets one answer may come in
+MAX_STALE = 16           # the most late answers to earlier requests skipped while waiting for one answer
+WRITE_MARGIN = 35        # bytes of a PDU kept free in raw writes, like snap7
+RECONNECT = " The connection was closed; connect again with plc.connect(...)."
 LOCAL_TSAP = 0x0100      # a PG connection, like other S7comm clients
 
 # S7 areas
@@ -435,18 +441,34 @@ class SimTransport:
 
 
 class TcpTransport:
+    """S7 PDUs over ISO-on-TCP. Every request has one deadline (now + timeout) for its whole answer, so a
+    device that answers slowly, a byte at a time or with endless fragments or old answers cannot hang the
+    program; the wait also ends when the person presses Stop in the web IDE."""
+    POLL = 0.2  # seconds between checks of the Stop button while waiting
+
     def __init__(self, sock, label, timeout):
         self.sock, self.where, self.timeout = sock, label, timeout
         self.refused = None  # while connecting: the message for a PLC that closes the connection
 
+    def deadline(self):
+        return time.monotonic() + self.timeout
 
-    def receive(self, Error, size):
+    def timed_out(self, Error):
+        return Error(f"The PLC at {self.where} did not answer within {plural_seconds(self.timeout)}.")
+
+    def receive(self, Error, size, deadline):
         data = b""
         while len(data) < size:
+            if stdlib.stop_requested():
+                raise stdlib.LimitError(stdlib.STOPPED_MESSAGE)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise self.timed_out(Error)
             try:
+                self.sock.settimeout(min(remaining, self.POLL))
                 part = self.sock.recv(size - len(data))
             except socket.timeout:
-                raise Error(f"The PLC at {self.where} did not answer within {plural_seconds(self.timeout)}.") from None
+                continue
             except OSError:
                 raise Error(self.refused or f"The connection to the PLC at {self.where} was lost.") from None
             if not part:
@@ -458,44 +480,50 @@ class TcpTransport:
         return Error(f"The device at {self.where} did not answer with S7 over ISO-on-TCP. "
                      "Is it a Siemens S7 PLC, and is the port right (102)?")
 
-    def receive_packet(self, Error):
+    def receive_packet(self, Error, deadline):
         """One TPKT packet's COTP part."""
-        version, _, length = struct.unpack(">BBH", self.receive(Error, 4))
+        version, _, length = struct.unpack(">BBH", self.receive(Error, 4, deadline))
         if version != 3 or length < 7:
             raise self.not_s7(Error)
-        cotp = self.receive(Error, length - 4)
+        cotp = self.receive(Error, length - 4, deadline)
         if cotp[0] + 1 > len(cotp):
             raise self.not_s7(Error)
         return cotp
 
-    def receive_pdu(self, Error):
-        """One S7 PDU, joined from COTP Data packets until the last one."""
+    def receive_pdu(self, Error, deadline):
+        """One S7 PDU, joined from COTP Data packets until the last one (at most MAX_FRAGMENTS)."""
         pdu = b""
-        while True:
-            cotp = self.receive_packet(Error)
+        for _ in range(MAX_FRAGMENTS):
+            cotp = self.receive_packet(Error, deadline)
             if cotp[1] != 0xF0 or cotp[0] < 2:
                 raise self.not_s7(Error)
             pdu += cotp[cotp[0] + 1:]
             if cotp[2] & 0x80:
                 return pdu
             if len(pdu) > 65536:
-                raise self.not_s7(Error)
+                break
+        raise Error(f"The PLC at {self.where} sent an answer in too many pieces, so it was ignored.")
 
     def send(self, Error, packet):
         try:
+            self.sock.settimeout(self.timeout)
             self.sock.sendall(packet)
+        except socket.timeout:
+            raise self.timed_out(Error) from None
         except OSError:
             raise Error(f"The connection to the PLC at {self.where} was lost.") from None
 
     def request(self, Error, pdu, ref):
+        deadline = self.deadline()
         self.send(Error, cotp_data(pdu))
-        while True:
-            answer = self.receive_pdu(Error)
+        for _ in range(MAX_STALE + 1):
+            answer = self.receive_pdu(Error, deadline)
             if len(answer) >= 6 and answer[0] == 0x32:
                 answer_ref = struct.unpack(">H", answer[4:6])[0]
                 if answer_ref != ref and 0 < (ref - answer_ref) & 0xFFFF < 256:
                     continue  # a late answer to an earlier request that timed out: skip it
             return answer
+        raise Error(f"The PLC at {self.where} kept sending answers to earlier requests, so they were ignored.")
 
     def close(self):
         try:
@@ -543,25 +571,39 @@ def build(ctx):
     class Connection:
         def __init__(self, transport, pdu_size):
             self.transport, self.pdu_size, self.ref = transport, pdu_size, 0
+            self.device = None  # the BranLang device object, once connected
+
+        def fail(self, message):
+            """The connection is out of step (no answer, or a broken one): close it, so a late answer can
+            never be taken for the answer to a later request, and say so."""
+            self.transport.close()
+            if self.device is not None:
+                devices.pop(self.device["id"], None)
+                self.device["open"] = False
+                message += RECONNECT
+            return Error(message)
 
         def job(self, params, data=b""):
             """Send one job; gives the answer's (params, data), or raises the PLC's error in plain English."""
             self.ref = self.ref % 65535 + 1
-            answer = self.transport.request(Error, s7_job(self.ref, params, data), self.ref)
+            try:
+                answer = self.transport.request(Error, s7_job(self.ref, params, data), self.ref)
+            except Error as e:
+                raise self.fail(str(e)) from None
             if len(answer) < 12 or answer[0] != 0x32 or answer[1] not in (2, 3):
-                raise Error("The PLC sent an answer that does not follow the S7 protocol.")
+                raise self.fail("The PLC sent an answer that does not follow the S7 protocol.")
             _, _, _, ref, plen, dlen, error_class, error_code = struct.unpack(">BBHHHHBB", answer[:12])
             if ref != self.ref:
-                raise Error(f"The PLC answered with the wrong PDU reference ({ref} instead of {self.ref}), "
-                            "so the answer was ignored.")
+                raise self.fail(f"The PLC answered with the wrong PDU reference ({ref} instead of {self.ref}), "
+                                "so the answer was ignored.")
+            if len(answer) != 12 + plen + dlen:
+                raise self.fail("The PLC sent an answer that does not follow the S7 protocol (wrong length).")
             if error_class or error_code:
                 raise Error(header_error_message(error_class, error_code))
-            if len(answer) != 12 + plen + dlen:
-                raise Error("The PLC sent an answer that does not follow the S7 protocol (wrong length).")
             answer_params = answer[12:12 + plen]
             if not answer_params or answer_params[0] != params[0]:
-                raise Error("The PLC answered a different S7 function than the one asked for, "
-                            "so the answer was ignored.")
+                raise self.fail("The PLC answered a different S7 function than the one asked for, "
+                                "so the answer was ignored.")
             return answer_params, answer[12 + plen:]
 
     def whole(value):
@@ -585,8 +627,6 @@ def build(ctx):
             except (BranError, RecursionError):
                 raise
             except Exception as e:
-                if isinstance(e, Error):
-                    raise
                 raise Error(f"plc.{name}(): something went wrong inside the plc extension "
                             f"(a Python {type(e).__name__}).") from None
         return member
@@ -643,13 +683,15 @@ def build(ctx):
         if type_name == "bool":
             if isinstance(value, bool):
                 return value
-            if whole(value) and value in (0, 1):
-                return bool(value)
+            if as_whole(value) in (0, 1):
+                return bool(as_whole(value))
             raise Error(f"{function}(): a bool value must be true or false (or 1 or 0).")
         if type_name == "real":
-            if not number(value) or not math.isfinite(value):
+            if not number(value) or (isinstance(value, float) and math.isnan(value)):
                 raise Error(f"{function}(): a real value must be a number.")
             try:
+                if math.isinf(float(value)):   # float() of a huge whole number raises OverflowError too
+                    raise OverflowError
                 struct.pack(">f", value)
             except (OverflowError, struct.error):
                 raise Error(f"{function}(): the number is too big for a real (32-bit float).") from None
@@ -708,8 +750,9 @@ def build(ctx):
         if code != 0xFF:
             raise Error(item_error_message(code, address))
 
-    def read_items(conn, items):
-        """items: list of (Address, count in bytes, or 0 for a bit). Gives the bytes of each, in order."""
+    def read_items(conn, items, label=None):
+        """items: list of (Address, count in bytes, or 0 for a bit). Gives the bytes of each, in order.
+        label: the Address to name in an error instead of the item's own (for a long run of bytes)."""
         results, group, request, answer = [], [], 12, 14
 
         def flush():
@@ -727,7 +770,7 @@ def build(ctx):
                 code, dts, length = struct.unpack(">BBH", data[pos:pos + 4])
                 pos += 4
                 if code != 0xFF:
-                    check_code(code, a)
+                    check_code(code, label or a)
                 size = (length + 7) // 8 if dts in (DTS_BIT, DTS_BYTE, 0x05) else length
                 value = data[pos:pos + size]
                 pos += size + (size % 2 if i < len(group) - 1 else 0)
@@ -749,7 +792,7 @@ def build(ctx):
         flush()
         return results
 
-    def write_items(conn, items):
+    def write_items(conn, items, label=None):
         """items: list of (Address, bytes, is_bit)."""
         group, request = [], 12
 
@@ -768,7 +811,7 @@ def build(ctx):
             if len(answer_params) != 2 or answer_params[1] != len(group) or len(codes) != len(group):
                 raise Error("The PLC sent an answer that does not follow the S7 protocol (wrong item count).")
             for code, (a, _, _) in zip(codes, group):
-                check_code(code, a)
+                check_code(code, label or a)
             group.clear()
 
         for address, value, is_bit in items:
@@ -821,6 +864,7 @@ def build(ctx):
             transport.close()
             raise
         conn.pdu_size = pdu_size
+        conn.device = device
         device["pdu_size"] = pdu_size
         device["open"] = True
         devices[next_id[0]] = conn
@@ -847,7 +891,7 @@ def build(ctx):
                              "rack 0, slot 2 for an S7-300.")
         try:
             transport.send(Error, cotp_connect_request(options["rack"], options["slot"]))
-            cotp = transport.receive_packet(Error)
+            cotp = transport.receive_packet(Error, transport.deadline())
             if len(cotp) < 2 or cotp[1] == 0x80:   # Disconnect Request: the TSAP was refused
                 raise Error(transport.refused)
             if cotp[1] != 0xD0:
@@ -910,7 +954,7 @@ def build(ctx):
         items = [(byte_at(address, offset, min(chunk, count - offset)), min(chunk, count - offset))
                  for offset in range(0, count, chunk)]
         result = []
-        for data in read_items(conn, items):
+        for data in read_items(conn, items, byte_at(address, 0, count)):
             result.extend(data)
         return result
 
@@ -930,10 +974,10 @@ def build(ctx):
             if b is None or not 0 <= b <= 255:
                 raise Error(f"{function}(): every byte must be a whole number from 0 to 255.")
             data.append(b)
-        chunk = conn.pdu_size - 28
+        chunk = conn.pdu_size - WRITE_MARGIN
         items = [(byte_at(address, offset, len(data[offset:offset + chunk])), bytes(data[offset:offset + chunk]), False)
                  for offset in range(0, len(data), chunk)]
-        write_items(conn, items)
+        write_items(conn, items, byte_at(address, 0, len(data)))
         return None
 
     def tag(args):
@@ -1000,7 +1044,7 @@ def build(ctx):
         if not number(seconds) or not 0 <= seconds <= 10_000:
             raise Error(f"{function}(): the seconds must be a number from 0 to 10000.")
         sim = conn.transport.sim
-        for _ in range(round(seconds * 10)):
+        for _ in range(int(seconds * 10 + 0.5 + 1e-9)):  # to the nearest scan cycle, halves up
             sim.scan()
         return sim.cycles // 10 if sim.cycles % 10 == 0 else sim.cycles / 10
 

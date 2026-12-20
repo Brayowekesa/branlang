@@ -8,7 +8,7 @@
     "disconnect": "close"
   },
   "reference": [
-    {"call": "plc.connect(target, options)", "about": "Connect to a PLC: \"sim\" (the simulated PLC and tank), or an IP address like \"192.168.0.1\" (or \"host:port\", port 102 by default). options is optional: {\"rack\": 0, \"slot\": 1, \"timeout\": 2}; S7-1200/1500 use rack 0, slot 1 and need PUT/GET access, S7-300 uses slot 2. Gives a device object."},
+    {"call": "plc.connect(target, options)", "about": "Connect to a PLC: \"sim\" (the simulated PLC and tank), or an IP address like \"192.168.0.1\" (or \"host:port\", port 102 by default). options is optional: {\"rack\": 0, \"slot\": 1, \"timeout\": 2} (the longest one request may take; after a timeout the device is closed); S7-1200/1500 use rack 0, slot 1 and need PUT/GET access, S7-300 uses slot 2. Gives a device object."},
     {"call": "plc.close(device)", "about": "Close the connection. Using the device afterwards is an error; closing twice does nothing.", "aka": ["plc.disconnect(device)"]},
     {"call": "plc.read(device, address, type)", "about": "Read one value by its Siemens address, like plc.read(cpu, \"DB1.DBD12\", \"real\"). Types: \"bool\", \"byte\", \"int\", \"word\", \"dint\", \"dword\", \"real\"; bit addresses (\"M0.1\") are bool and byte addresses (\"MB0\") are byte unless you say otherwise. address can also be a tag."},
     {"call": "plc.write(device, address, value, type)", "about": "Write one value, like plc.write(cpu, \"DB1.DBD0\", 75.5, \"real\") or plc.write(cpu, \"M0.0\", true); bits are written alone, the bits next to them do not change. address can also be a tag."},
@@ -17,6 +17,6 @@
     {"call": "plc.tag(name, address, type)", "about": "A named value in the PLC, like plc.tag(\"level\", \"DB1.DBD12\", \"real\"); use it with plc.read, plc.write, plc.read_tags and plc.write_tags."},
     {"call": "plc.read_tags(device, tags)", "about": "Read an array of tags together (few requests); gives an object of values by tag name, like {\"level\": 40.0, \"pump\": false}."},
     {"call": "plc.write_tags(device, tags, values)", "about": "Write several tags together: values is an object by tag name, like plc.write_tags(cpu, tags, {\"setpoint\": 75, \"auto\": true})."},
-    {"call": "plc.step(device, seconds)", "about": "Simulated PLC only: run the simulated PLC and tank for some seconds (default 1, in steps of 0.1 s, one scan cycle each); gives the simulated time in seconds."}
+    {"call": "plc.step(device, seconds)", "about": "Simulated PLC only: run the simulated PLC and tank for some seconds (default 1; one scan cycle every 0.1 s, other times rounded to the nearest cycle); gives the simulated time in seconds."}
   ]
 }

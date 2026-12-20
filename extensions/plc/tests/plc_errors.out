@@ -4,6 +4,7 @@ The PLC answered 'address out of range' for MW300: it is past the end of the mer
 The PLC answered 'address out of range' for Q200.0: it is past the end of the outputs (Q).
 The PLC answered 'address out of range' for IW127: it is past the end of the inputs (I).
 The PLC answered 'address out of range' for DB2.DBB60 to DB2.DBB69: it is past the end of data block DB2. On an S7-1200/1500 this also happens when the data block uses optimized block access: switch that off in the block's properties.
+The PLC answered 'address out of range' for MB0 to MB599: it is past the end of the merkers (M).
 The PLC answered 'object does not exist' for DB9.DBB0: there is no data block DB9 in the PLC.
 The PLC answered 'object does not exist' for DB5.DBX0.0: there is no data block DB5 in the PLC.
 The PLC refused the request: PUT/GET access is not enabled on the PLC. In TIA Portal, open the CPU's properties, go to Protection & Security > Connection mechanisms, tick 'Permit access with PUT/GET communication from remote partner', and download to the PLC.
@@ -24,6 +25,8 @@ plc.write(): an int value must be a whole number from -32768 to 32767.
 plc.write(): a byte value must be a whole number from 0 to 255.
 plc.write(): a word value must be a whole number from 0 to 65535.
 plc.write(): the number is too big for a real (32-bit float).
+plc.write(): the number is too big for a real (32-bit float).
+plc.write(): a bool value must be true or false (or 1 or 0).
 plc.write(): a real value must be a number.
 plc.write(): a bool value must be true or false (or 1 or 0).
 plc.write_bytes(): every byte must be a whole number from 0 to 255.

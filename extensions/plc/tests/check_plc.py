@@ -160,11 +160,12 @@ def serve_job(job):
         address = int.from_bytes(spec[9:12], "big")
         items.append((transport, length, db, area, address))
     dbs = {db for _, _, db, area, _ in items if area == 0x84}
-    for special in (77, 99, 55, 44, 88):
+    for special in (77, 99, 55, 44, 88, 33, 22, 11, 12):
         if special in dbs:
             if special == 77:
                 return answer_header(ref, b"", b"", (0x81, 0x04)), None
-            behaviour = {99: "silent", 55: "late", 44: "wrong_ref", 88: "split"}[special]
+            behaviour = {99: "silent", 55: "late", 44: "wrong_ref", 88: "split", 33: "stale_flood", 22: "drip",
+                         11: "fragment_flood", 12: "fragment_slow"}[special]
             items = [(t, n, 1, a, addr) for t, n, db, a, addr in items]
             break
     else:
@@ -223,6 +224,29 @@ def serve_job(job):
     return answer_header(ref, bytes([0x05, count]), codes), behaviour
 
 
+def hostile(sock, behaviour, reply):
+    """A misbehaving PLC: it never finishes its answer, until the client gives up and closes."""
+    stale = bytearray(reply)
+    stale[4:6] = struct.pack(">H", (struct.unpack(">H", reply[4:6])[0] - 1) & 0xFFFF)
+    try:
+        for _ in range(2000):
+            if behaviour == "stale_flood":      # endless answers to an earlier request
+                sock.sendall(frame(bytes(stale)))
+                time.sleep(0.005)
+            elif behaviour == "drip":           # the right answer, one byte every 0.25 s
+                for byte in frame(reply):
+                    sock.sendall(bytes([byte]))
+                    time.sleep(0.25)
+            elif behaviour == "fragment_flood":  # endless empty, not-last COTP Data packets
+                sock.sendall(frame(b"", last=False))
+                time.sleep(0.002)
+            else:                               # the same, slowly
+                sock.sendall(frame(b"", last=False))
+                time.sleep(0.2)
+    except OSError:
+        pass
+
+
 class Handler(socketserver.BaseRequestHandler):
     def handle(self):
         sock = self.request
@@ -253,6 +277,9 @@ class Handler(socketserver.BaseRequestHandler):
             reply, behaviour = serve_job(job)
             if behaviour == "silent":
                 continue
+            if behaviour in ("stale_flood", "drip", "fragment_flood", "fragment_slow"):
+                hostile(sock, behaviour, reply)
+                return
             if behaviour == "late":
                 old = bytearray(reply)
                 old[4:6] = struct.pack(">H", (struct.unpack(">H", reply[4:6])[0] - 1) & 0xFFFF)
@@ -323,7 +350,7 @@ try:
     call("write_bytes", cpu, "DB1.DBB100", [7] * 300)
     same("long write", bytes(MEMORY.db1[100:400]), bytes([7] * 300))
     same("long write used 2 requests", len(JOBS) - before, 2)
-    same("write requests fit", max(len(j) for j in JOBS[before:]), 240)
+    same("write requests leave a margin", max(len(j) for j in JOBS[before:]), 240 - 35 + 28)
     same("byte after the long write", MEMORY.db1[400], 400 % 256)
 
     # Many tags: one request carries at most what fits (19 items of 12 bytes in a PDU of 240).
@@ -362,17 +389,56 @@ try:
 
     same("answer in two COTP packets", call("read", cpu, "DB88.DBD0", "real"), -0.5)
     same("late answer skipped", call("read", cpu, "DB55.DBB11"), 5)
-    error("wrong PDU reference", lambda: call("read", cpu, "DB44.DBB0"))
+    text = error("wrong PDU reference", lambda: call("read", cpu, "DB44.DBB0")) or ""
+    same("wrong PDU reference text", (text.startswith("The PLC answered with the wrong PDU reference ("),
+                                      text.endswith("so the answer was ignored. The connection was closed; "
+                                                    "connect again with plc.connect(...).")), (True, True))
+    same("a wrong reference closes the device", cpu["open"], False)
+    error("closed after a wrong reference", lambda: call("read", cpu, "M0.0"),
+          "plc.read(): the device is closed. Connect to it again with plc.connect(...).")
     call("close", cpu)
+
+    # Misbehaving PLCs: each request ends within about its timeout, and the device is closed after it.
+    hostile_cases = [
+        ("endless old answers", "DB33.DBB0",
+         f"The PLC at {WHERE} kept sending answers to earlier requests, so they were ignored."),
+        ("one byte every 0.25 s", "DB22.DBB0", f"The PLC at {WHERE} did not answer within 1 second."),
+        ("endless empty fragments", "DB11.DBB0", f"The PLC at {WHERE} sent an answer in too many pieces, so it was ignored."),
+        ("slow empty fragments", "DB12.DBB0", f"The PLC at {WHERE} did not answer within 1 second."),
+    ]
+    for label, address, message in hostile_cases:
+        bad = call("connect", WHERE, {"timeout": 1})
+        started = time.monotonic()
+        error(label, lambda: call("read", bad, address),
+              message + " The connection was closed; connect again with plc.connect(...).")
+        same(f"{label}: ends within about the timeout", time.monotonic() - started < 2.5, True)
+        same(f"{label}: device closed", bad["open"], False)
+
+    # Stop in the web IDE ends a wait at once, even with a long timeout.
+    import stdlib  # noqa: E402
+    waiting = call("connect", WHERE, {"timeout": 20})
+    stop = threading.Event()
+    threading.Timer(0.3, stop.set).start()
+    started = time.monotonic()
+    checks[0] += 1
+    try:
+        with stdlib.capture_live(lambda event: None, stop):
+            call("read", waiting, "DB99.DBB0")
+        failures.append("Stop: expected the program to stop")
+    except stdlib.LimitError as e:
+        if str(e) != stdlib.STOPPED_MESSAGE or time.monotonic() - started > 1.5:
+            failures.append(f"Stop: got {str(e)!r} after {time.monotonic() - started:.1f} s")
+    call("close", waiting)
 
     slow = call("connect", WHERE, {"timeout": 0.3})
     started = time.monotonic()
-    error("timeout", lambda: call("read", slow, "DB99.DBB0"), f"The PLC at {WHERE} did not answer within 0.3 seconds.")
+    error("timeout", lambda: call("read", slow, "DB99.DBB0"), f"The PLC at {WHERE} did not answer within 0.3 seconds. "
+          "The connection was closed; connect again with plc.connect(...).")
     same("timeout took about 0.3 s", 0.2 < time.monotonic() - started < 2, True)
-    call("close", slow)
-    same("closed", slow["open"], False)
+    same("a timeout closes the device", slow["open"], False)
     error("closed device", lambda: call("read", slow, "M0.0"),
           "plc.read(): the device is closed. Connect to it again with plc.connect(...).")
+    call("close", slow)
     call("disconnect", slow)
 
     s7_300 = call("connect", f"s7://{WHERE}", {"rack": 0, "slot": 2})

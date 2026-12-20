@@ -56,6 +56,11 @@ show(plc.read_bytes(cpu, "DB2.DBB8", 8))
 mem all = plc.read_bytes(cpu, "MB0", 256)
 show(len(all), all[0])
 
+// Time moves in scan cycles of 0.1 s; other times are rounded to the nearest cycle (halves up).
+mem other = plc.connect("sim")
+show(plc.step(other, 0.25), plc.step(other, 0.35), plc.step(other, 0.04), plc.step(other, 0), plc.read(other, "DB1.DBD28", "dint"))
+plc.close(other)
+
 // Closing.
 plc.close(cpu)
 show(cpu.open)

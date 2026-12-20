@@ -29,6 +29,11 @@ try:
     plc.read_bytes(cpu, "DB2.DBB60", 10)
 catch e:
     show(e)
+// A long read is sent in pieces; the error names the whole range asked for.
+try:
+    plc.read_bytes(cpu, "MB0", 600)
+catch e:
+    show(e)
 try:
     plc.write_bytes(cpu, "DB9.DBB0", [1])
 catch e:
@@ -117,6 +122,14 @@ catch e:
     show(e)
 try:
     plc.write(cpu, "DB2.DBD0", 1e40, "real")
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "DB2.DBD0", 10 ** 400, "real")
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "M0.0", 2.0)
 catch e:
     show(e)
 try:
