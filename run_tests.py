@@ -96,6 +96,7 @@ def run_single_test(test_name, engine='vm', test_dir=TEST_DIR, cwd=ROOT_DIR):
 #   check_extensions.py         extensions.py (manifests, search order, safe mode) and branpkg.py
 #   check_live_run.py           the web IDE's live run (/run_live): streaming, Stop, safe-mode limits
 #   check_server_limits.py      shared-server limits: plot size, slow readers, Stop in full mode, Host/Origin
+#   check_packaging.py          pyproject.toml: build the wheel, install it in a fresh venv, run the commands
 CHECKS = [
     ("check_reference.py", "reference/coverage check"),
     ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
@@ -105,6 +106,7 @@ CHECKS = [
     ("check_extensions.py", "extension system and branpkg check"),
     ("check_live_run.py", "web IDE live run check"),
     ("check_server_limits.py", "web IDE server limits check"),
+    ("check_packaging.py", "packaging (pip install) check"),
 ]
 
 def run_check(script, description):
@@ -116,6 +118,8 @@ def run_check(script, description):
         capture_output=True, text=True, encoding='utf-8', cwd=ROOT_DIR, env=env, input="",
     )
     if result.returncode == 0:
+        if "SKIPPED" in result.stdout:  # e.g. check_packaging.py without setuptools: say so, it still passes
+            return True, "PASSED (" + result.stdout.strip().splitlines()[-1] + ")"
         return True, "PASSED"
     return False, f"FAILED: {description}.\n" + result.stdout + result.stderr
 

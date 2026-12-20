@@ -1,0 +1,67 @@
+# Packaging for BranLang: `pip install .` (later `pip install branlang`) gives the commands
+# `branlang`, `branpkg` and `branlang-ide`. See README.md ("Install") and ARCHITECTURE.md.
+#
+# The source files stay where they are in the repository (top-level modules plus stdlib/). The bundled
+# extensions, the web IDE's page and the examples are shipped as data in a `branlang_data/` folder next
+# to the modules, so they never clash with other packages' files; `extensions.data_dir()` finds them both
+# there (installed) and at the top of a checkout. tests/check_packaging.py builds and installs the wheel.
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "branlang"
+dynamic = ["version"]
+description = "A simple, friendly language for math, engineering and plotting, with plain-English commands."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []   # the language itself uses only the Python standard library
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Interpreters",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+# The web IDE (`branlang-ide`): pip install "branlang[ide]"
+ide = ["Flask>=3.0", "python-dotenv>=1.0", "requests>=2.31"]
+
+[project.scripts]
+branlang = "branlang:main"
+branpkg = "branpkg:main"
+branlang-ide = "branlang:ide_main"
+
+[project.urls]
+Homepage = "https://github.com/Brayowekesa/branlang"
+
+[tool.setuptools]
+py-modules = [
+    "app", "branlang", "branpkg", "bytecode", "common", "compiler", "extensions", "interpreter",
+    "lexer", "liverun", "natives", "parser_ast", "repl", "run_tests", "sandbox", "version", "vm",
+    "webguard",
+]
+packages = ["stdlib", "branlang_data.extensions", "branlang_data.templates", "branlang_data.examples"]
+include-package-data = false
+
+[tool.setuptools.package-dir]
+"branlang_data.extensions" = "extensions"
+"branlang_data.templates" = "templates"
+"branlang_data.examples" = "examples"
+
+[tool.setuptools.package-data]
+# Every bundled extension with its golden tests and examples (`branpkg new` copies extensions/sensor,
+# tests included, and `branpkg test <name>` runs them). Left out: __pycache__, files the tests write, and
+# the tests/check_*.py scripts, which run only from a checkout (run_tests.py).
+"branlang_data.extensions" = [
+    "*/extension.json", "*/*.py", "*/*.md",
+    "*/tests/*.bl", "*/tests/*.out", "*/tests/*.err", "*/tests/*.in",
+    "*/examples/*.bl",
+]
+"branlang_data.templates" = ["*.html"]
+"branlang_data.examples" = ["*.bl"]
+
+[tool.setuptools.dynamic]
+version = { attr = "version.VERSION" }

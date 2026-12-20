@@ -354,7 +354,10 @@ COMMANDS = {"install": cmd_install, "list": cmd_list, "info": cmd_info, "remove"
             "new": cmd_new, "test": cmd_test}
 
 
-def main(argv):
+def main(argv=None):
+    """`python branpkg.py ...` and the `branpkg` command."""
+    if argv is None:
+        argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help", "help"):
         say(USAGE.format(home=extensions.user_home()))
         return 0

@@ -17,7 +17,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        # setuptools and wheel only build the package in tests/check_packaging.py (pip install .)
+        run: pip install -r requirements.txt setuptools wheel
       - name: Version
         run: python branlang.py --version
       - name: Tests on the VM (default engine)

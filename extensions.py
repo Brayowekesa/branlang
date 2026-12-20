@@ -9,7 +9,7 @@
 #
 # `import "name"` (without .bl) looks in this order:
 #     1. the built-in stdlib modules (stdlib.MODULE_NAMES)
-#     2. bundled extensions:  <repo>/extensions/<name>/
+#     2. bundled extensions:  <repo>/extensions/<name>/   (installed: branlang_data/extensions/<name>/)
 #     3. the user's folder:   $BRANLANG_HOME/extensions/<name>/   (BRANLANG_HOME defaults to ~/.branlang;
 #                             never searched in safe mode)
 # `import "file.bl"` that is not found next to the program is also looked for in $BRANLANG_HOME/libs/.
@@ -30,7 +30,17 @@ from pathlib import Path
 from common import BranError
 
 ROOT = Path(__file__).resolve().parent
-BUNDLED_DIR = ROOT / "extensions"
+
+
+def data_dir(name):
+    """A folder that ships with BranLang ("extensions", "templates", "examples"). An installed BranLang
+    (pip install, see pyproject.toml) keeps them in branlang_data/ next to the modules; a checkout has
+    them at the top of the repository."""
+    installed = ROOT / "branlang_data" / name
+    return installed if installed.is_dir() else ROOT / name
+
+
+BUNDLED_DIR = data_dir("extensions")
 MANIFEST = "extension.json"
 ENTRY = "extension.py"
 CAPABILITIES = ("files", "network", "hardware")

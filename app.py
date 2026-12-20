@@ -14,8 +14,9 @@ import stdlib
 import liverun
 import sandbox
 import webguard
+from extensions import data_dir  # templates/ and examples/, in a checkout or an installed BranLang
 
-app = Flask(__name__, template_folder='templates')
+app = Flask(__name__, template_folder=str(data_dir('templates')))
 
 # ---- safe mode -----------------------------------------------------------
 # In safe mode /run executes programs in a separate worker process (sandbox.py) with no
@@ -496,7 +497,7 @@ def reference():
 
 # ---- Examples menu -------------------------------------------------------
 # Each examples/<id>.bl starts with two comment lines: the title, then a one-line description.
-EXAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'examples')
+EXAMPLES_DIR = str(data_dir('examples'))
 EXAMPLE_ORDER = ("engineering", "rc_circuit", "ac_impedance", "projectile", "damped_spring",
                  "lab_data", "genz_mode")  # menu order; any other examples follow alphabetically
 
@@ -587,7 +588,8 @@ def complete():
         # Fixed text: a network error's own message can include request details.
         return jsonify({"error": "AI Error: could not reach the completion service."}), 500
 
-if __name__ == '__main__':
+def main():
+    """`python app.py` and the `branlang-ide` command: the IDE on BRANLANG_HOST (default 127.0.0.1)."""
     host = os.getenv("BRANLANG_HOST", "127.0.0.1")
     port = int(os.getenv("BRANLANG_PORT", "5000"))
     forced = env_flag("BRANLANG_SAFE_MODE")
@@ -606,3 +608,7 @@ if __name__ == '__main__':
         mode += ", AI autocomplete on" if app.config['AUTOCOMPLETE'] else ", AI autocomplete off"
     print(f"BranLang web IDE on http://{host}:{port} ({mode})")
     app.run(host=host, port=port, debug=debug)
+
+
+if __name__ == '__main__':
+    main()

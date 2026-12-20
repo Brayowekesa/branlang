@@ -70,6 +70,32 @@ search box, and clicking a function puts it into your code.
 
 ![Dark mode with the cheat sheet open](docs/images/ide-dark-cheatsheet.png)
 
+## 📦 Install
+
+You can use BranLang straight from a checkout (above), or install it with pip to get real commands
+(Python 3.11 or newer; the language itself installs no other packages):
+
+```bash
+pip install .                 # from a checkout of this repository
+pip install ".[ide]"          # the same, plus Flask etc. for the web IDE
+```
+`branlang` is not on PyPI yet; once it is, `pip install branlang` (or `pip install "branlang[ide]"`) will do the same.
+Installing into a virtual environment (`python -m venv .venv`) or with `pipx install .` keeps it apart from other Python tools.
+
+The install adds these commands:
+
+| Command | Same as | What it does |
+|---|---|---|
+| `branlang my_program.bl` | `python branlang.py my_program.bl` | Runs a file on the VM; `--ast` uses the AST interpreter, `--dis` prints the bytecode. |
+| `branlang` | `python branlang.py` | Starts the interactive prompt (REPL). |
+| `branlang --version` | `python branlang.py --version` | Prints the BranLang version. |
+| `branpkg list` (and `install`, `info`, `remove`, `new`, `test`) | `python branpkg.py ...` | Manages extensions and `.bl` libraries (see [Extensions and branpkg](#extensions-and-branpkg)). |
+| `branlang-ide` | `python app.py` | Starts the web IDE at http://127.0.0.1:5000. Needs the `[ide]` extra; without it, it says how to install it. It reads `.env` (for `GOOGLE_API_KEY`) from the current folder. |
+
+The bundled extensions (`import "control"`, `import "monitor"`, ...), the IDE's examples menu and the extension
+template for `branpkg new` come with the install. Your own extensions and libraries still go in `~/.branlang`
+(or `$BRANLANG_HOME`). `pip uninstall branlang` removes it again.
+
 ## ✨ Features
 
 BranLang is a fully-featured scripting language that supports:
@@ -619,6 +645,8 @@ and fails if any of them stops with an error.
 Bundled extensions are tested the same way: every `extensions/<name>/tests/*.bl` on both engines, and every
 `extensions/<name>/examples/*.bl`; `tests/check_extensions.py` checks the extension loader and `branpkg`, and
 `tests/check_live_run.py` checks the web IDE's live run (streamed output and charts, Stop, safe-mode limits).
+`tests/check_packaging.py` builds a wheel with `pyproject.toml`, installs it into a fresh virtual environment and runs
+the installed `branlang` and `branpkg` commands there (it is skipped, and passes, when setuptools is not installed).
 
 GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
 The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).

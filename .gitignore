@@ -30,3 +30,8 @@ tests/_plot_test.svg
 /plot[0-9]*.svg
 # Made and removed by tests/check_extensions.py while it runs
 /extensions/zz_capability_check/
+
+# Made by `pip install .` / building a wheel (pyproject.toml)
+build/
+dist/
+*.egg-info/

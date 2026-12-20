@@ -45,8 +45,9 @@ def run_file(filename, stdin_text=None, engine=None, disassemble=False):
         sys.exit(1)
     run(source_code, stdin_text=stdin_text, engine=engine, disassemble=disassemble)
 
-if __name__ == '__main__':
-    args = sys.argv[1:]
+def main(argv=None):
+    """`python branlang.py ...` and the `branlang` command: run a file, or start the REPL without one."""
+    args = list(sys.argv[1:] if argv is None else argv)
     if args in (['--version'], ['-V']):
         from version import VERSION
         print(f"BranLang {VERSION}")
@@ -81,3 +82,20 @@ if __name__ == '__main__':
         import traceback
         traceback.print_exc()
         sys.exit(1)
+
+
+def ide_main():
+    """The `branlang-ide` command: the web IDE (app.py), which needs `pip install "branlang[ide]"`."""
+    try:
+        import flask, dotenv, requests  # noqa: F401
+    except ImportError as e:
+        print(f"The BranLang web IDE needs the Python package '{e.name}'. Install the IDE extras with:\n"
+              '    pip install "branlang[ide]"', file=sys.stderr)
+        sys.exit(1)
+    dotenv.load_dotenv(os.path.join(os.getcwd(), '.env'))  # GOOGLE_API_KEY etc. from the current folder
+    import app
+    app.main()
+
+
+if __name__ == '__main__':
+    main()
