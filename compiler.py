@@ -73,6 +73,7 @@ class Compiler:
     def compile(self, node):
         self.visit(node)
         self.emit(Op.HALT)
+        self.chunk.finish()
         return self.function
 
     # ---- emit helpers ------------------------------------------------
@@ -500,6 +501,7 @@ class Compiler:
             fn_compiler.emit(Op.GET_LOCAL, 0, Op.RETURN)  # a constructor returns the instance
         else:
             fn_compiler.emit(Op.NULL, Op.RETURN)  # implicit 'return null'
+        fn_compiler.chunk.finish()
 
         self.emit_u16(Op.CLOSURE, self.chunk.add_constant(fn_compiler.function))
         for up in fn_compiler.upvalues:

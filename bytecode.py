@@ -111,6 +111,11 @@ class Chunk:
     def write(self, byte):
         self.code.append(byte)
 
+    def finish(self):
+        """Called by the compiler when the function is complete. The VM reads code[ip] for every
+        instruction, and indexing a tuple is faster than indexing a bytearray (docs/BENCHMARKS.md)."""
+        self.code = tuple(self.code)
+
     def add_constant(self, value):
         # Key on type as well as value so 1, 1.0 and True stay distinct constants.
         if isinstance(value, (str, int, float, bool)) or value is None:
