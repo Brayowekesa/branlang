@@ -1,0 +1,60 @@
+{
+  "name": "branlang",
+  "displayName": "BranLang",
+  "description": "Syntax highlighting, snippets and editing support for BranLang (.bl), the plain-English language for math, engineering and plotting.",
+  "version": "0.5.0",
+  "publisher": "branlang",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Brayowekesa/branlang"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "keywords": [
+    "branlang",
+    "bl",
+    "math",
+    "engineering",
+    "plotting"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "branlang",
+        "aliases": [
+          "BranLang",
+          "branlang"
+        ],
+        "extensions": [
+          ".bl"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "branlang",
+        "scopeName": "source.branlang",
+        "path": "./syntaxes/branlang.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "branlang",
+        "path": "./snippets/branlang.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[branlang]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4,
+        "editor.detectIndentation": false
+      }
+    }
+  }
+}

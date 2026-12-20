@@ -1,0 +1,411 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "BranLang",
+  "scopeName": "source.branlang",
+  "fileTypes": [
+    "bl"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#show-shorthand"
+    },
+    {
+      "include": "#import-statement"
+    },
+    {
+      "include": "#function-definition"
+    },
+    {
+      "include": "#class-definition"
+    },
+    {
+      "include": "#expression"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "match": "(#|//).*$",
+      "name": "comment.line.branlang",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.comment.branlang"
+        }
+      }
+    },
+    "show-shorthand": {
+      "match": "^(>)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.show.branlang"
+        }
+      }
+    },
+    "import-statement": {
+      "begin": "\\b(import)\\s*(\")",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.import.branlang"
+        },
+        "2": {
+          "name": "string.quoted.double.branlang punctuation.definition.string.begin.branlang"
+        }
+      },
+      "end": "(\")",
+      "endCaptures": {
+        "1": {
+          "name": "string.quoted.double.branlang punctuation.definition.string.end.branlang"
+        }
+      },
+      "contentName": "string.quoted.double.branlang entity.name.namespace.branlang",
+      "patterns": [
+        {
+          "include": "#import-module-names"
+        },
+        {
+          "include": "#string-escapes"
+        }
+      ]
+    },
+    "function-definition": {
+      "match": "\\b(fn)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.function.branlang"
+        },
+        "2": {
+          "name": "entity.name.function.branlang"
+        }
+      }
+    },
+    "class-definition": {
+      "match": "\\b(class)\\s+([A-Za-z_]\\w*)(?:\\s*(\\()\\s*([A-Za-z_]\\w*)\\s*(\\)))?",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.branlang"
+        },
+        "2": {
+          "name": "entity.name.type.class.branlang"
+        },
+        "3": {
+          "name": "punctuation.definition.inheritance.begin.branlang"
+        },
+        "4": {
+          "name": "entity.other.inherited-class.branlang"
+        },
+        "5": {
+          "name": "punctuation.definition.inheritance.end.branlang"
+        }
+      }
+    },
+    "expression": {
+      "patterns": [
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "include": "#new-instance"
+        },
+        {
+          "include": "#member-access"
+        },
+        {
+          "include": "#module-access"
+        },
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#builtin-functions"
+        },
+        {
+          "include": "#function-call"
+        },
+        {
+          "include": "#operators"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ]
+    },
+    "strings": {
+      "begin": "\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.branlang"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.branlang"
+        }
+      },
+      "name": "string.quoted.double.branlang",
+      "patterns": [
+        {
+          "include": "#string-escapes"
+        },
+        {
+          "include": "#interpolation"
+        }
+      ]
+    },
+    "string-escapes": {
+      "patterns": [
+        {
+          "match": "\\\\[ntr0\"\\\\{}]",
+          "name": "constant.character.escape.branlang"
+        },
+        {
+          "match": "\\\\.?",
+          "name": "invalid.illegal.unknown-escape.branlang"
+        }
+      ]
+    },
+    "interpolation": {
+      "begin": "\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.template-expression.begin.branlang punctuation.section.interpolation.begin.branlang"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.template-expression.end.branlang punctuation.section.interpolation.end.branlang"
+        }
+      },
+      "name": "meta.interpolation.branlang meta.embedded.line.branlang",
+      "patterns": [
+        {
+          "include": "#interpolation-braces"
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "interpolation-braces": {
+      "begin": "\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.begin.branlang"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.end.branlang"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#interpolation-braces"
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "numbers": {
+      "match": "(?<![\\w.])(?:\\d(?:_?\\d)*(?:\\.(?:\\d(?:_?\\d)*)?)?|\\.\\d(?:_?\\d)*)(?:[eE][+-]?\\d+)?(?!\\w)",
+      "name": "constant.numeric.branlang"
+    },
+    "new-instance": {
+      "match": "\\b(new)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.new.branlang"
+        },
+        "2": {
+          "name": "entity.name.type.class.branlang"
+        }
+      }
+    },
+    "member-access": {
+      "patterns": [
+        {
+          "match": "(\\.)\\s*([A-Za-z_]\\w*)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.branlang"
+            },
+            "2": {
+              "name": "entity.name.function.member.branlang"
+            }
+          }
+        },
+        {
+          "match": "(\\.)\\s*([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.branlang"
+            },
+            "2": {
+              "name": "variable.other.property.branlang"
+            }
+          }
+        }
+      ]
+    },
+    "function-call": {
+      "match": "\\b([A-Za-z_]\\w*)(?=\\s*\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.call.branlang"
+        }
+      }
+    },
+    "operators": {
+      "patterns": [
+        {
+          "match": "\\*\\*=|\\+=|-=|\\*=|/=|%=",
+          "name": "keyword.operator.assignment.compound.branlang"
+        },
+        {
+          "match": "=>",
+          "name": "storage.type.function.arrow.branlang"
+        },
+        {
+          "match": "==|!=|<=|>=",
+          "name": "keyword.operator.comparison.branlang"
+        },
+        {
+          "match": "&&|\\|\\|",
+          "name": "keyword.operator.logical.branlang"
+        },
+        {
+          "match": "\\?\\?",
+          "name": "keyword.operator.null-coalescing.branlang"
+        },
+        {
+          "match": "!",
+          "name": "keyword.operator.logical.branlang"
+        },
+        {
+          "match": "<|>",
+          "name": "keyword.operator.comparison.branlang"
+        },
+        {
+          "match": "=",
+          "name": "keyword.operator.assignment.branlang"
+        },
+        {
+          "match": "\\*\\*|[-+*/%]",
+          "name": "keyword.operator.arithmetic.branlang"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "match": ",",
+          "name": "punctuation.separator.comma.branlang"
+        },
+        {
+          "match": ":",
+          "name": "punctuation.separator.colon.branlang"
+        },
+        {
+          "match": "[()]",
+          "name": "punctuation.parenthesis.branlang"
+        },
+        {
+          "match": "[\\[\\]]",
+          "name": "punctuation.section.brackets.branlang"
+        },
+        {
+          "match": "[{}]",
+          "name": "punctuation.section.braces.branlang"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "match": "\\b(?:otherwise|when)\\b",
+          "name": "keyword.control.conditional.branlang"
+        },
+        {
+          "match": "\\b(?:continue|break|from|loop|step|for|in|to)\\b",
+          "name": "keyword.control.loop.branlang"
+        },
+        {
+          "match": "\\b(?:return)\\b",
+          "name": "keyword.control.flow.branlang"
+        },
+        {
+          "match": "\\b(?:catch|throw|yeet|try)\\b",
+          "name": "keyword.control.trycatch.branlang"
+        },
+        {
+          "match": "\\b(?:import)\\b",
+          "name": "keyword.control.import.branlang"
+        },
+        {
+          "match": "\\b(?:class|const|mem|fn)\\b",
+          "name": "storage.type.branlang"
+        },
+        {
+          "match": "\\b(?:static)\\b",
+          "name": "storage.modifier.branlang"
+        },
+        {
+          "match": "\\b(?:new)\\b",
+          "name": "keyword.other.new.branlang"
+        },
+        {
+          "match": "\\b(?:not)\\b",
+          "name": "keyword.operator.logical.branlang"
+        },
+        {
+          "match": "\\b(?:false|true)\\b",
+          "name": "constant.language.boolean.branlang"
+        },
+        {
+          "match": "\\b(?:null)\\b",
+          "name": "constant.language.null.branlang"
+        },
+        {
+          "match": "\\b(?:super|self)\\b",
+          "name": "variable.language.branlang"
+        },
+        {
+          "match": "\\b(?:askFloat|askInt|show|ask)\\b",
+          "name": "support.function.builtin.branlang"
+        }
+      ]
+    },
+    "builtin-functions": {
+      "patterns": [
+        {
+          "match": "\\b(?:write_file|read_file|vibecheck|reverse|filter|reduce|float|range|round|join|push|sort|sqrt|type|vibe|abs|int|len|map|max|min|pop|pow|str)\\b",
+          "name": "support.function.builtin.branlang"
+        }
+      ]
+    },
+    "module-access": {
+      "patterns": [
+        {
+          "match": "\\b(?:control|monitor|matrix|modbus|sensor|serial|solve|stats|genz|math|mqtt|plot|daq|eng)\\b(?=\\s*\\.)",
+          "name": "support.class.module.branlang"
+        }
+      ]
+    },
+    "import-module-names": {
+      "patterns": [
+        {
+          "match": "(?<=\")(?:control|monitor|matrix|modbus|sensor|serial|solve|stats|genz|math|mqtt|plot|daq|eng)(?=\")",
+          "name": "support.class.module.branlang"
+        }
+      ]
+    }
+  }
+}

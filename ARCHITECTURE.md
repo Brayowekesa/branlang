@@ -46,10 +46,11 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `liverun.py` | The live run in full mode: `stream_in_process` runs the program in a server thread and yields the same live events as `stream_in_subprocess`. |
 | `webguard.py` | Limits for a shared web IDE (safe mode only): programs running at once, requests per visitor. |
 | `Dockerfile`, `requirements-deploy.txt`, `DEPLOY.md` | Hosting the web IDE for other people (gunicorn, a user with no rights). |
-| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, `tests/check_live_run.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl`, `tests/check_*.py` and `examples/*.bl`. |
+| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, `tests/check_live_run.py`, `tests/check_vscode.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl`, `tests/check_*.py` and `examples/*.bl`. |
 | `examples/` | Engineering and math demos, also shown in the IDE's Examples menu. All of them must run without errors. |
 | `docs/` | The language reference `docs/LANGUAGE.md` (generated; its hand-written source is `docs/language_template.md`), images and generated reports (for example `docs/TEST_RESULTS.md`). |
-| `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. |
+| `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. `gen_vscode_grammar.py` writes the keyword, built-in and module lists of the VS Code grammar from `lexer.KEYWORDS`, `natives.py`, `stdlib.MODULE_NAMES` and the bundled extensions, and the version in `editors/vscode/package.json` and in the install commands of both READMEs from `version.py`. |
+| `editors/vscode/` | VS Code extension for `.bl` files, with no code and no build step: `package.json`, the TextMate grammar `syntaxes/branlang.tmLanguage.json` (hand-written, except the lists `tools/gen_vscode_grammar.py` fills in), `language-configuration.json` (comments, brackets, indentation after `:`) and `snippets/branlang.json`. `tests/check_vscode.py` checks it is up to date, that every lexer keyword is highlighted, that its regexes compile, that sample lines highlight as expected, and that every snippet parses. A change to the lexer's keywords needs `python tools/gen_vscode_grammar.py`. |
 
 ## 3. Invariants (rules that must always hold)
 
@@ -290,6 +291,7 @@ python app.py                            # web IDE at http://127.0.0.1:5000
 python run_tests.py < /dev/null          # all tests + reference check + examples (VM)
 python run_tests.py --ast < /dev/null    # same on the AST engine
 python tools/gen_language_doc.py         # regenerate docs/LANGUAGE.md after editing its template or the cheat sheet
+python tools/gen_vscode_grammar.py       # update the VS Code grammar after changing keywords, built-ins, modules or version.py
 ```
 
 Supported Python versions: 3.11, 3.12 and 3.13 (CI runs all three). Files the tests write (such as `output.txt`)
