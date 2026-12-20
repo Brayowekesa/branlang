@@ -250,6 +250,22 @@ bran> square(7)
 *   A line ending in `:` starts a block; finish it with an empty line. Open brackets also continue the input.
 *   Errors are reported and the session carries on. Type `exit` (or press Ctrl-D) to quit.
 
+## Editor support
+
+`editors/vscode/` is a Visual Studio Code extension for `.bl` files: syntax highlighting (keywords, comments,
+numbers, strings with their `{...}` expressions, built-in functions and modules), commenting with `Ctrl+/`,
+auto-closing brackets, indentation after a line ending in `:`, and plain-English snippets (`fn`, `when`,
+`for`, `forin`, `loop`, `try`, `class`, `plot`, ...). It has no build step and no dependencies. To install it,
+copy the folder into your extensions folder and restart VS Code:
+
+```bash
+cp -r editors/vscode ~/.vscode/extensions/branlang-0.5.0
+```
+
+Installing from a `.vsix` file (`code --install-extension`) is described in
+[editors/vscode/README.md](editors/vscode/README.md). The grammar's keyword, built-in and module lists are
+generated from the language by `python tools/gen_vscode_grammar.py`, and the tests fail if they fall behind.
+
 ## Error messages
 
 Uncaught errors say where they happened, including inside imported modules:
