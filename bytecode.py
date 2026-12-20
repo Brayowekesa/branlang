@@ -73,6 +73,12 @@ class Op(IntEnum):
     THROW = 56          # pop a value and throw it (catch receives the value itself)
     # Logic
     NOT = 57            # replace the top value with true when it is false-like, else false
+    # Counting loops (for i from a to b step s), fused for speed (docs/BENCHMARKS.md). The counter,
+    # end and step are three neighbouring local slots: counter, counter + 1, counter + 2.
+    FOR_RANGE = 58      # u8 counter slot, u16 forward offset: push the counter (the loop variable)
+                        # while it has not passed the end, else jump out of the loop
+    FOR_STEP = 59       # u8 counter slot, u16 backward offset: add the step to the counter and
+                        # jump back to the FOR_RANGE (a loop iteration, like LOOP)
 
 
 # Size in bytes of each opcode's operand (opcodes not listed take none).
@@ -83,6 +89,7 @@ OPERAND_SIZE = {
     Op.CALL: 1, Op.BUILD_LIST: 2, Op.BUILD_MAP: 2, Op.PRINT_N: 1, Op.ASK: 1, Op.IMPORT: 2,
     Op.CLOSURE: 2, Op.GET_UPVALUE: 1, Op.SET_UPVALUE: 1, Op.CLOSE_FROM: 1,
     Op.CLASS: 2, Op.METHOD: 2, Op.GET_SUPER: 2,
+    Op.FOR_RANGE: 3, Op.FOR_STEP: 3,
 }
 
 ASK_KINDS = {None: 0, 'int': 1, 'float': 2}
@@ -203,6 +210,10 @@ def disassemble(function, out=print):
             line += f"{operand:>4}  -> {ip + 1 + size + operand:04d}"
         elif op == Op.LOOP:
             line += f"{operand:>4}  -> {ip + 1 + size - operand:04d}"
+        elif op in (Op.FOR_RANGE, Op.FOR_STEP):
+            slot, offset = code[ip + 1], (code[ip + 2] << 8) | code[ip + 3]
+            target = ip + 1 + size + offset if op == Op.FOR_RANGE else ip + 1 + size - offset
+            line += f"{slot:>4}  -> {target:04d}"
         elif size:
             line += f"{operand:>4}"
         out(line.rstrip())

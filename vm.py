@@ -18,7 +18,8 @@ _OPCODE_VALUES = tuple(int(Op[name]) for name in (
     'JUMP_IF_FALSE', 'LOOP', 'LT', 'LTE', 'MOD', 'MUL', 'NE', 'NEGATE', 'NULL', 'OR', 'POP',
     'POP_TRY', 'POW', 'PRINT_N', 'RAISE', 'RANGE_COND', 'RETURN', 'SETUP_TRY', 'SET_GLOBAL',
     'SET_INDEX', 'SET_LOCAL', 'SUB', 'TRUE', 'CLOSURE', 'GET_UPVALUE', 'SET_UPVALUE',
-    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2', 'THROW', 'NOT'))
+    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2', 'THROW', 'NOT',
+    'FOR_RANGE', 'FOR_STEP'))
 
 
 class CallFrame:
@@ -302,7 +303,8 @@ class VM:
         GT, GTE, HALT, IMPORT, JUMP, JUMP_IF_FALSE, LOOP, LT, LTE, MOD, MUL, NE, NEGATE, NULL,
         OR, POP, POP_TRY, POW, PRINT_N, RAISE, RANGE_COND, RETURN, SETUP_TRY, SET_GLOBAL,
         SET_INDEX, SET_LOCAL, SUB, TRUE, CLOSURE, GET_UPVALUE, SET_UPVALUE,
-        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2, THROW, NOT) = _OPCODE_VALUES
+        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2, THROW, NOT,
+        FOR_RANGE, FOR_STEP) = _OPCODE_VALUES
         # Everything the loop touches is a local: attribute and global lookups cost
         # time on every instruction. These are the VM's own lists, dicts and sets
         # (changed in place, never replaced while a program runs).
@@ -344,12 +346,23 @@ class VM:
                     else: ip += 2
                 elif op == SET_LOCAL:
                     stack[base + code[ip]] = stack[-1]; ip += 1
+                elif op == FOR_RANGE:
+                    slot = base + code[ip]
+                    i, end, step = stack[slot], stack[slot + 1], stack[slot + 2]
+                    if (step > 0 and i <= end) or (step < 0 and i >= end):  # as RANGE_COND did
+                        push(i); ip += 3
+                    else:
+                        ip += 3 + ((code[ip + 1] << 8) | code[ip + 2])
+                elif op == FOR_STEP:
+                    slot = base + code[ip]
+                    a, b = stack[slot], stack[slot + 2]
+                    # the counter plus the step, exactly as ADD computes it
+                    stack[slot] = to_text(a) + to_text(b) if isinstance(a, str) or isinstance(b, str) else a + b
+                    ip += 3 - ((code[ip + 1] << 8) | code[ip + 2])
+                    if limits is not None: limits.tick()
                 elif op == LOOP:
                     ip += 2 - ((code[ip] << 8) | code[ip + 1])
                     if limits is not None: limits.tick()
-                elif op == RANGE_COND:
-                    step = pop(); end = pop(); i = stack[-1]
-                    stack[-1] = (step > 0 and i <= end) or (step < 0 and i >= end)
 
                 elif op == CALL:
                     call_ip = ip - 1
@@ -521,6 +534,9 @@ class VM:
                 elif op == CLOSE_FROM:
                     slot = code[ip]; ip += 1
                     if open_upvalues: self._close_upvalues(base + slot)
+                elif op == RANGE_COND:  # no longer emitted (FOR_RANGE replaced it); kept, as opcodes are never reused
+                    step = pop(); end = pop(); i = stack[-1]
+                    stack[-1] = (step > 0 and i <= end) or (step < 0 and i >= end)
                 elif op == GET_ITER:
                     obj = stack[-1]
                     if isinstance(obj, list): stack[-1] = iter(obj)
