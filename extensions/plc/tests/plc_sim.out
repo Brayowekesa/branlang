@@ -1,0 +1,25 @@
+{'id': 1, 'kind': 'simulated', 'target': 'sim', 'rack': 0, 'slot': 1, 'pdu_size': 480, 'open': true}
+simulated 0 1 480 true
+high setpoint: 80.0 low setpoint: 60.0
+temperature setpoint: 40.0
+level: 40.0 %, temperature: 15.0 C, volume: 400.0 L
+false false 11059 4147
+level from the analog input: 40.0
+0 0 false
+time: 1
+inlet valve: true level: 41.8
+time: 10
+level: 59.8 inlet starts: 1
+time: 10.5 scan cycles: 105
+level: 80.0 inlet valve: false
+{'name': 'level', 'address': 'DB1.DBD12', 'type': 'real'}
+{'level': 80.0, 'inlet': false, 'pump': false, 'heater': false, 'lamp': false, 'temperature': 15.0, 'cycles': 305, 'high_sp': 80.0, 'auto': true, 'drain': false, 'heat': false}
+80.0
+level 44.12 %, pump true, heater true, temperature 20.686 C
+level 9.92 %, pump false, alarm lamp true, low switch true, low alarm true
+level: 90.12 high switch: true inlet: false high alarm: true
+IW64: 24916 IW66: 6241
+[66, 170, 0, 0, 66, 112, 0, 0, 66, 32, 0, 0]
+[0, 0, 1, 2, 3, 250, 0, 0]
+256 8
+false

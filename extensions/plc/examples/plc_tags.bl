@@ -1,0 +1,32 @@
+// Reading a PLC with tags
+// Give names to the simulated PLC's addresses, read them all at once, and heat the tank with a thermostat.
+import "plc"
+import "monitor"
+
+mem cpu = plc.connect("sim")
+
+// A tag is a name, a Siemens address and a type. plc.read_tags reads them all in one request.
+mem tags = []
+push(tags, plc.tag("level", "DB1.DBD12", "real"))
+push(tags, plc.tag("temperature", "DB1.DBD16", "real"))
+push(tags, plc.tag("setpoint", "DB1.DBD8", "real"))
+push(tags, plc.tag("heat", "M0.2"))
+push(tags, plc.tag("heater", "Q0.2"))
+push(tags, plc.tag("raw_temperature", "IW66", "int"))
+for tag in tags:
+    show("{tag.name}: {tag.address} ({tag.type})")
+show(plc.read_tags(cpu, tags))
+
+// Switch on heating with a 30 C setpoint, and chart the temperature (in the web IDE the chart moves).
+plc.write_tags(cpu, tags, {"setpoint": 30, "heat": true})
+mem chart = monitor.chart("Tank temperature", {"unit": "C", "high": 31})
+for second from 0 to 150:
+    when second > 0:
+        plc.step(cpu)
+    mem now = plc.read_tags(cpu, tags)
+    monitor.add(chart, second, now.temperature)
+    when second % 30 == 0:
+        show("t = {second} s   {now.temperature} C   heater {now.heater}   analog input {now.raw_temperature}")
+
+show(monitor.text(chart))
+plc.close(cpu)

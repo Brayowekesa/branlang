@@ -478,6 +478,7 @@ like built-in modules, with `import "name"`. BranLang comes with these (each has
 | `daq` | simulated signals, recording several channels, smoothing, threshold crossings, CSV logs | files |
 | `serial` | serial/USB instruments with SCPI commands; simulated multimeter, power supply and echo | hardware |
 | `modbus` | Modbus TCP and RTU client (registers and coils); a simulated water tank | network, hardware |
+| `plc` | Siemens S7 client (S7comm, port 102): data blocks, merkers, inputs and outputs by address like `DB1.DBD4`, tags; a simulated S7 PLC with a tank | network, hardware |
 | `mqtt` | MQTT 3.1.1 client for IoT brokers: publish, subscribe with wildcards, latest values; a simulated broker with a tank | network |
 | `monitor` | live charts in the web IDE while the program runs, alarm limits, sparkline status text | nothing |
 | `sensor` | a simulated sensor, and the template for writing your own | nothing |

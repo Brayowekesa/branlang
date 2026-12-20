@@ -1,0 +1,48 @@
+The PLC answered 'address out of range' for DB1.DBD40: it is past the end of data block DB1. On an S7-1200/1500 this also happens when the data block uses optimized block access: switch that off in the block's properties.
+The PLC answered 'object does not exist' for DB3.DBW0: there is no data block DB3 in the PLC.
+The PLC answered 'address out of range' for MW300: it is past the end of the merkers (M).
+The PLC answered 'address out of range' for Q200.0: it is past the end of the outputs (Q).
+The PLC answered 'address out of range' for IW127: it is past the end of the inputs (I).
+The PLC answered 'address out of range' for DB2.DBB60 to DB2.DBB69: it is past the end of data block DB2. On an S7-1200/1500 this also happens when the data block uses optimized block access: switch that off in the block's properties.
+The PLC answered 'object does not exist' for DB9.DBB0: there is no data block DB9 in the PLC.
+The PLC answered 'object does not exist' for DB5.DBX0.0: there is no data block DB5 in the PLC.
+The PLC refused the request: PUT/GET access is not enabled on the PLC. In TIA Portal, open the CPU's properties, go to Protection & Security > Connection mechanisms, tick 'Permit access with PUT/GET communication from remote partner', and download to the PLC.
+plc.read(): 'DB1.DBD' is not an S7 address. Use the Siemens style, like "DB1.DBX0.0", "DB1.DBW2", "DB1.DBD4", "M0.1", "MW10", "I0.0" or "Q0.3".
+plc.read(): 'M0.8' is not an S7 address: the bit number after the dot must be from 0 to 7.
+plc.read(): 'M0' is not an S7 address: a bit address needs the bit number after a dot, like "M0.0".
+plc.read(): 'MW0.1' is not an S7 address: only bit addresses (like "M0.1" or "DB1.DBX0.1") have a dot and a bit number.
+plc.read(): 'DB0.DBB0' is not an S7 address: the data block number must be from 1 to 65535.
+plc.read(): 'T5' is not an S7 address. Use the Siemens style, like "DB1.DBX0.0", "DB1.DBW2", "DB1.DBD4", "M0.1", "MW10", "I0.0" or "Q0.3".
+plc.read(): the address must be text, like "DB1.DBD4".
+plc.read(): say what DB1.DBD12 holds by adding its type: "real", "dint" or "dword".
+plc.read(): say what MW10 holds by adding its type: "int" or "word".
+plc.read(): a real is 4 bytes, but DB1.DBW12 is 2 bytes. Use an address like "DB1.DBD0" or "MD0" for a real.
+plc.read(): an int is 2 bytes, but M0.0 is a single bit. Use an address like "DB1.DBW0" or "MW0" for an int.
+plc.read(): a bool is a single bit, but MB0 is 1 byte. Use an address like "DB1.DBX0.0" or "M0.0" for a bool.
+plc.read(): 'double' is not a type. Types are "bool", "byte", "int", "word", "dint", "dword" or "real".
+plc.write(): an int value must be a whole number from -32768 to 32767.
+plc.write(): a byte value must be a whole number from 0 to 255.
+plc.write(): a word value must be a whole number from 0 to 65535.
+plc.write(): the number is too big for a real (32-bit float).
+plc.write(): a real value must be a number.
+plc.write(): a bool value must be true or false (or 1 or 0).
+plc.write_bytes(): every byte must be a whole number from 0 to 255.
+plc.write_bytes(): give the first byte, like "DB1.DBB0" or "MB0", not a bit address.
+plc.read_bytes(): the count must be a whole number from 1 to 65536.
+plc.tag(): the name must be text, like "level".
+plc.read(): a tag already has a type, so leave the type out.
+plc.read_tags(): two tags are called 'a'. Give each tag its own name.
+plc.read_tags(): a tag must come from plc.tag(name, address, type).
+plc.write_tags(): there is no tag called 'b' in the tags.
+plc.read_tags(): the tags must be an array of 1 to 1000 tags from plc.tag(...).
+plc.connect(): the target must be text, like "sim" or "192.168.0.1".
+plc.connect(): '10.0.0.1:99999' is not a PLC address: the port must be a whole number from 1 to 65535.
+plc.connect(): 'http://plc/' is not a PLC address: use "sim", an IP address like "192.168.0.1", "host" or "host:port".
+plc.connect(): unknown option 'speed'. Options are: rack, slot, timeout, put_get.
+plc.connect(): the rack must be a whole number from 0 to 7 (usually 0).
+plc.connect(): the slot must be a whole number from 0 to 31 (1 for an S7-1200/1500, 2 for an S7-300).
+plc.connect(): the timeout must be a number of seconds, more than 0 and at most 60.
+plc.step(): the seconds must be a number from 0 to 10000.
+plc.read() needs a device from plc.connect(...) as its first argument.
+plc.read(): the device is closed. Connect to it again with plc.connect(...).
+plc.step(): the device is closed. Connect to it again with plc.connect(...).

@@ -84,6 +84,7 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [modbus (extension)](#modbus-extension)
   - [monitor (extension)](#monitor-extension)
   - [mqtt (extension)](#mqtt-extension)
+  - [plc (extension)](#plc-extension)
   - [sensor (extension)](#sensor-extension)
   - [serial (extension)](#serial-extension)
 
@@ -1232,6 +1233,7 @@ examples use the plain-English one.
 | `mqtt` | `mqtt.disconnect` | `mqtt.close` |
 | `mqtt` | `mqtt.send` | `mqtt.publish` |
 | `mqtt` | `mqtt.listen` | `mqtt.subscribe` |
+| `plc` | `plc.disconnect` | `plc.close` |
 | `sensor` | `sensor.measure` | `sensor.read` |
 | `serial` | `serial.readline` | `serial.read_line` |
 | `serial` | `serial.send` | `serial.write` |
@@ -1562,6 +1564,23 @@ A bundled extension; load with `import "mqtt"`. An MQTT 3.1.1 client for IoT dev
 | `mqtt.latest(client, topic)` | The value of the last message seen on topic, or null; without a topic, an object of every topic's last value. Use it with monitor.watch to chart a topic. |  |
 | `mqtt.step(client, seconds)` | Simulated broker only: let the simulated tank run for some seconds (default 1); gives the simulated time. |  |
 | `mqtt.matches(filter, topic)` | Whether a topic filter matches a topic: mqtt.matches("plant/+/level", "plant/tank/level") is true. |  |
+
+### plc (extension)
+
+A bundled extension; load with `import "plc"`. A Siemens S7 PLC client (S7comm over ISO-on-TCP, port 102): read and write data blocks, merkers, inputs and outputs by address, like "DB1.DBD4" or "M0.1", as bool, byte, int, dint, word, dword or real, and with tags. Includes a simulated S7 PLC with a water tank to practise on.
+
+| Use | What it does | Other names |
+| --- | --- | --- |
+| `plc.connect(target, options)` | Connect to a PLC: "sim" (the simulated PLC and tank), or an IP address like "192.168.0.1" (or "host:port", port 102 by default). options is optional: {"rack": 0, "slot": 1, "timeout": 2}; S7-1200/1500 use rack 0, slot 1 and need PUT/GET access, S7-300 uses slot 2. Gives a device object. |  |
+| `plc.close(device)` | Close the connection. Using the device afterwards is an error; closing twice does nothing. | `plc.disconnect(device)` |
+| `plc.read(device, address, type)` | Read one value by its Siemens address, like plc.read(cpu, "DB1.DBD12", "real"). Types: "bool", "byte", "int", "word", "dint", "dword", "real"; bit addresses ("M0.1") are bool and byte addresses ("MB0") are byte unless you say otherwise. address can also be a tag. |  |
+| `plc.write(device, address, value, type)` | Write one value, like plc.write(cpu, "DB1.DBD0", 75.5, "real") or plc.write(cpu, "M0.0", true); bits are written alone, the bits next to them do not change. address can also be a tag. |  |
+| `plc.read_bytes(device, address, count)` | Read count raw bytes from a first byte, like plc.read_bytes(cpu, "DB1.DBB0", 16); gives an array of numbers 0 to 255. Long reads are split to fit the PLC. |  |
+| `plc.write_bytes(device, address, values)` | Write an array of raw bytes (0 to 255) from a first byte, like plc.write_bytes(cpu, "DB2.DBB0", [1, 2, 3]). |  |
+| `plc.tag(name, address, type)` | A named value in the PLC, like plc.tag("level", "DB1.DBD12", "real"); use it with plc.read, plc.write, plc.read_tags and plc.write_tags. |  |
+| `plc.read_tags(device, tags)` | Read an array of tags together (few requests); gives an object of values by tag name, like {"level": 40.0, "pump": false}. |  |
+| `plc.write_tags(device, tags, values)` | Write several tags together: values is an object by tag name, like plc.write_tags(cpu, tags, {"setpoint": 75, "auto": true}). |  |
+| `plc.step(device, seconds)` | Simulated PLC only: run the simulated PLC and tank for some seconds (default 1, in steps of 0.1 s, one scan cycle each); gives the simulated time in seconds. |  |
 
 ### sensor (extension)
 

@@ -1,0 +1,6 @@
+// An error from the PLC that is not caught stops the program with its line number
+import "plc"
+mem cpu = plc.connect("sim")
+show(plc.read(cpu, "DB1.DBD36", "real"))
+show(plc.read(cpu, "DB1.DBD37", "real"))
+show("never printed")
