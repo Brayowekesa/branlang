@@ -1,0 +1,1 @@
+BranLang Error (line 5): The PLC answered 'address out of range' for DB1.DBD37: it is past the end of data block DB1. On an S7-1200/1500 this also happens when the data block uses optimized block access: switch that off in the block's properties.

@@ -1,0 +1,34 @@
+// Tank control on an S7 PLC
+// Switch the simulated S7 PLC to automatic level control, watch its tank for two minutes and plot the level.
+import "plc"
+import "plot"
+
+// "sim" is a simulated S7-1200. For a real one write its IP address, like plc.connect("192.168.0.1").
+mem cpu = plc.connect("sim")
+
+// The level setpoints are reals in data block DB1: fill below 50 %, stop at 70 %.
+plc.write(cpu, "DB1.DBD0", 70, "real")
+plc.write(cpu, "DB1.DBD4", 50, "real")
+// The HMI bits are merkers: M0.0 is automatic mode, M0.1 runs the outlet pump.
+plc.write(cpu, "M0.0", true)
+plc.write(cpu, "M0.1", true)
+
+mem times = []
+mem levels = []
+for second from 0 to 120:
+    when second > 0:
+        plc.step(cpu)
+    mem level = plc.read(cpu, "DB1.DBD12", "real")
+    push(times, second)
+    push(levels, level)
+    when second % 20 == 0:
+        show("t = {second} s   level {level} %   inlet valve {plc.read(cpu, "Q0.0")}   outlet pump {plc.read(cpu, "Q0.1")}")
+
+show("lowest {min(levels)} %, highest {max(levels)} %, the inlet valve opened {plc.read(cpu, "DB1.DBW24", "int")} times")
+plc.close(cpu)
+
+plot.line(times, levels)
+plot.name("Simulated S7 PLC, automatic level control between 50 % and 70 %")
+plot.xlabel("time (s)")
+plot.ylabel("level (%)")
+plot.show()

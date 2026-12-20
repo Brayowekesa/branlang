@@ -1,0 +1,229 @@
+// Mistakes with the plc extension are BranLang errors that try/catch can catch.
+import "plc"
+
+mem cpu = plc.connect("sim")
+
+// Errors the PLC answers with.
+try:
+    plc.read(cpu, "DB1.DBD40", "real")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "DB3.DBW0", "int")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "MW300", "int")
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "Q200.0", true)
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "IB127")
+    plc.read(cpu, "IW127", "word")
+catch e:
+    show(e)
+try:
+    plc.read_bytes(cpu, "DB2.DBB60", 10)
+catch e:
+    show(e)
+// A long read is sent in pieces; the error names the whole range asked for.
+try:
+    plc.read_bytes(cpu, "MB0", 600)
+catch e:
+    show(e)
+try:
+    plc.write_bytes(cpu, "DB9.DBB0", [1])
+catch e:
+    show(e)
+mem tags = [plc.tag("ok", "M0.0"), plc.tag("missing", "DB5.DBX0.0")]
+try:
+    plc.read_tags(cpu, tags)
+catch e:
+    show(e)
+
+// A PLC with PUT/GET access switched off (an S7-1200/1500 setting) refuses every read and write.
+mem locked = plc.connect("sim", {"put_get": false})
+try:
+    plc.read(locked, "DB1.DBD12", "real")
+catch e:
+    show(e)
+
+// Addresses.
+try:
+    plc.read(cpu, "DB1.DBD", "real")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "M0.8")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "M0")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "MW0.1", "int")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "DB0.DBB0")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "T5")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, 40001)
+catch e:
+    show(e)
+
+// Types.
+try:
+    plc.read(cpu, "DB1.DBD12")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "MW10")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "DB1.DBW12", "real")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "M0.0", "int")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "MB0", "bool")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, "MD0", "double")
+catch e:
+    show(e)
+
+// Values.
+try:
+    plc.write(cpu, "DB2.DBW0", 40000, "int")
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "DB2.DBB0", 256)
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "DB2.DBW0", 1.5, "word")
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "DB2.DBD0", 1e40, "real")
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "DB2.DBD0", 10 ** 400, "real")
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "M0.0", 2.0)
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "DB2.DBD0", "hot", "real")
+catch e:
+    show(e)
+try:
+    plc.write(cpu, "M0.0", "on")
+catch e:
+    show(e)
+try:
+    plc.write_bytes(cpu, "DB2.DBB0", [1, 300])
+catch e:
+    show(e)
+try:
+    plc.write_bytes(cpu, "DB2.DBX0.0", [1])
+catch e:
+    show(e)
+try:
+    plc.read_bytes(cpu, "DB2.DBB0", 0)
+catch e:
+    show(e)
+
+// Tags.
+try:
+    plc.tag("", "M0.0")
+catch e:
+    show(e)
+try:
+    plc.read(cpu, plc.tag("level", "DB1.DBD12", "real"), "real")
+catch e:
+    show(e)
+try:
+    plc.read_tags(cpu, [plc.tag("a", "M0.0"), plc.tag("a", "M0.1")])
+catch e:
+    show(e)
+try:
+    plc.read_tags(cpu, [{"name": "x"}])
+catch e:
+    show(e)
+try:
+    plc.write_tags(cpu, [plc.tag("a", "M0.0")], {"b": true})
+catch e:
+    show(e)
+try:
+    plc.read_tags(cpu, [])
+catch e:
+    show(e)
+
+// Connecting.
+try:
+    plc.connect(102)
+catch e:
+    show(e)
+try:
+    plc.connect("10.0.0.1:99999")
+catch e:
+    show(e)
+try:
+    plc.connect("http://plc/")
+catch e:
+    show(e)
+try:
+    plc.connect("sim", {"speed": 3})
+catch e:
+    show(e)
+try:
+    plc.connect("sim", {"rack": 9})
+catch e:
+    show(e)
+try:
+    plc.connect("sim", {"slot": -1})
+catch e:
+    show(e)
+try:
+    plc.connect("sim", {"timeout": 0})
+catch e:
+    show(e)
+try:
+    plc.step(cpu, -1)
+catch e:
+    show(e)
+try:
+    plc.read(42, "M0.0")
+catch e:
+    show(e)
+
+// A closed device.
+plc.close(cpu)
+try:
+    plc.read(cpu, "M0.0")
+catch e:
+    show(e)
+try:
+    plc.step(cpu)
+catch e:
+    show(e)
