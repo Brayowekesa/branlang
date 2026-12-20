@@ -112,11 +112,14 @@ class Compiler:
         self.chunk.code[offset] = (jump >> 8) & 0xFF
         self.chunk.code[offset + 1] = jump & 0xFF
 
-    def emit_loop(self, loop_start):
-        offset = len(self.chunk.code) - loop_start + 3
+    def emit_loop(self, loop_start, op=Op.LOOP, slot=None):
+        """Emit a backward jump to loop_start: LOOP, or FOR_STEP with its counter slot first."""
+        size = 3 if slot is None else 4  # the whole instruction, operands included
+        offset = len(self.chunk.code) - loop_start + size
         if offset > MAX_U16:
             raise CompileError("Loop body too large.")
-        self.emit_u16(Op.LOOP, offset)
+        prefix = (op,) if slot is None else (op, slot)
+        self.emit(*prefix, (offset >> 8) & 0xFF, offset & 0xFF)
 
     def emit_raise(self, message):
         self.emit_constant(message)
@@ -389,10 +392,7 @@ class Compiler:
 
         for jump in ctx.continue_jumps:
             self.patch_jump(jump)
-        offset = len(self.chunk.code) - loop_start + 4
-        if offset > MAX_U16:
-            raise CompileError("Loop body too large.")
-        self.emit(Op.FOR_STEP, counter, (offset >> 8) & 0xFF, offset & 0xFF)
+        self.emit_loop(loop_start, Op.FOR_STEP, counter)
 
         self.patch_jump(exit_jump)
         for jump in ctx.break_jumps:

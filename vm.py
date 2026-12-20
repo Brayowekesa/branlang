@@ -307,7 +307,9 @@ class VM:
         FOR_RANGE, FOR_STEP) = _OPCODE_VALUES
         # Everything the loop touches is a local: attribute and global lookups cost
         # time on every instruction. These are the VM's own lists, dicts and sets
-        # (changed in place, never replaced while a program runs).
+        # (changed in place, never replaced while a program runs). In particular push/pop are
+        # bound to this exact stack list: nothing may assign a new list to self.stack while
+        # _execute runs (only reset() does, between REPL inputs), or push/pop would act on the old one.
         stack, frames, globals_ = self.stack, self.frames, self.globals
         push, pop = stack.append, stack.pop
         const_globals, handlers = self.const_globals, self.handlers
@@ -419,7 +421,8 @@ class VM:
                     upvalues = frame.closure.upvalues
 
                 elif op == GET_INDEX:
-                    # Fast paths for the common cases; anything else (and every error)
+                    # Inline fast paths for the common cases; keep them in step with _get_member
+                    # (tests/member_rules.bl and member_rules_classes.bl). Anything else (and every error)
                     # goes through _get_member, which has the full rules and messages.
                     key = pop(); obj = stack[-1]
                     cls = obj.__class__
@@ -464,6 +467,7 @@ class VM:
                         raise VMError(f"Cannot assign to constant '{name}'.")
                     globals_[name] = stack[-1]
                 elif op == SET_INDEX:
+                    # Inline fast paths as in GET_INDEX; keep them in step with _set_member.
                     value = pop(); key = pop(); obj = stack[-1]
                     cls = obj.__class__
                     if cls is list and key.__class__ is int and 0 <= key < len(obj):
@@ -537,7 +541,9 @@ class VM:
                 elif op == CLOSE_FROM:
                     slot = code[ip]; ip += 1
                     if open_upvalues: self._close_upvalues(base + slot)
-                elif op == RANGE_COND:  # no longer emitted (FOR_RANGE replaced it); kept, as opcodes are never reused
+                elif op == RANGE_COND:
+                    # Reserved: the compiler no longer emits RANGE_COND (FOR_RANGE replaced it). The branch
+                    # stays so the opcode number is never reused and older bytecode would still run.
                     step = pop(); end = pop(); i = stack[-1]
                     stack[-1] = (step > 0 and i <= end) or (step < 0 and i >= end)
                 elif op == GET_ITER:
@@ -614,6 +620,7 @@ class VM:
 
     @staticmethod
     def _get_member(obj, key, in_class):
+        # GET_INDEX in _execute has inline fast paths for the common cases; keep them in step.
         if isinstance(obj, ObjInstance):
             if not isinstance(key, str): raise VMError("Property name must be a string.")
             if not in_class and _is_private(key):
@@ -646,6 +653,7 @@ class VM:
 
     @staticmethod
     def _set_member(obj, key, value, in_class):
+        # SET_INDEX in _execute has inline fast paths for the common cases; keep them in step.
         if isinstance(obj, ObjInstance):
             if not isinstance(key, str): raise VMError("Property name must be a string.")
             if not in_class and _is_private(key):
