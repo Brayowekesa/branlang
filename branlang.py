@@ -45,8 +45,9 @@ def run_file(filename, stdin_text=None, engine=None, disassemble=False):
         sys.exit(1)
     run(source_code, stdin_text=stdin_text, engine=engine, disassemble=disassemble)
 
-if __name__ == '__main__':
-    args = sys.argv[1:]
+def main(argv=None):
+    """`python branlang.py ...` and the `branlang` command: run a file, or start the REPL without one."""
+    args = list(sys.argv[1:] if argv is None else argv)
     if args in (['--version'], ['-V']):
         from version import VERSION
         print(f"BranLang {VERSION}")
@@ -64,8 +65,10 @@ if __name__ == '__main__':
         repl.main(engine or DEFAULT_ENGINE)  # no file: interactive prompt
         sys.exit(0)
     if len(args) != 1:
-        print("Usage: python branlang.py [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)\n"
-              "       python branlang.py --version")
+        from extensions import INSTALLED
+        prog = "branlang" if INSTALLED else "python branlang.py"
+        print(f"Usage: {prog} [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)\n"
+              f"       {prog} --version")
         sys.exit(1)
     filename = args[0]
     stdin_text = None
@@ -81,3 +84,19 @@ if __name__ == '__main__':
         import traceback
         traceback.print_exc()
         sys.exit(1)
+
+
+def ide_main():
+    """The `branlang-ide` command: the web IDE (app.py), which needs `pip install "branlang[ide]"`."""
+    try:
+        import flask, dotenv, requests  # noqa: F401
+    except ImportError as e:
+        print(f"The BranLang web IDE needs the Python package '{e.name}'. Install the IDE extras with:\n"
+              '    pip install "branlang[ide]"', file=sys.stderr)
+        sys.exit(1)
+    import app  # an installed app.py reads .env (GOOGLE_API_KEY) from the current folder only
+    app.main()
+
+
+if __name__ == '__main__':
+    main()

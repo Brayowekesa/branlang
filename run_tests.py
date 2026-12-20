@@ -98,6 +98,7 @@ def run_single_test(test_name, engine='vm', test_dir=TEST_DIR, cwd=ROOT_DIR):
 #   check_server_limits.py      shared-server limits: plot size, slow readers, Stop in full mode, Host/Origin
 #   check_vscode.py             the VS Code extension (editors/vscode/): grammar in step with the lexer
 #                               (tools/gen_vscode_grammar.py), highlighting samples, snippets parse
+#   check_packaging.py          pyproject.toml: build the wheel, install it in a fresh venv, run the commands
 CHECKS = [
     ("check_reference.py", "reference/coverage check"),
     ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
@@ -108,6 +109,7 @@ CHECKS = [
     ("check_live_run.py", "web IDE live run check"),
     ("check_server_limits.py", "web IDE server limits check"),
     ("check_vscode.py", "VS Code extension check"),
+    ("check_packaging.py", "packaging (pip install) check"),
 ]
 
 def run_check(script, description):
@@ -119,7 +121,10 @@ def run_check(script, description):
         capture_output=True, text=True, encoding='utf-8', cwd=ROOT_DIR, env=env, input="",
     )
     if result.returncode == 0:
-        return True, "PASSED"
+        # A check that cannot run here prints "<script name>: SKIPPED (reason)" and passes: show that line.
+        marker = Path(script).name + ": SKIPPED"
+        skipped = [line for line in result.stdout.splitlines() if line.startswith(marker)]
+        return True, f"PASSED ({skipped[0]})" if skipped else "PASSED"
     return False, f"FAILED: {description}.\n" + result.stdout + result.stderr
 
 
