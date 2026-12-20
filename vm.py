@@ -312,6 +312,7 @@ class VM:
         push, pop = stack.append, stack.pop
         const_globals, handlers = self.const_globals, self.handlers
         get_member, set_member = self._get_member, self._set_member
+        Module = stdlib.Module
         frame = frames[-1]
         code, constants = frame.function.chunk.code, frame.function.chunk.constants
         base, ip = frame.base, frame.ip
@@ -426,6 +427,8 @@ class VM:
                         stack[-1] = obj[key]
                     elif cls is dict and key.__class__ is str:
                         stack[-1] = obj.get(key)
+                    elif cls is Module and key.__class__ is str and key in obj:  # math.sin, ...
+                        stack[-1] = obj[key]
                     elif (cls is ObjInstance and key.__class__ is str and key in obj.fields
                           and (key[:1] != '_' or frame.function.in_class)):
                         stack[-1] = obj.fields[key]

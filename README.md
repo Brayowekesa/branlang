@@ -619,6 +619,8 @@ and fails if any of them stops with an error.
 Bundled extensions are tested the same way: every `extensions/<name>/tests/*.bl` on both engines, and every
 `extensions/<name>/examples/*.bl`; `tests/check_extensions.py` checks the extension loader and `branpkg`, and
 `tests/check_live_run.py` checks the web IDE's live run (streamed output and charts, Stop, safe-mode limits).
+`tests/check_bench.py` runs the benchmark programs in `benchmarks/` at a small size on both engines and
+checks their answers. To time them, run `python tools/bench.py` (results in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
 
 GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
 The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).

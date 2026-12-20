@@ -46,10 +46,11 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `liverun.py` | The live run in full mode: `stream_in_process` runs the program in a server thread and yields the same live events as `stream_in_subprocess`. |
 | `webguard.py` | Limits for a shared web IDE (safe mode only): programs running at once, requests per visitor. |
 | `Dockerfile`, `requirements-deploy.txt`, `DEPLOY.md` | Hosting the web IDE for other people (gunicorn, a user with no rights). |
-| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, `tests/check_live_run.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl`, `tests/check_*.py` and `examples/*.bl`. |
+| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, `tests/check_live_run.py`, `tests/check_server_limits.py`, `tests/check_bench.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl`, `tests/check_*.py` and `examples/*.bl`. |
 | `examples/` | Engineering and math demos, also shown in the IDE's Examples menu. All of them must run without errors. |
+| `benchmarks/` | Benchmark programs for both engines (`tools/bench.py`, results in `docs/BENCHMARKS.md`). Not golden tests: `tests/check_bench.py` runs each at a small size and checks its checksum. |
 | `docs/` | The language reference `docs/LANGUAGE.md` (generated; its hand-written source is `docs/language_template.md`), images and generated reports (for example `docs/TEST_RESULTS.md`). |
-| `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. |
+| `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. `bench.py` times `benchmarks/*.bl` on both engines (`--quick`, `--profile`). |
 
 ## 3. Invariants (rules that must always hold)
 
@@ -206,7 +207,7 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   - **Time limit** (5 s, `BRANLANG_TIME_LIMIT`). `stdlib.safe_mode()` puts a `Limits` object in thread-local run
     state, next to `capture_figures`. Each engine reads its ticker once (`stdlib.run_ticker()`: the `Limits`, a
     `StopCheck` during a live run that can be stopped (see Live run), or `None`) and calls `tick()` on every loop
-    iteration and function call: the VM on `LOOP` and on each frame push (`CALL`,
+    iteration and function call: the VM on `LOOP` and `FOR_STEP` and on each frame push (`CALL`,
     `call_method`), the AST interpreter in `visit_Loop`/`visit_For`/`visit_ForEach` and `BranFunction.__call__`.
     `tick()` checks the clock every 1000 ticks and raises `LimitError` ("The program took longer than 5 seconds and
     was stopped."). `LimitError` is a `BranError` that `try/catch` cannot catch, and `describe` prints it without a
@@ -290,6 +291,7 @@ python app.py                            # web IDE at http://127.0.0.1:5000
 python run_tests.py < /dev/null          # all tests + reference check + examples (VM)
 python run_tests.py --ast < /dev/null    # same on the AST engine
 python tools/gen_language_doc.py         # regenerate docs/LANGUAGE.md after editing its template or the cheat sheet
+python tools/bench.py                    # time benchmarks/*.bl on both engines (docs/BENCHMARKS.md); --quick for a smoke test
 ```
 
 Supported Python versions: 3.11, 3.12 and 3.13 (CI runs all three). Files the tests write (such as `output.txt`)
