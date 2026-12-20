@@ -394,7 +394,7 @@
     "module-access": {
       "patterns": [
         {
-          "match": "\\b(?:control|monitor|matrix|modbus|sensor|serial|solve|stats|genz|math|mqtt|plot|daq|eng)\\b(?=\\s*\\.)",
+          "match": "\\b(?:control|monitor|matrix|modbus|sensor|serial|solve|stats|genz|math|mqtt|plot|daq|eng|plc)\\b(?=\\s*\\.)",
           "name": "support.class.module.branlang"
         }
       ]
@@ -402,7 +402,7 @@
     "import-module-names": {
       "patterns": [
         {
-          "match": "(?<=\")(?:control|monitor|matrix|modbus|sensor|serial|solve|stats|genz|math|mqtt|plot|daq|eng)(?=\")",
+          "match": "(?<=\")(?:control|monitor|matrix|modbus|sensor|serial|solve|stats|genz|math|mqtt|plot|daq|eng|plc)(?=\")",
           "name": "support.class.module.branlang"
         }
       ]
