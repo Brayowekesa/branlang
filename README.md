@@ -255,15 +255,15 @@ bran> square(7)
 `editors/vscode/` is a Visual Studio Code extension for `.bl` files: syntax highlighting (keywords, comments,
 numbers, strings with their `{...}` expressions, built-in functions and modules), commenting with `Ctrl+/`,
 auto-closing brackets, indentation after a line ending in `:`, and plain-English snippets (`fn`, `when`,
-`for`, `forin`, `loop`, `try`, `class`, `plot`, ...). It has no build step and no dependencies. To install it,
-copy the folder into your extensions folder and restart VS Code:
+`for`, `forin`, `loop`, `try`, `class`, `plot`, ...), and it makes VS Code indent `.bl` files with spaces (BranLang
+does not accept tabs). It has no build step and no dependencies. Install it from a `.vsix` file
+(`code --install-extension branlang-0.5.0.vsix`), or copy the folder and reload VS Code:
 
 ```bash
-cp -r editors/vscode ~/.vscode/extensions/branlang-0.5.0
+cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.5.0
 ```
 
-Installing from a `.vsix` file (`code --install-extension`) is described in
-[editors/vscode/README.md](editors/vscode/README.md). The grammar's keyword, built-in and module lists are
+Both ways are described in [editors/vscode/README.md](editors/vscode/README.md). The grammar's keyword, built-in and module lists are
 generated from the language by `python tools/gen_vscode_grammar.py`, and the tests fail if they fall behind.
 
 ## Error messages

@@ -291,7 +291,7 @@ python app.py                            # web IDE at http://127.0.0.1:5000
 python run_tests.py < /dev/null          # all tests + reference check + examples (VM)
 python run_tests.py --ast < /dev/null    # same on the AST engine
 python tools/gen_language_doc.py         # regenerate docs/LANGUAGE.md after editing its template or the cheat sheet
-python tools/gen_vscode_grammar.py       # update the VS Code grammar after changing keywords, built-ins or modules
+python tools/gen_vscode_grammar.py       # update the VS Code grammar after changing keywords, built-ins, modules or version.py
 ```
 
 Supported Python versions: 3.11, 3.12 and 3.13 (CI runs all three). Files the tests write (such as `output.txt`)

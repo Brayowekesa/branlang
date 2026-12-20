@@ -11,8 +11,12 @@
 #   "module-access"        `name.` for the stdlib modules (stdlib.MODULE_NAMES) and the bundled extensions
 #   "import-module-names"  the same names inside import "name"
 # It also sets "version" in editors/vscode/package.json, and the version in the install commands
-# (branlang-X.Y.Z) of editors/vscode/README.md and the "Editor support" part of README.md, to VERSION
-# from version.py.
+# (branlang-X.Y.Z) of editors/vscode/README.md and of the "## Editor support" section of README.md (only
+# there), to VERSION from version.py. So a version bump in version.py needs a rerun of this script.
+#
+# Identifiers in the grammar must start with an ASCII letter or _ ([A-Za-z_]\w*), while the lexer also accepts
+# names that start with other Unicode letters. Such names still work; they just get no function, class or member
+# colouring.
 # Both files are written as JSON with two-space indentation, so edit the grammar by hand and then run this
 # script to tidy it. tests/check_vscode.py fails the test run when any of these files differs from what this
 # script would write. Standard library only.
@@ -33,7 +37,9 @@ from version import VERSION  # noqa: E402
 VSCODE = ROOT / "editors" / "vscode"
 GRAMMAR = VSCODE / "syntaxes" / "branlang.tmLanguage.json"
 PACKAGE = VSCODE / "package.json"
-READMES = [VSCODE / "README.md", ROOT / "README.md"]  # install commands name the folder branlang-<version>
+README = VSCODE / "README.md"
+ROOT_README = ROOT / "README.md"
+VERSIONED = re.compile(r"\bbranlang-\d+\.\d+\.\d+\b")  # install commands name branlang-<version>
 
 # TextMate scope -> keywords. Order matters only for the order of the patterns in the grammar.
 CATEGORIES = [
@@ -107,9 +113,14 @@ def build():
     package = json.loads(PACKAGE.read_text(encoding="utf-8"))
     package["version"] = VERSION
     files = {GRAMMAR: dump(grammar), PACKAGE: dump(package)}
-    for readme in READMES:
-        files[readme] = re.sub(r"\bbranlang-\d+\.\d+\.\d+\b", f"branlang-{VERSION}",
-                               readme.read_text(encoding="utf-8").replace("\r\n", "\n"))
+    new = f"branlang-{VERSION}"
+    files[README] = VERSIONED.sub(new, README.read_text(encoding="utf-8").replace("\r\n", "\n"))
+    # In the top-level README, only the "## Editor support" section, up to the next "## " heading.
+    text = ROOT_README.read_text(encoding="utf-8").replace("\r\n", "\n")
+    section = re.search(r"^## Editor support\n.*?(?=^## |\Z)", text, flags=re.MULTILINE | re.DOTALL)
+    if section is None:
+        raise SystemExit('README.md: the "## Editor support" section is missing')
+    files[ROOT_README] = text[:section.start()] + VERSIONED.sub(new, section.group()) + text[section.end():]
     return files
 
 

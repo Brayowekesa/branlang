@@ -25,7 +25,7 @@
   },
   "wordPattern": "-?\\d[\\d_]*(?:\\.[\\d_]*)?(?:[eE][+-]?\\d+)?|[A-Za-z_]\\w*",
   "indentationRules": {
-    "increaseIndentPattern": "^(?!\\s*(?:#|//))(?:[^#/\"]|/(?!/)|\"(?:[^\"\\\\]|\\\\.)*\")*[:\\[{(]\\s*(?:(?:#|//).*)?$",
+    "increaseIndentPattern": "^(?!\\s*(?:#|//))(?:[^#/\"]|/(?!/)|\"(?:[^\"\\\\]|\\\\.)*\")*[:{]\\s*(?:(?:#|//).*)?$",
     "decreaseIndentPattern": "^\\s*[}\\])]"
   },
   "onEnterRules": [
@@ -34,7 +34,7 @@
       "action": {"indent": "indent"}
     },
     {
-      "beforeText": "^\\s*(?:return|break|continue|throw|yeet)\\b.*$",
+      "beforeText": "^\\s*(?:return|break|continue|throw|yeet)\\b(?!.*[{(\\[]\\s*$).*$",
       "action": {"indent": "outdent"}
     }
   ]

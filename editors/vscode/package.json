@@ -48,6 +48,13 @@
         "language": "branlang",
         "path": "./snippets/branlang.json"
       }
-    ]
+    ],
+    "configurationDefaults": {
+      "[branlang]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4,
+        "editor.detectIndentation": false
+      }
+    }
   }
 }

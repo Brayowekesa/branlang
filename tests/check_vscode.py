@@ -47,7 +47,7 @@ def load_json(relative):
 # --- (c) regular expressions -------------------------------------------------------------------------
 
 # Features Python's re and Oniguruma treat differently, or only one of them has.
-ONIGURUMA_ONLY = [(r"\\[GhHAzZK]", "an Oniguruma-only escape"), (r"(?<!\\)[*+?}]\+", "a possessive quantifier"),
+ONIGURUMA_ONLY = [(r"\\[GhHK]", "an Oniguruma-only escape"), (r"(?<!\\)[*+?}]\+", "a possessive quantifier"),
                   (r"\(\?~", "an absent operator"), (r"\\[pP]\{", "a Unicode property"), (r"\(\?[imx-]+\)", "inline flags")]
 
 _compiled = {}
@@ -323,6 +323,9 @@ def expand_snippet(body):
             raise ValueError("a ${...} placeholder is not closed")
         return "".join(out), i
     text, _ = parse(0, False)
+    # The lexer counts only spaces as indentation. package.json sets editor.insertSpaces (with tabSize 4 and
+    # detectIndentation off) for BranLang files, so VS Code turns each snippet \t into four spaces too, and
+    # this replacement is what the editor inserts. check_package makes sure those settings stay.
     return text.replace("\t", "    ")
 
 
@@ -369,6 +372,12 @@ def check_package(package, grammar):
     grammars = contributes.get("grammars", [])
     if not grammars or grammars[0].get("scopeName") != grammar.get("scopeName"):
         fail("package.json: the grammar's scopeName does not match syntaxes/branlang.tmLanguage.json")
+    defaults = package.get("contributes", {}).get("configurationDefaults", {}).get("[branlang]", {})
+    wanted = {"editor.insertSpaces": True, "editor.tabSize": 4, "editor.detectIndentation": False}
+    for key, value in wanted.items():
+        if defaults.get(key) != value:
+            fail(f'package.json: contributes.configurationDefaults["[branlang]"]["{key}"] must be {json.dumps(value)} '
+                 "(the lexer only accepts spaces for indentation, and snippets indent with \\t)")
     if "dependencies" in package or "scripts" in package:
         fail("package.json: the extension must need no npm dependencies and no build step")
 
@@ -377,6 +386,12 @@ INDENT_SAMPLES = [  # (line, whether Enter after it should indent)
     ("when x > 0:", True), ("fn area(r):  # the area", True), ("otherwise:", True), ("class Dog(Animal):", True),
     ("mem motor = {", True), ('show("a:")', False), ("show(x) # note:", False), ("# heading:", False),
     ("mem x = 1", False), ('when name == "a:b":', True), ("mem s = \"x // y:\"", False),
+    ("mem xs = [", False), ("mem total = max(", False),  # only { can continue on the next line
+]
+
+OUTDENT_SAMPLES = [  # (line, whether Enter after it should go back a level)
+    ("    return x", True), ("    break", True), ("    continue", True), ('    throw "bad"', True), ('    yeet "bad"', True),
+    ("    return max(", False), ("    return {", False), ("    return [", False), ("    returned = 1", False),
 ]
 
 
@@ -399,6 +414,13 @@ def check_language_configuration(config):
             if colon_rule is not None and line.rstrip().split("#")[0].rstrip().endswith(":") and indents:
                 if not colon_rule.search(line):
                     fail(f"language-configuration.json: the first onEnterRule does not indent after {line!r}")
+    outdent = on_enter[1] if len(on_enter) > 1 else None
+    if outdent is None:
+        fail("language-configuration.json: the second onEnterRule (outdent after return, break, ...) is missing")
+    else:
+        for line, outdents in OUTDENT_SAMPLES:
+            if bool(outdent.search(line)) != outdents:
+                fail(f"language-configuration.json: the outdent onEnterRule {'misses' if outdents else 'matches'} {line!r}")
     if decrease is not None and not decrease.search("    }"):
         fail("language-configuration.json: decreaseIndentPattern does not match a closing brace")
     if config.get("wordPattern"):

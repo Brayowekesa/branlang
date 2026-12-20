@@ -27,28 +27,11 @@ The extension has no code to run, no npm dependencies and no build step: it is o
 
 ## Install
 
-The extension needs VS Code 1.75 or newer. Pick one of these.
+The extension needs VS Code 1.75 or newer.
 
-### Copy the folder (no tools needed)
+### Install a .vsix file (recommended)
 
-Copy this folder into your VS Code extensions folder, named `branlang-<version>` (the version is in
-`package.json`), then restart VS Code:
-
-```bash
-# macOS and Linux
-cp -r editors/vscode ~/.vscode/extensions/branlang-0.5.0
-```
-
-```powershell
-# Windows (PowerShell)
-Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\branlang-0.5.0"
-```
-
-To update it, delete the old `branlang-*` folder and copy the new one.
-
-### Install a .vsix file
-
-If you have a `branlang-<version>.vsix` package, install it from the command line:
+Install a `branlang-<version>.vsix` package from the command line:
 
 ```bash
 code --install-extension branlang-0.5.0.vsix
@@ -56,7 +39,8 @@ code --install-extension branlang-0.5.0.vsix
 
 or in VS Code: Extensions view, `...` menu, **Install from VSIX...**.
 
-To build the `.vsix` yourself (optional; this needs Node.js and downloads the packaging tool once):
+To build the `.vsix` yourself (this needs Node.js and downloads the packaging tool once; nothing else in BranLang
+needs it):
 
 ```bash
 cd editors/vscode
@@ -64,6 +48,31 @@ npx @vscode/vsce package
 ```
 
 `vsce` may ask you to confirm a missing licence file; answer `y`.
+
+### Copy the folder (no tools needed)
+
+Copy this folder into your VS Code extensions folder. VS Code names extension folders
+`<publisher>.<name>-<version>`, so call it `branlang.branlang-<version>` (the version is in `package.json`):
+
+```bash
+# macOS and Linux
+cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.5.0
+```
+
+```powershell
+# Windows (PowerShell)
+Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\branlang.branlang-0.5.0"
+```
+
+Then restart VS Code, or run **Developer: Reload Window** from the Command Palette. Since version 1.74, VS Code
+keeps a list of installed extensions (`extensions.json` in that folder), so a copied folder may only show up after a
+reload. To update it, delete the old `branlang.branlang-*` folder and copy the new one.
+
+## Indentation: spaces only
+
+BranLang counts only spaces as indentation; a tab at the start of a line is an error. The extension therefore sets
+`editor.insertSpaces` (with `editor.tabSize` 4 and `editor.detectIndentation` off) for `.bl` files, so the Tab key and
+the snippets insert spaces. If you override these settings for BranLang, keep `insertSpaces` on.
 
 ## For BranLang developers
 
