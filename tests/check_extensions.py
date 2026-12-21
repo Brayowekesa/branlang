@@ -6,7 +6,7 @@
 #   - search order: stdlib modules, then bundled extensions, then $BRANLANG_HOME/extensions;
 #     stdlib names cannot be taken; folders starting with _ or . are ignored
 #   - loading: aliases, ctx.extension_dir / ctx.safe_mode, relative imports inside an extension,
-#     the old module names (import stdlib, from common import ...) for extensions written before v0.7.0,
+#     the old module names (import stdlib, from common import ...) for extensions written for v0.6.0 and earlier,
 #     two extensions with same-named helper files, fixed text when extension.py fails, a missing
 #     Python package, an unknown import
 #   - safe mode: capabilities are blocked (in this process and in the sandbox worker process),

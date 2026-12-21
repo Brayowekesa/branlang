@@ -321,7 +321,7 @@ def blocked_message(name, capabilities):
 
 
 # ---- old module names --------------------------------------------------------
-# Before v0.7.0 BranLang's modules were top-level modules (stdlib, common, natives, ...), and extensions
+# Up to v0.6.0 BranLang's modules were top-level modules (stdlib, common, natives, ...), and extensions
 # imported them by those names (`import stdlib`, `from common import to_text`). They now live in the
 # branlang package (`from branlang import stdlib`, `from branlang.common import to_text`). So that
 # extensions written for the old layout keep loading, the old names are aliases of the package modules
