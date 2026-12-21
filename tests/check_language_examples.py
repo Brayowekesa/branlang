@@ -13,7 +13,8 @@
 #
 # The tutorial is for beginners, who compare every line with their own screen, so it is checked strictly:
 # every example runs on both engines and has an ```output block with all it prints, errors included, and
-# the only other fences are ```bash. SHOWN_FOLDER stands for the folder the program runs in.
+# anything else that looks like code, a check marker or a chart but would not be checked is refused
+# (check_strict), and so are broken links. SHOWN_FOLDER stands for the folder the program runs in.
 import os
 import re
 import subprocess
@@ -28,6 +29,9 @@ STRICT = {"LANGUAGE.md": False, "TUTORIAL.md": True}  # the documents to check
 SHOWN_FOLDER = "/home/you/branlang/"
 ENGINES = ("vm", "ast")
 MARKER = re.compile(r"^<!-- check: (vm-only|error|skip|stdin|file|chart)(?: (.*?))? -->$")
+# In a strict document: a fence that is indented, quoted, in a list or not one of the three kinds, or indented code
+CODE_LIKE = re.compile(r"[\s>*+\-\d.)]*(```|~~~)|>?\s*(\t|    )\s*\S")
+SHELL_COMMANDS = {"python", "pip", "cd", "git", "branlang", "branlang-ide"}
 
 
 class Block:
@@ -66,21 +70,64 @@ def parse(doc, text):
                     blocks[-1].expected, i = fenced(doc, lines, i)
             elif line.strip() == "```output":
                 raise SystemExit(f"{doc} line {fence_line + 1}: an ```output block must follow a ```branlang block")
-            elif STRICT[doc] and line.strip() != "```bash":
-                raise SystemExit(f"{doc} line {fence_line + 1}: use ```branlang, so the example is tested, or ```bash")
             checks = {}
             continue
-        if STRICT[doc] and line.lstrip().startswith("```"):
-            raise SystemExit(f"{doc} line {i + 1}: an indented code block would not be tested")
         if line.strip():
             checks = {}  # a marker only applies to the block right after it
         i += 1
-    for block in blocks if STRICT[doc] else []:
-        if block.expected is None:
-            raise SystemExit(f"{doc} line {block.line}: the example needs an ```output block")
-        if not block.checks.keys() <= {"error", "stdin", "chart"}:
-            raise SystemExit(f"{doc} line {block.line}: every example here must run on both engines")
     return blocks
+
+
+def anchors(text):
+    """The #names of a Markdown page's headings, as GitHub makes them."""
+    text = re.sub(r"^```.*?^```$", "", text, flags=re.DOTALL | re.MULTILINE)
+    return {re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+            for heading in re.findall(r"^#+ (.*)$", text, re.MULTILINE)}
+
+
+def check_strict(doc, text, blocks):
+    """The rules for a strict document: nothing in it may look like an example or a chart and not be checked."""
+    def require(ok, line, message):
+        if not ok:
+            raise SystemExit(f"{doc} line {line}: {message}")
+
+    require(blocks, 1, "there are no ```branlang examples")
+    for block in blocks:
+        require(block.expected is not None, block.line, "the example needs an ```output block")
+        require(block.checks.keys() <= {"error", "stdin", "chart"}, block.line,
+                "every example here must run on both engines")
+    by_line = {block.line: block for block in blocks}
+    lines, last, i = text.replace("\r\n", "\n").split("\n"), None, 0
+    while i < len(lines):
+        line, number = lines[i], i + 1
+        if line in ("```branlang", "```output", "```bash"):
+            body, i = fenced(doc, lines, i)
+            last = by_line.get(number, last)
+            if line == "```bash":
+                require(all(command.split(" ")[0] in SHELL_COMMANDS for command in body.splitlines()), number,
+                        "a ```bash block may only hold shell commands; BranLang code goes in a ```branlang block")
+            continue
+        require(not CODE_LIKE.match(line), number,
+                "code goes in a ```branlang block at the left edge, so the example is tested")
+        if "<!-- check:" in line:
+            require(MARKER.match(line), number, f"unknown check marker: {line}")
+            following = next((later for later in lines[i + 1:] if later.strip()), "")
+            require(following == "```branlang" or MARKER.match(following), number,
+                    "a check marker must be right before a ```branlang block")
+        images = re.findall(r"!\[[^\]]*\]\(([^)\s]*)\)", line)
+        require(len(images) == line.count("![") and "<img" not in line, number, "write images as ![text](file)")
+        for image in images:
+            require(last is not None and last.checks.get("chart") == image, number,
+                    f"the example before this image needs the line <!-- check: chart {image} -->")
+        for target in re.findall(r"(?<!!)\[[^\]]*\]\(([^)\s]*)\)", line):
+            if "://" in target:
+                continue
+            name, _, anchor = target.partition("#")
+            page = DOCS / name if name else DOCS / doc
+            require(page.exists(), number, f"the link goes to a missing file: {target}")
+            require(not anchor or anchor in anchors(page.read_text(encoding="utf-8")), number,
+                    f"the link goes to a missing heading: {target}")
+        i += 1
 
 
 def run_block(block, engine, folder, files):
@@ -134,6 +181,8 @@ def main():
                 print(f"docs/{doc} is missing" + (": run python tools/gen_language_doc.py" if doc == "LANGUAGE.md" else ""))
                 return 1
             blocks = parse(doc, (DOCS / doc).read_text(encoding="utf-8"))
+            if STRICT[doc]:
+                check_strict(doc, (DOCS / doc).read_text(encoding="utf-8"), blocks)
             files = {b.checks["file"]: b.code for b in blocks if "file" in b.checks}
             runnable = [b for b in blocks if "file" not in b.checks and "skip" not in b.checks]
             before = len(jobs)
