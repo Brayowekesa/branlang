@@ -4,6 +4,12 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
+**Tutorial and examples.** New: [docs/TUTORIAL.md](docs/TUTORIAL.md), 11 short lessons that take a complete beginner
+from "hello" to a small engineering project, with common mistakes, exercises and answers. The tests run every example
+in it on both engines, and its output, errors and charts must match. Five new examples, also in the web IDE's Examples
+menu: beam bending, the best launch angle with air drag, a unit converter, heat loss through a wall, and tuning a PID
+controller for an oven.
+
 **Fixes for extensions and the web IDE.** Programs that import the same extension at the same moment (several runs
 in the web IDE's full mode) no longer sometimes fail with "has no build(ctx) function". When an extension's code
 raises a Python error while a program runs (a missing package, a `KeyError`, ...), the program gets a BranLang error

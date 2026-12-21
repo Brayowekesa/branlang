@@ -8,7 +8,8 @@
        check: error        it must stop with an error; the ```output block after it is the error text
        check: stdin TEXT   feed TEXT to ask() (\n starts a new line)
        check: file NAME    do not run this block; save it as NAME next to the other blocks of this page
-       check: skip         do not run this block -->
+       check: skip         do not run this block
+       check: chart FILE   the first chart it draws must be FILE (an SVG, relative to docs/) -->
 # The BranLang Language Reference
 
 BranLang is a small, friendly language for math, engineering and plotting. This page describes every
