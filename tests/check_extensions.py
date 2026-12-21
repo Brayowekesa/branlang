@@ -335,9 +335,10 @@ def main():
                    "def leave(args):\n    raise SystemExit(3)\n")
     failed = ("{0}() failed: the code of the 'runfails' extension raised a Python {1}. "
               "Check the extension with: python branpkg.py test runfails")
-    for member, error in (("need", "ModuleNotFoundError"), ("load", "ModuleNotFoundError"), ("key", "KeyError"),
-                          ("leave", "SystemExit")):
-        text = failed.format(f"runfails.{member}", error)
+    # (An alias is the same function as its member, so its message has the member's name.)
+    for member, original, error in (("need", "need", "ModuleNotFoundError"), ("load", "need", "ModuleNotFoundError"),
+                                    ("key", "key", "KeyError"), ("leave", "leave", "SystemExit")):
+        text = failed.format(f"runfails.{original}", error)
         same_on_both(f"runfails.{member}() raising a Python error", f'import "runfails"\nrunfails.{member}()', "",
                      f"BranLang Error (line 2): {text}")
         same_on_both(f"runfails.{member}() can be caught",

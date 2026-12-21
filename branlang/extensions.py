@@ -516,14 +516,14 @@ def load_extension(name, Error, call, is_callable):
         raise
     except Exception as e:
         raise Error(failed_message(name, e)) from None
-    members = dict(members)
+    members = {member: _guard_member(name, member, value, Error) if callable(value) else value
+               for member, value in members.items()}
     for alias, original in info["aliases"].items():
         if original not in members:
             raise Error(f"The '{name}' extension failed to load: its alias '{alias}' points to "
                         f"'{original}', which build(ctx) does not return.")
         members.setdefault(alias, members[original])
-    return {member: _guard_member(name, member, value, Error) if callable(value) else value
-            for member, value in members.items()}
+    return members
 
 
 # ---- .bl libraries ----------------------------------------------------------
