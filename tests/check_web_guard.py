@@ -106,11 +106,28 @@ if web is not None:
     codes = [client.post('/run', json={'code': 'show(1)'}).status_code for _ in range(3)]
     check("rate limit", codes == [200, 200, 429], codes)
     r = client.post('/run', json={'code': 'show(1)'})
-    check("rate limit message", r.get_json()["error"].startswith("BranLang Error: Slow down a little"), r.get_json())
+    check("rate limit message", r.get_json()["error"] == "BranLang Error: Slow down a little: too many runs in a short "
+                                                         "time. Try again in 1 second.", r.get_json())
     check("rate limit Retry-After", int(r.headers.get("Retry-After", "0")) >= 1)
     other = client.post('/run', json={'code': 'show(1)'}, environ_base={'REMOTE_ADDR': '10.0.0.9'})
     check("other visitor not limited", other.status_code == 200, other.status_code)
     guard["runs"] = webguard.RateLimiter(per_minute=1000, burst=1000)
+
+    # The Examples menu offers only programs that run here: in safe mode, none that need an extension that is
+    # turned off (plant_monitor.bl uses modbus), and every one it offers runs.
+    os.environ.pop("BRANLANG_ALLOW_CAPABILITIES", None)
+    offered = [e["id"] for e in client.get('/examples').get_json()]
+    check("menu in safe mode", "engineering" in offered and "plant_monitor" not in offered, offered)
+    for example in offered:
+        r = client.post('/run', json={'code': client.get(f'/examples/{example}').get_json()["code"]})
+        check(f"example {example} runs in safe mode", r.status_code == 200 and r.get_json()["ok"], r.get_json())
+    os.environ["BRANLANG_ALLOW_CAPABILITIES"] = "files,network,hardware"
+    check("menu with the capabilities allowed", "plant_monitor" in [e["id"] for e in client.get('/examples').get_json()])
+    del os.environ["BRANLANG_ALLOW_CAPABILITIES"]
+    flask_app.config['SAFE_MODE'] = False
+    check("menu in full mode", "plant_monitor" in [e["id"] for e in client.get('/examples', base_url="http://localhost")
+                                                   .get_json()])
+    flask_app.config['SAFE_MODE'] = True
 
     # A request that is far too big.
     r = client.post('/run', json={'code': 'show(1)' + ' ' * 1_100_000})

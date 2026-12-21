@@ -110,6 +110,7 @@ def undeclared_assignment_message(name):
 # stops at the same depth with the same error on both engines.
 MAX_FRAMES = 1000
 RECURSION_MESSAGE = "Maximum recursion depth exceeded."
+MEMORY_MESSAGE = "BranLang Error: The program used too much memory and was stopped."
 
 # Python's own recursion limit must not stop a program first: one BranLang call takes about
 # 10 Python frames in the AST interpreter, and a VM call made from Python (map, filter, reduce,

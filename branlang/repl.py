@@ -2,7 +2,7 @@
 import sys
 from .lexer import Lexer, Token, TokenType
 from .parser_ast import Parser, Block, FnCall, VarAccess
-from .common import BranError, LexerError, ParserError, describe, to_text
+from .common import BranError, LexerError, ParserError, MEMORY_MESSAGE, describe, to_text
 
 PROMPT, CONTINUE_PROMPT = "bran> ", "...   "
 ECHO = "__repl_echo"  # built-in the REPL adds to print the value of an expression
@@ -135,6 +135,8 @@ def main(engine='vm'):
             print(describe(e), file=sys.stderr)
         except RecursionError:
             print("BranLang Error: Maximum recursion depth exceeded.", file=sys.stderr)
+        except MemoryError:
+            print(MEMORY_MESSAGE, file=sys.stderr)
         except KeyboardInterrupt:
             print("\n(interrupted)")
         sys.stdout.flush(); sys.stderr.flush()

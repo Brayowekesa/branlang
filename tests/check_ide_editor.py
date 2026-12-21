@@ -1,7 +1,7 @@
 # tests/check_ide_editor.py - the colours of BranLang code in the web IDE's editor (templates/index.html).
 # Checks that the page uses BranLang's own editor mode with every keyword and built-in function, that sample
 # lines are coloured as expected (// comments above all), that the mode reads every .bl file in tests/ and
-# examples/ the way branlang/lexer.py does, and how far Enter indents.
+# examples/ the way branlang/lexer.py does, and how Enter indents.
 # The colouring is JavaScript, so that part needs Node.js: without it the check is SKIPPED (on CI it fails).
 # Run: python tests/check_ide_editor.py   (exit code 0 = all passed)
 import json
@@ -47,10 +47,41 @@ SAMPLES = [
                                 ("not", "keyword"), ("null", "atom")]),
     ("> 1_000 + 2.5e-6", [(">", "keyword"), ("1_000", "number"), ("+", "operator"), ("2.5e-6", "number")]),
     ('"two', [('"two', "string")]),
+    ("\"two\nlines\" # c", [('"two', "string"), ('lines"', "string"), ("# c", "comment")]),
+    (r'show("{f("a\"}b")} c") # d', [("show", "keyword"), (r'"{f("a\"}b")} c"', "string"), ("# d", "comment")]),
+    (r'show("\{") # d', [("show", "keyword"), (r'"\{"', "string"), ("# d", "comment")]),
+    ("plot.\nshow", [("plot", "variable"), ("show", "keyword")]),
+    ("plot . show", [("plot", "variable"), ("show", "property")]),
+    (".5 + 1__2 + 1_", [(".5", "number"), ("+", "operator"), ("1", "number"), ("__2", "variable"), ("+", "operator"),
+                        ("1", "number"), ("_", "variable")]),
+    ("mem énergie = 1", [("mem", "keyword"), ("énergie", "variable"), ("=", "operator"), ("1", "number")]),
+    ("returned", [("returned", "variable")]),
+    ('"{f(\n"}")}" # d', [('"{f(', "string"), ('"}")}"', "string"), ("# d", "comment")]),
 ]
-# (code, the indentation Enter gives after it), with 2 spaces per step.
-INDENTS = [("fn f(x):", 2), ("fn f(x): // why", 2), ("  when x:", 4), ("  show(1)", 2), ("fn f(x):\n  show(x)\n", 2),
-           ("  show(1)\n// note", 2), ("mem x = 1", 0)]
+# (code, the text that follows the cursor, the indentation of the line Enter starts), with 2 spaces per step.
+INDENTS = [("fn f(x):", "", 2), ("fn f(x): // why", "", 2), ("  when x:", "", 4), ("  show(1)", "", 2),
+           ("fn f(x):\n  show(x)\n", "", 2), ("  show(1)\n// note", "", 2), ("mem x = 1", "", 0),
+           # after return, break, continue and throw: one block out
+           ("fn f(x):\n  return x", "", 0), ("fn f(x):\n  return x\n", "show(1)", 0), ("return", "", 0),
+           ("fn f(x):\n  when x:\n    return x", "", 2), ("for i in a:\n    break // done", "", 0),
+           ("fn f(x):\n  throw x", "", 0), ("fn f(x):\n  yeet x", "", 0), ("loop (x):\n  continue", "", 0),
+           ("fn f(x):\n  when x:\n    when x:\n      show(1)\nshow(2)", "", 0),
+           ("fn f(x):\n  returned = x", "", 2), ("fn f(x):\n  return x\nshow(f(1))", "", 0),
+           ("fn f(x):\n  when x:\n    show(x)\n  show(1)", "", 2),
+           # inside brackets that are still open, and their closing bracket
+           ("mem o = {", "", 2), ('mem o = {\n  "a": 1,', "", 2), ('mem o = {\n  "a": 1', "}", 0),
+           ("  mem a = f([", "", 4), ("  mem a = f([1,\n    2", "])", 2), ('mem o = {\n  "a": 1\n}', "", 0),
+           ("fn f(x):\n  return {", "", 4), ("fn f(x):\n  return {\n  }", "", 0),
+           # in a string that goes on: left to the editor (Pass)
+           ('  mem s = "two', "", "pass")]
+# (lines, cursor line, cursor column, the lines after Enter, or None: the editor's own Enter). The cursor must
+# stay in front of the code, one line further down.
+ENTERS = [(["fn f(r):", "  return r", "show(f(2))"], 2, 0, ["fn f(r):", "  return r", "", "show(f(2))"]),
+          (["fn f(r):", "  show(r)", "show(f(2))"], 2, 0, ["fn f(r):", "  show(r)", "", "show(f(2))"]),
+          (["when x:", "    show(1)"], 1, 0, ["when x:", "    ", "    show(1)"]),
+          (["when x:", "    show(1)"], 1, 2, ["when x:", "    ", "    show(1)"]),
+          (["when x:", "    show(1)"], 1, 4, ["when x:", "    ", "    show(1)"]),
+          (["when x:", "    show(1)"], 1, 11, None), (["when x:", "    "], 1, 4, None), (["show(1) "], 0, 5, None)]
 
 # The few parts of CodeMirror's StringStream that the mode uses.
 HARNESS = r"""
@@ -63,33 +94,51 @@ class Stream {
   indentation() { return this.string.match(/^\s*/)[0].length; }
   skipToEnd() { this.pos = this.string.length; }
   eatSpace() { const from = this.pos; while (/\s/.test(this.string.charAt(this.pos))) this.pos++; return this.pos > from; }
-  match(pattern) {
+  match(pattern, consume) {
     const rest = this.string.slice(this.pos);
     if (typeof pattern === 'string') { if (!rest.startsWith(pattern)) return false; this.pos += pattern.length; return true; }
     const found = rest.match(pattern);
-    if (found) this.pos += found[0].length;
+    if (found && consume !== false) this.pos += found[0].length;
     return found;
   }
 }
 const mode = branlangMode(BRANLANG_WORDS, 2, 'pass');
-const read = (code) => {
+const read = ([code, after]) => {
   let state = mode.startState();
   const pieces = [];
   for (const line of code.split('\n')) {
     const stream = new Stream(line);
     while (!stream.eol()) {
+      const before = state, unchanged = JSON.stringify(before);
       state = mode.copyState(state);
       const goesOn = state.string !== null;
       stream.start = stream.pos;
       const colour = mode.token(stream, state);
+      if (JSON.stringify(before) !== unchanged) throw new Error('copyState shares state in: ' + line);
       if (stream.pos === stream.start) throw new Error('the mode did not move on in: ' + line);
       if (colour) pieces.push([line.slice(stream.start, stream.pos), colour, goesOn]);
     }
   }
-  return { pieces, indent: mode.indent(state) };
+  return { pieces, indent: mode.indent(state, after) };
+};
+const enter = ([lines, line, ch], cursors = 1, selected = false) => {
+  lines = lines.slice();
+  const cursor = { line, ch };
+  let moved = null;
+  const result = branlangEnter('pass')({
+    listSelections: () => Array(cursors).fill({ head: cursor, anchor: cursor }), somethingSelected: () => selected,
+    setCursor: (to) => { moved = to; }, getLine: (n) => lines[n],
+    replaceRange: (text, at) => lines.splice(at.line, 1, ...(lines[at.line].slice(0, at.ch) + text + lines[at.line].slice(at.ch)).split('\n')),
+  });
+  if (result === 'pass') return null;
+  const code = lines[line + 1];
+  if (!moved || moved.line !== line + 1 || code.slice(0, moved.ch).trim() || code[moved.ch] === ' ') return 'cursor ' + JSON.stringify(moved);
+  return lines;
 };
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-process.stdout.write(JSON.stringify(input.map(read)));
+process.stdout.write(JSON.stringify({ read: input.read.map(read), enter: input.enter.map((c) => enter(c)),
+  others: [enter(input.enter[0], 2), enter(input.enter[0], 1, true)],
+  electric: ['  }', ']', ' )', '}x', 'a}'].map((text) => mode.electricInput.test(text)) }));
 """
 
 
@@ -120,6 +169,7 @@ page = app.test_client().get("/").get_data(as_text=True)
 script = re.search(r"// editor-mode:start\n(.*?)// editor-mode:end", page, re.S)
 words = re.search(r"const BRANLANG_WORDS = (\{.*?\});", page)
 check(script and words, "the page has no editor-mode:start ... editor-mode:end part with BRANLANG_WORDS")
+check("Enter: branlangEnter(CodeMirror.Pass)," in page and '"Shift-Tab": "indentLess"' in page, "the editor's keys")
 check('mode: "branlang"' in page and "mode/python" not in page, "the editor does not use the branlang mode")
 if script and words:
     listed = json.loads(words.group(1))
@@ -138,18 +188,25 @@ if node and script:
             programs.append((path.name, source, lexer_kinds(source)))
         except BranError:
             pass  # a test of a lexer error
-    codes = [code for code, _ in SAMPLES] + [code for code, _ in INDENTS] + [source for _, source, _ in programs]
-    result = subprocess.run([node, "-e", script.group(1) + HARNESS], input=json.dumps(codes), capture_output=True,
-                            text=True, encoding="utf-8", timeout=60)
+    codes = ([(code, "") for code, _ in SAMPLES] + [(code, after) for code, after, _ in INDENTS]
+             + [(source, "") for _, source, _ in programs])
+    result = subprocess.run([node, "-e", script.group(1) + HARNESS], input=json.dumps(
+        {"read": codes, "enter": [case[:3] for case in ENTERS]}), capture_output=True, text=True,
+                            encoding="utf-8", timeout=60)
     check(result.returncode == 0, f"the editor mode failed in Node.js:\n{result.stderr}")
     if result.returncode == 0:
-        answers = json.loads(result.stdout)
+        everything = json.loads(result.stdout)
+        answers = everything["read"]
+        check(everything["others"] == [None, None], "Enter with several cursors or a selection is the editor's own")
+        check(everything["electric"] == [True, True, True, False, False], "a closing bracket typed first on a line")
+        for (lines, line, ch, expected), got in zip(ENTERS, everything["enter"]):
+            check(got == expected, f"Enter in {lines} at line {line}, column {ch} gives {got}, expected {expected}")
         for (code, expected), answer in zip(SAMPLES, answers):
             got = [(text, colour) for text, colour, _ in answer["pieces"]]
             check(got == expected, f"{code!r} is coloured {got}, expected {expected}")
         answers = answers[len(SAMPLES):]
-        for (code, expected), answer in zip(INDENTS, answers):
-            check(answer["indent"] == expected, f"Enter after {code!r} indents {answer['indent']}, expected {expected}")
+        for (code, after, expected), answer in zip(INDENTS, answers):
+            check(answer["indent"] == expected, f"Enter after {code!r}, before {after!r}, indents {answer['indent']}, expected {expected}")
         for (name, _, expected), answer in zip(programs, answers[len(INDENTS):]):
             check(mode_kinds(answer["pieces"]) == expected, f"{name}: the editor reads it differently from the lexer")
         check(len(programs) > 50, f"only {len(programs)} programs were compared")
