@@ -39,7 +39,8 @@ Now get BranLang:
 
 1. Open [BranLang on GitHub](https://github.com/Brayowekesa/branlang), press the green **Code** button and choose
    **Download ZIP**. Unpack the file. (If you know git, `git clone` works too.)
-2. Find the unpacked folder. It is the one that contains the file `app.py`. In this tutorial we call it the
+2. Find the folder that contains the file `requirements.txt`. It is usually called `branlang-master`. (There is a
+   smaller folder called `branlang` inside it. That is not the one.) In this tutorial we call it the
    **BranLang folder**.
 3. In the terminal, go to that folder. Type `cd` and a space, then drag the folder onto the terminal window, and
    press Enter.
