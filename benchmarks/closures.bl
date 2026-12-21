@@ -1,0 +1,28 @@
+// Benchmark: closures and lambdas with map, filter and reduce.
+mem N = 60000  // bench-size: tools/bench.py sets this number (quick: 600)
+// quick checksum: 35820200 601 300 90750.0
+
+mem numbers = range(N)
+mem squares = map(numbers, fn(x) => x * x)
+mem evens = filter(squares, fn(x) => x % 2 == 0)
+mem total = reduce(evens, fn(a, b) => a + b, 0)
+
+fn make_counter():
+  mem count = 0
+  fn next():
+    count = count + 1
+    return count
+  return next
+
+mem counter = make_counter()
+for i from 1 to N:
+  counter()
+
+fn make_adder(k):
+  return fn(x) => x + k
+
+mem add3 = make_adder(3)
+mem shifted = map(numbers, add3)
+mem scaled = map(shifted, fn(x) => x * 0.5)
+
+show("checksum:", total, counter(), len(evens), reduce(scaled, fn(a, b) => a + b, 0))

@@ -17,8 +17,8 @@
 import cmath
 import math
 
-from stdlib import _check as check
-from stdlib._complex import Complex, clean
+from branlang.stdlib import _check as check
+from branlang.stdlib._complex import Complex, clean
 
 MAX_STEPS = 100_000
 MAX_POINTS = 10_000

@@ -22,6 +22,8 @@ test_data.txt
 
 # Image files
 *.png
+# ... except the README's IDE screenshots (made with Playwright against the local IDE)
+!/docs/images/ide-*.png
 
 # Miscellaneous test files
 character.txt
@@ -30,3 +32,10 @@ tests/_plot_test.svg
 /plot[0-9]*.svg
 # Made and removed by tests/check_extensions.py while it runs
 /extensions/zz_capability_check/
+
+# Made by `pip install .` / building a wheel (pyproject.toml)
+build/
+dist/
+*.egg-info/
+# Only an installed BranLang has this folder; in a checkout it would hide extensions/, templates/, examples/
+/branlang/_data/

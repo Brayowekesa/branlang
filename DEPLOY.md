@@ -47,8 +47,12 @@ when starting the container: `-e BRANLANG_AUTOCOMPLETE=1 -e GOOGLE_API_KEY=...`.
 
 ```bash
 pip install -r requirements-deploy.txt
-gunicorn --workers 1 --threads 8 --timeout 60 --bind 127.0.0.1:8000 app:app
+gunicorn --workers 1 --threads 8 --timeout 60 --bind 127.0.0.1:8000 branlang.app:app
 ```
+
+Run it from the top of the repository, or after `pip install "branlang[ide]" gunicorn`, from any folder. (The
+older target `app:app` still works from the top of the repository: the `app.py` launcher there hands over to
+`branlang.app`.)
 
 Run it as a separate user account that owns nothing else on the machine.
 

@@ -1,0 +1,53 @@
+// vm-only: classes are implemented in the bytecode VM.
+// Member rules for class instances. The VM reads and writes fields with inline fast paths
+// (vm.py GET_INDEX / SET_INDEX) and falls back to _get_member / _set_member for the rest.
+class Box:
+  fn init(v):
+    self.v = v
+    self._secret = v * 2
+    self["_also"] = v * 3
+  fn peek():
+    return self._secret + self["_also"]
+  fn poke(n):
+    self["_secret"] = n
+    return self._secret
+  fn size():
+    return 1
+  static fn make():
+    return new Box(7)
+
+mem b = new Box(5)
+show(b.v, b["v"], b.peek(), b.poke(4), b.peek())
+b.w = 9
+b["u"] = 8
+show(b.w, b.u)
+b.__tag__ = "dunder"
+show(b.__tag__, b["__tag__"])
+show(b.size(), Box.make().v)
+
+fn attempt(label, f):
+  try:
+    show(label, f())
+  catch e:
+    show(label, "error:", e)
+
+attempt("b._secret", fn() => b._secret)
+attempt("b[\"_secret\"]", fn() => b["_secret"])
+attempt("b.missing", fn() => b.missing)
+attempt("b[1]", fn() => b[1])
+attempt("b.make", fn() => b.make)
+attempt("Box.v", fn() => Box.v)
+
+try:
+  b._secret = 1
+catch e:
+  show("b._secret = 1 error:", e)
+try:
+  b["_secret"] = 1
+catch e:
+  show("b[\"_secret\"] = 1 error:", e)
+try:
+  b[1] = 1
+catch e:
+  show("b[1] = 1 error:", e)
+show(b.peek())

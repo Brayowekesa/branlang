@@ -1,0 +1,51 @@
+// Member and index rules for arrays, objects and modules. The VM reads and writes these
+// with inline fast paths (vm.py GET_INDEX / SET_INDEX) and falls back to _get_member /
+// _set_member for everything else; this test pins both routes on both engines.
+import "math"
+mem a = [10, 20, 30]
+show(a[0], a[2], a[true], a[false])
+a[true] = 21
+show(a)
+mem o = {"x": 1}
+show(o["x"], o.x, o.missing, o["missing"])
+o.y = 2
+o["z"] = 3
+show(o.x, o.y, o["z"], len(o))
+show(math["pi"] > 3, math.pi > 3)
+
+fn attempt(label, f):
+  try:
+    show(label, f())
+  catch e:
+    show(label, "error:", e)
+
+attempt("a[-1]", fn() => a[-1])
+attempt("a[3]", fn() => a[3])
+attempt("a[1.0]", fn() => a[1.0])
+attempt("a[\"x\"]", fn() => a["x"])
+attempt("o[1]", fn() => o[1])
+attempt("math[\"nope\"]", fn() => math["nope"])
+attempt("math.sqrtt", fn() => math.sqrtt)
+attempt("math[1]", fn() => math[1])
+
+try:
+  o[1] = 2
+catch e:
+  show("o[1] = 2 error:", e)
+try:
+  a[-1] = 0
+catch e:
+  show("a[-1] = 0 error:", e)
+try:
+  a[3] = 0
+catch e:
+  show("a[3] = 0 error:", e)
+try:
+  a[1.0] = 0
+catch e:
+  show("a[1.0] = 0 error:", e)
+try:
+  a["x"] = 0
+catch e:
+  show("a[\"x\"] = 0 error:", e)
+show(a, len(o))

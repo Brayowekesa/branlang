@@ -3,7 +3,7 @@
 #
 # It fails when:
 #   (a) a built-in function, keyword-like built-in (show, ask, yeet, ...) or module member
-#       (including every plain-English alias) is missing from stdlib/reference.py, or
+#       (including every plain-English alias) is missing from branlang/stdlib/reference.py, or
 #   (b) a module member is never used in any tests/*.bl file (one of its names is enough:
 #       solve.roots counts for solve.quadratic). The search is plain text: "math.sqrt".
 #   (c) for each bundled extension (extensions/<name>/): a member (or alias) is missing from the
@@ -16,10 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import extensions  # noqa: E402
-import stdlib  # noqa: E402
-from natives import make_builtins  # noqa: E402
-from stdlib.reference import REFERENCE  # noqa: E402
+from branlang import extensions  # noqa: E402
+from branlang import stdlib  # noqa: E402
+from branlang.natives import make_builtins  # noqa: E402
+from branlang.stdlib.reference import REFERENCE  # noqa: E402
 
 # Built-ins that are statements or keywords rather than entries in natives.py.
 STATEMENTS = ["show", "ask", "askInt", "askFloat", "yeet", "throw"]

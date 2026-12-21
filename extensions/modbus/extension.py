@@ -22,7 +22,7 @@ import random
 import socket
 import struct
 
-from common import BranError
+from branlang.common import BranError
 
 SIZE = 100  # the simulated device has 100 of each: addresses 0 to 99
 

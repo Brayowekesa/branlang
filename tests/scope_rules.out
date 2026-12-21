@@ -11,7 +11,7 @@ outside: 5
 --- a lambda can use a name declared on a later line ---
 12
 --- functions made in a loop, each pass with its own block ---
-[10, 'outer value', 30, 'outer value']
+[10, "outer value", 30, "outer value"]
 --- an imported file keeps its own variables ---
 counter 1
 counter 2

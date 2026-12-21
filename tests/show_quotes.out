@@ -1,0 +1,6 @@
+["plain", "say \"hi\"", "back\\slash", "two\nlines", "tab\there", "it's"]
+{"name": "Ada", "quote": "\"", "nested": {"list": ["a", 1, true, null]}}
+["{braces}", ""]
+items: ["x", "y"]
+{"k": "v"}
+["a"] | ["b"]

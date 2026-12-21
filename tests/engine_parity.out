@@ -6,7 +6,7 @@ max() needs at least one value: max(a, b, ...) or max(array).
 min() needs at least one value: min(a, b, ...) or min(array).
 4.0 8.0 2.57 9 1
 --- adding keys to an object while looping over it ---
-{'bolt': 2, 'nut': 1, 'bolt_pack': 20, 'nut_pack': 10}
+{"bolt": 2, "nut": 1, "bolt_pack": 20, "nut_pack": 10}
 --- deep recursion: depth(998) is 999 calls and works, one more stops with a catchable error ---
 998
 caught: Maximum recursion depth exceeded.

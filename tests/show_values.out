@@ -1,9 +1,9 @@
-true false null [1, true, null, 'a'] {'k': false} 1.5
+true false null [1, true, null, "a"] {"k": false} 1.5
 x true
 v null
 true
 true
-{'a': [null]}
+{"a": [null]}
 3+4j [3+4j]
 true-null
 null

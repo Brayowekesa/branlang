@@ -14,9 +14,9 @@ ROOT = EXT.parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ.pop("BRANLANG_ALLOW_CAPABILITIES", None)
 
-import extensions  # noqa: E402
-import sandbox  # noqa: E402
-import stdlib  # noqa: E402
+from branlang import extensions  # noqa: E402
+from branlang import sandbox  # noqa: E402
+from branlang import stdlib  # noqa: E402
 
 
 class Error(Exception):

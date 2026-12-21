@@ -110,13 +110,14 @@ array object function
 ```
 
 `show` prints `true`, `false` and `null` the way you write them, also inside arrays and objects, and prints
-the text items of an array or object in single quotes:
+the text items of an array or object in double quotes, the way you write them (with `\"`, `\\` and `\n` for
+a quote, a backslash and a new line inside them):
 
 ```branlang
 show(true, false, null, [1, "two", null], {"ok": true})
 ```
 ```output
-true false null [1, 'two', null] {'ok': true}
+true false null [1, "two", null] {"ok": true}
 ```
 
 ### Numbers
@@ -253,7 +254,7 @@ show(stock, cells)
 ```output
 29
 v2
-{'apples': 5} [1, 8, 3]
+{"apples": 5} [1, 8, 3]
 ```
 
 ### Scope
@@ -371,7 +372,7 @@ show(len("hello"), reverse("hello"), str(3.5) + "!")
 ```
 ```output
 RED,GREEN,BLUE red,green,blue
-['red', 'green', 'blue'] true red / green / blue
+["red", "green", "blue"] true red / green / blue
 5 olleh 3.5!
 ```
 
@@ -418,7 +419,7 @@ show(len(point))
 ```
 ```output
 3 4
-4 {'x': 6, 'y': 4, 'z': 0} null
+4 {"x": 6, "y": 4, "z": 0} null
 3
 ```
 
@@ -591,7 +592,7 @@ red
 green
 Ada is 36
 Alan is 41
-{'Ada': 36, 'Alan': 41, 'Ada next year': 37, 'Alan next year': 42}
+{"Ada": 36, "Alan": 41, "Ada next year": 37, "Alan next year": 42}
 ```
 
 ### While a condition holds: `loop (condition):`
@@ -1113,7 +1114,7 @@ mem text = read_file("notes.txt")
 show(text.split("\n"))
 ```
 ```output
-['line 1', 'line 2']
+["line 1", "line 2"]
 ```
 
 ## Reserved words
@@ -1126,7 +1127,7 @@ After a dot, any word can be a member name, so `plot.show()` works.
 
 ## Built-in functions and modules
 
-This part is generated from the cheat sheet (`stdlib/reference.py`), the same list the web IDE shows.
+This part is generated from the cheat sheet (`branlang/stdlib/reference.py`), the same list the web IDE shows.
 Built-ins and text methods are always available; module members need `import "name"` first.
 
 {{REFERENCE}}

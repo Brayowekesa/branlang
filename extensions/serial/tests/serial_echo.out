@@ -1,4 +1,4 @@
-{'id': 1, 'kind': 'echo', 'target': 'sim:echo', 'simulated': true, 'baud': 115200, 'timeout': 0.5, 'open': true}
+{"id": 1, "kind": "echo", "target": "sim:echo", "simulated": true, "baud": 115200, "timeout": 0.5, "open": true}
 hello
 line two
 The device at sim:echo did not answer within 0.5 seconds.

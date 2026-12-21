@@ -1,6 +1,6 @@
-['multimeter', 'power_supply', 'echo']
+["multimeter", "power_supply", "echo"]
 array
-{'id': 1, 'kind': 'multimeter', 'target': 'sim:multimeter', 'simulated': true, 'baud': 9600, 'timeout': 1, 'open': true}
+{"id": 1, "kind": "multimeter", "target": "sim:multimeter", "simulated": true, "baud": 9600, "timeout": 1, "open": true}
 multimeter sim:multimeter true true
 BranLang Instruments,SIM-DMM 100,000001,0.1.0
 true

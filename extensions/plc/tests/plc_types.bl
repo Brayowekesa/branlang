@@ -1,0 +1,52 @@
+// Every value type, and how it is laid out in the PLC's memory (big-endian, as in all S7 PLCs).
+import "plc"
+mem cpu = plc.connect("sim")
+
+// DB2 is free memory: 64 bytes, all zero.
+plc.write(cpu, "DB2.DBB0", 200)
+plc.write(cpu, "DB2.DBW2", -2, "int")
+plc.write(cpu, "DB2.DBW4", 65535, "word")
+plc.write(cpu, "DB2.DBD6", -100000, "dint")
+plc.write(cpu, "DB2.DBD10", 4000000000, "dword")
+plc.write(cpu, "DB2.DBD14", 42, "real")
+plc.write(cpu, "DB2.DBD18", -1.5, "REAL")
+plc.write(cpu, "DB2.DBD22", 0.1, "float")
+show(plc.read(cpu, "DB2.DBB0"), plc.read(cpu, "DB2.DBW2", "int"), plc.read(cpu, "DB2.DBW4", "word"))
+show(plc.read(cpu, "DB2.DBD6", "dint"), plc.read(cpu, "DB2.DBD10", "dword"))
+show(plc.read(cpu, "DB2.DBD14", "real"), plc.read(cpu, "DB2.DBD18", "real"), plc.read(cpu, "DB2.DBD22", "real"))
+show(plc.read_bytes(cpu, "DB2.DBB0", 26))
+
+// The same bytes read as other types.
+show(plc.read(cpu, "DB2.DBW2", "word"), plc.read(cpu, "DB2.DBW4", "int"), plc.read(cpu, "DB2.DBD14", "dword"))
+show(plc.read(cpu, "DB2.DBB2"), plc.read(cpu, "DB2.DBB3", "byte"))
+
+// Whole numbers written as 2.0 are fine; true and false or 1 and 0 for bits.
+plc.write(cpu, "DB2.DBW30", 7.0, "int")
+show(plc.read(cpu, "DB2.DBW30", "int"))
+
+// Bits are written one at a time: the other bits of the byte stay as they are.
+plc.write(cpu, "DB2.DBX40.0", true)
+plc.write(cpu, "DB2.DBX40.3", 1)
+plc.write(cpu, "DB2.DBX40.7", true, "bool")
+plc.write(cpu, "DB2.DBX40.6", 1.0)
+plc.write(cpu, "DB2.DBX40.6", 0.0)
+show(plc.read(cpu, "DB2.DBB40"), plc.read(cpu, "DB2.DBX40.3"), plc.read(cpu, "DB2.DBX40.4"))
+plc.write(cpu, "DB2.DBX40.3", false)
+show(plc.read(cpu, "DB2.DBB40"))
+
+// Merkers, inputs and outputs use the same types.
+plc.write(cpu, "MW10", 1234, "int")
+plc.write(cpu, "MD20", 3.25, "real")
+plc.write(cpu, "Q1.5", true)
+show(plc.read(cpu, "MW10", "int"), plc.read(cpu, "MB11"), plc.read(cpu, "MD20", "real"), plc.read(cpu, "QB1"))
+
+// Addresses in lower case, with TIA Portal's %, or with an X for bits all work.
+show(plc.read(cpu, "%DB2.DBW2", "int"), plc.read(cpu, "db2.dbw4", "word"), plc.read(cpu, "%Q1.5"), plc.read(cpu, "QX1.5"))
+show(plc.tag("speed", " %mw10 ", "int"), plc.tag("lamp", "Q0.3"), plc.tag("raw", "MB0"))
+
+// write_tags writes different types in one request.
+mem tags = [plc.tag("count", "DB2.DBW50", "int"), plc.tag("total", "DB2.DBD52", "dint"), plc.tag("ratio", "DB2.DBD56", "real"), plc.tag("ready", "DB2.DBX60.1"), plc.tag("code", "DB2.DBB61")]
+plc.write_tags(cpu, tags, {"count": -7, "total": 123456, "ratio": 0.75, "ready": true, "code": 9})
+show(plc.read_tags(cpu, tags))
+show(plc.read_bytes(cpu, "DB2.DBB50", 12))
+plc.close(cpu)

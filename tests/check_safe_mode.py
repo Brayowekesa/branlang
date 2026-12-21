@@ -18,8 +18,8 @@ os.chdir(ROOT)
 import contextlib  # noqa: E402
 import io  # noqa: E402
 
-import sandbox  # noqa: E402
-import stdlib  # noqa: E402
+from branlang import sandbox  # noqa: E402
+from branlang import stdlib  # noqa: E402
 from branlang import run  # noqa: E402
 
 TIME_LIMIT = 1.0
@@ -53,6 +53,11 @@ CASES = {
                            "Saving files is turned off in the web playground (safe mode), so 'safe_mode_chart.svg' "
                            "was not saved. The plot is shown instead.\n", 2),
     "infinite loop stopped": ('show("start")\nloop (true):\n    mem x = 1', False, STOPPED, "start\n", 0),
+    # Counting loops have their own fused VM instructions (FOR_RANGE / FOR_STEP), which must tick too.
+    "endless counting loop stopped": ('show("start")\nfor i from 1 to 10 ** 15:\n    mem x = i', False, STOPPED,
+                                      "start\n", 0),
+    "counting loop with continue stopped": ('fn f():\n    for i from 1 to 10 ** 15:\n        continue\nf()', False,
+                                            STOPPED, "", 0),
     "try/catch cannot catch the time limit": ('loop (true):\n    try:\n        mem x = 1\n    catch e:\n        show(e)',
                                               False, STOPPED, "", 0),
     "endless recursion inside plot.func stopped": ('import "plot"\nfn g(x):\n    loop (true):\n        mem y = x\n'
@@ -110,7 +115,7 @@ except ImportError:
 
 if flask is not None:
     os.environ.pop("BRANLANG_SAFE_MODE", None)
-    import app as web  # noqa: E402
+    from branlang import app as web  # noqa: E402
 
     if web.env_flag("BRANLANG_SAFE_MODE") is None:  # (a local .env file could set it)
         check("safe mode is on when the app is served by an unknown server", web.app.config["SAFE_MODE"] is True,
@@ -163,6 +168,23 @@ if flask is not None:
         os.environ.pop("GOOGLE_API_KEY", None)
     check("/complete hides the key", secret not in response.get_data(as_text=True), response.get_data(as_text=True))
     check("/complete keeps the key out of the URL", secret not in seen.get("url", ""), seen.get("url"))
+
+# The worker process loads this very branlang package: another `branlang` on PYTHONPATH cannot take its place.
+import tempfile  # noqa: E402
+with tempfile.TemporaryDirectory() as fake:
+    os.makedirs(os.path.join(fake, "branlang"))
+    with open(os.path.join(fake, "branlang", "__init__.py"), "w", encoding="utf-8") as f:
+        f.write("raise SystemExit('the wrong branlang package was loaded')\n")
+    saved = os.environ.get("PYTHONPATH")
+    os.environ["PYTHONPATH"] = fake
+    try:
+        result = sandbox.run_in_subprocess("show(40 + 2)")
+    finally:
+        if saved is None:
+            os.environ.pop("PYTHONPATH", None)
+        else:
+            os.environ["PYTHONPATH"] = saved
+    check("worker ignores another branlang on PYTHONPATH", result["ok"] and result["output"] == "42\n", repr(result))
 
 if failures:
     print("Safe mode check failed:")

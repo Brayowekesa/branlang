@@ -1,4 +1,4 @@
-['sine', 'square', 'ramp', 'step', 'noise', 'temperature']
+["sine", "square", "ramp", "step", "noise", "temperature"]
 --- sine ---
 sine 2 0.5 0 0
 [0.0, 2.0, 0.0, -2.0, 0.0]

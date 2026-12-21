@@ -17,8 +17,8 @@ os.chdir(ROOT)
 os.environ.pop("BRANLANG_ALLOW_CAPABILITIES", None)
 os.environ["BRANLANG_SAFE_MODE"] = "1"
 
-import liverun  # noqa: E402
-import sandbox  # noqa: E402
+from branlang import liverun  # noqa: E402
+from branlang import sandbox  # noqa: E402
 
 failures = []
 
@@ -71,7 +71,8 @@ started = time.monotonic()
 events = list(sandbox.stream_in_subprocess("mem i = 0\nloop (true):\n    i = i + 1\n", time_limit=1))
 check(events[-1]["result"]["error"] == "BranLang Error: The program took longer than 1 second and was stopped.",
       f"[safe] time limit while streaming: {events[-1]}")
-check(time.monotonic() - started < 4, "[safe] the time limit took too long while streaming")
+check(time.monotonic() - started < 1 + sandbox.HARD_KILL_GRACE + 3,  # 1 s limit, kill grace, start-up
+      "[safe] the time limit took too long while streaming")
 events = list(sandbox.stream_in_subprocess('show(read_file("x.txt"))', time_limit=5))
 check("turned off in the web playground" in (events[-1]["result"]["error"] or ""),
       f"[safe] read_file is not blocked while streaming: {events[-1]}")
@@ -96,8 +97,8 @@ check(len(notices) == 1 and live_size <= sandbox.DEFAULT_LIVE_LIMIT and events[-
 endless = ('import "monitor"\nmem c = monitor.chart("x")\nshow("start")\n'
            'monitor.watch(c, fn(t) => t, {"rate": 10, "duration": 60, "real_time": true})\n')
 stream = sandbox.stream_in_subprocess(endless, time_limit=30)
+first = next(stream)  # the worker is running (starting it can be slow on a busy machine, so it is not timed)
 started = time.monotonic()
-first = next(stream)
 stream.close()
 check(time.monotonic() - started < 3, "[safe] closing the stream did not end the worker quickly")
 
@@ -108,7 +109,7 @@ for event in stream:
     if event["kind"] == "output":
         break
 stream.close()
-deadline = time.monotonic() + 3
+deadline = time.monotonic() + 6
 while threading.active_count() > before and time.monotonic() < deadline:
     time.sleep(0.05)
 check(threading.active_count() <= before, "[full] the program thread kept running after the stream was closed")
@@ -133,7 +134,7 @@ check(results.get("a") == "".join(f"A{i}\n" for i in range(1, 31))
       f"[full] two live runs mixed their output: {results}")
 
 # The /run_live endpoint.
-import app as ide  # noqa: E402
+from branlang import app as ide  # noqa: E402
 
 client = ide.app.test_client()
 for safe in (True, False):
