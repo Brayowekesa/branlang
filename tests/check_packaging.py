@@ -1,11 +1,17 @@
-# tests/check_packaging.py - BranLang installs with pip and works from the installed copy (pyproject.toml).
+# tests/check_packaging.py - BranLang builds for PyPI and works from the installed copy (pyproject.toml).
 #
-# Builds a wheel from a copy of the repository (so the checkout gets no build/ or *.egg-info folders),
-# checks what is in it, installs it into a fresh virtual environment in a temporary folder (offline:
-# --no-index --no-deps), and runs the installed `branlang` and `branpkg` commands there, away from the
-# checkout: --version, a program on both engines (a stdlib module and a bundled extension), the REPL,
-# `branpkg list`, `branpkg new` + `branpkg test`, `branpkg test daq` (writes nothing into the install),
-# and `branlang-ide` without the [ide] extra.
+# From a copy of the repository (so the checkout gets no build/ or *.egg-info folders; the copy also gets a
+# fake .env and a leftover output.txt, which must not be published), it builds the sdist and checks it:
+# LICENSE, README, pyproject.toml, the package, the extensions data and the tests are in it; every file in it
+# is one git tracks or would track (nothing git-ignored, never .env); every tracked file is in it (except
+# scratch/ and .github/). Then it builds the wheel FROM THE SDIST (so the sdist is complete) and checks it:
+# only the `branlang` package and its dist-info, no other top-level module (app, common, stdlib, ...). It
+# installs the wheel into a fresh virtual environment in a temporary folder (offline: --no-index --no-deps)
+# and runs the installed copy there, away from the checkout: `import branlang`, `python -m branlang`, the
+# `branlang` and `branpkg` commands (--version, a program on both engines with a stdlib module and bundled
+# extensions, the REPL, `branpkg list`, `branpkg new` + `branpkg test`, `branpkg test daq`, which writes
+# nothing into the install), the safe-mode worker process, a user extension that uses the old module names, and
+# `branlang-ide` without the [ide] extra.
 #
 # Building needs setuptools in the Python that runs the tests (CI installs it). If that Python cannot
 # build even a one-file project, or no virtual environment can be made, the check prints SKIPPED and
@@ -17,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -24,8 +31,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import extensions  # noqa: E402
-from version import VERSION  # noqa: E402
+from branlang import extensions  # noqa: E402
+from branlang.version import VERSION  # noqa: E402
 
 BUILD_PYTHON = os.environ.get("BRANLANG_BUILD_PYTHON") or sys.executable
 TIMEOUT = 120
@@ -91,62 +98,151 @@ def build_wheel(project, out):
                 "--no-index", "-w", str(out)], cwd=out)
 
 
+def build_sdist(project, out):
+    """The sdist, through setuptools' own build hook (what `python -m build --sdist` calls)."""
+    return run([BUILD_PYTHON, "-c", "import sys; from setuptools import build_meta; build_meta.build_sdist(sys.argv[1])",
+                out], cwd=project)
+
+
 def copy_source(target):
-    """The repository without .git, caches, earlier builds and files the tests write."""
-    ignore = shutil.ignore_patterns(".git", "__pycache__", "*.pyc", "build", "dist", "*.egg-info",
+    """The repository without .git, caches and earlier builds, plus files that must never be published:
+    a fake .env (secrets) and an output.txt the tests write."""
+    ignore = shutil.ignore_patterns(".git", ".claude", "__pycache__", "*.pyc", "build", "dist", "*.egg-info",
                                     ".venv", "venv", "env")
     shutil.copytree(ROOT, target, ignore=ignore)
+    (target / ".env").write_text("GOOGLE_API_KEY=not-a-real-key\n", encoding="utf-8")
+    (target / "output.txt").write_text("written by a test\n", encoding="utf-8")
+
+
+def git_files(*options):
+    """Files git lists in the checkout (relative paths), or None without git."""
+    try:
+        r = subprocess.run(["git", "ls-files", "-z", *options], cwd=ROOT, capture_output=True)
+    except OSError:
+        return None
+    if r.returncode != 0 or not r.stdout:
+        return None
+    return {p for p in r.stdout.decode().split("\0") if p}
+
+
+SDIST_NEEDS = ("LICENSE", "README.md", "CHANGELOG.md", "pyproject.toml", "MANIFEST.in", "branlang/__init__.py",
+               "branlang/cli.py", "branlang/stdlib/__init__.py", "extensions/sensor/extension.json",
+               "extensions/serial/_simulators.py", "templates/index.html", "examples/engineering.bl",
+               "branlang.py", "app.py", "branpkg.py", "run_tests.py", "my_utils.bl", "tests/check_packaging.py",
+               "tools/gen_language_doc.py", "docs/LANGUAGE.md", "docs/language_template.md",
+               "editors/vscode/package.json", "benchmarks")
+NOT_IN_SDIST = ("scratch/", ".github/")  # tracked, but not needed to build or test
+
+
+def check_sdist(sdist):
+    with tarfile.open(sdist) as archive:
+        members = [m for m in archive.getmembers() if m.isfile()]
+    top = f"branlang-{VERSION}/"
+    names = []
+    for member in members:
+        check(member.name.startswith(top), f"the sdist has a file outside {top}: {member.name}")
+        names.append(member.name[len(top):])
+    for name in names:
+        parts = name.split("/")
+        check(not any(p == ".env" or p.startswith(".env.") for p in parts), f"the sdist contains a secret file: {name}")
+        check("__pycache__" not in parts and not name.endswith(".pyc"), f"the sdist contains a cache file: {name}")
+        check(parts[-1] != "output.txt", f"the sdist contains a file the tests write: {name}")
+        check(not name.startswith(NOT_IN_SDIST), f"the sdist should not contain {name}")
+    for needed in SDIST_NEEDS:
+        check(needed in names or any(n.startswith(needed + "/") for n in names), f"the sdist is missing {needed}")
+    tracked = git_files()
+    if tracked is None:
+        return
+    # Everything published is in git or would be (not git-ignored); setuptools adds PKG-INFO and the egg-info.
+    allowed = tracked | (git_files("--others", "--exclude-standard") or set())
+    for name in names:
+        if name in ("PKG-INFO", "setup.cfg") or name.startswith("branlang.egg-info/"):
+            continue
+        check(name in allowed, f"the sdist contains {name}, which git ignores: exclude it in MANIFEST.in")
+    for name in sorted(tracked):
+        if name.startswith(NOT_IN_SDIST) or name.split("/")[-1] == ".gitignore" or not (ROOT / name).is_file():
+            continue
+        check(name in names, f"the sdist is missing {name}: add it to MANIFEST.in")
+
+
+OLD_TOP_LEVEL = ("app", "branlang_data", "branpkg", "bytecode", "common", "compiler", "extensions", "interpreter",
+                 "lexer", "liverun", "natives", "parser_ast", "repl", "run_tests", "sandbox", "stdlib", "version",
+                 "vm", "webguard")
 
 
 def check_wheel_contents(wheel):
     names = zipfile.ZipFile(wheel).namelist()
+    dist_info = f"branlang-{VERSION}.dist-info"
     for name in names:
         parts = name.split("/")
-        check(parts[0] not in ("tests", "scratch", "docs", "tools", "extensions", "templates", "examples"),
-              f"the wheel should not contain {name}")
+        check(parts[0] in ("branlang", dist_info),
+              f"the wheel should only contain the branlang package and {dist_info}, not {name}")
+        check(len(parts) > 1, f"the wheel has a top-level module: {name}")
         check("__pycache__" not in parts and not name.endswith(".pyc"), f"the wheel contains a cache file: {name}")
         check(parts[-1] not in (".env", "output.txt", ".gitignore", "my_utils.bl"), f"the wheel contains {name}")
-        check(not (len(parts) > 3 and parts[2] == "tests" and name.endswith(".py")),
+        check(not (len(parts) > 4 and parts[1] == "_data" and parts[4] == "tests" and name.endswith(".py")),
               f"the wheel contains a checkout-only test script: {name}")
-    for needed in ("branlang.py", "branpkg.py", "app.py", "run_tests.py", "version.py", "stdlib/__init__.py",
-                   "stdlib/plot.py", "branlang_data/templates/index.html", "branlang_data/examples/engineering.bl",
-                   "branlang_data/extensions/sensor/tests/sensor.bl", "branlang_data/extensions/serial/_simulators.py"):
+    for needed in ("branlang/__init__.py", "branlang/__main__.py", "branlang/cli.py", "branlang/branpkg.py",
+                   "branlang/app.py", "branlang/testing.py", "branlang/version.py", "branlang/stdlib/__init__.py",
+                   "branlang/stdlib/plot.py", "branlang/_data/templates/index.html",
+                   "branlang/_data/examples/engineering.bl", "branlang/_data/extensions/sensor/tests/sensor.bl",
+                   "branlang/_data/extensions/serial/_simulators.py"):
         check(needed in names, f"the wheel is missing {needed}")
-    # A new top-level module or stdlib file must be added to pyproject.toml (py-modules) too.
-    for module in sorted(ROOT.glob("*.py")) + sorted((ROOT / "stdlib").glob("*.py")):
+    # Every module of the package: a new subpackage must be added to `packages` in pyproject.toml.
+    for module in sorted((ROOT / "branlang").rglob("*.py")):
         name = module.relative_to(ROOT).as_posix()
-        check(name in names, f"the wheel is missing {name}: add it to py-modules in pyproject.toml")
+        if "__pycache__" not in name and not name.startswith("branlang/_data/"):
+            check(name in names, f"the wheel is missing {name}: add its folder to packages in pyproject.toml")
+    top_level = next((n for n in names if n.endswith(".dist-info/top_level.txt")), None)
+    if top_level:
+        text = zipfile.ZipFile(wheel).read(top_level).decode().split()
+        check(text == ["branlang"], f"the wheel's top_level.txt should name only branlang, not {text}")
     # Every bundled extension file, so a new data file or subfolder is not silently dropped by the
     # package-data globs in pyproject.toml.
+    prefix = "branlang/_data/extensions/"
     expected = bundled_extension_files()
     check(any(name.endswith("/extension.json") for name in expected), "no bundled extension files were found")
     for name in expected:
-        check(f"branlang_data/extensions/{name}" in names,
+        check(f"{prefix}{name}" in names,
               f"the wheel is missing extensions/{name}: add a matching pattern to package-data in pyproject.toml")
-    shipped = sorted(n[len("branlang_data/extensions/"):] for n in names if n.startswith("branlang_data/extensions/"))
+    shipped = sorted(n[len(prefix):] for n in names if n.startswith(prefix))
     extra = [n for n in shipped if n not in expected]
     check(not extra, f"the wheel has extension files that are not in the repository: {extra}")
     entry_points = next((n for n in names if n.endswith(".dist-info/entry_points.txt")), None)
     text = zipfile.ZipFile(wheel).read(entry_points).decode() if entry_points else ""
-    for script in ("branlang = branlang:main", "branpkg = branpkg:main", "branlang-ide = branlang:ide_main"):
+    for script in ("branlang = branlang.cli:main", "branpkg = branlang.branpkg:main",
+                   "branlang-ide = branlang.cli:ide_main"):
         check(script in text, f"the wheel does not define the command: {script}")
     metadata = next((n for n in names if n.endswith(".dist-info/METADATA")), None)
     meta = zipfile.ZipFile(wheel).read(metadata).decode() if metadata else ""
-    check(f"Version: {VERSION}\n" in meta, f"the wheel's version is not {VERSION} (from version.py)")
+    check(f"Version: {VERSION}\n" in meta, f"the wheel's version is not {VERSION} (from branlang/version.py)")
     check("\nRequires-Dist: Flask" in meta and "extra == \"ide\"" in meta.split("Requires-Dist: Flask", 1)[-1].split("\n", 1)[0],
           "Flask should be a dependency of the [ide] extra only")
     core = [line for line in meta.splitlines() if line.startswith("Requires-Dist:") and "extra ==" not in line]
     check(not core, f"the core should have no dependencies, but the wheel lists: {core}")
+    check("License-Expression: MIT" in meta, "the wheel's metadata should say License-Expression: MIT")
 
 
 PROGRAM = """\
 import "math"
 import "control"
+import "sensor"
 mem g = control.transfer_function([1], [1, 2, 1])
 show("sqrt: {math.sqrt(16)}")
 show(g.text)
+show(sensor.unit(sensor.simulated("pressure")), {"x": 1})
 """
-PROGRAM_OUT = "sqrt: 4.0\n1 / (s^2 + 2s + 1)\n"
+PROGRAM_OUT = 'sqrt: 4.0\n1 / (s^2 + 2s + 1)\nkPa {"x": 1}\n'
+
+# A user extension written before the branlang package, with the old module names.
+OLD_STYLE_CODE = """\
+import stdlib
+from common import to_text
+from stdlib import plot
+
+def build(ctx):
+    return {"text": lambda args: to_text(args[0]), "same": plot is __import__("branlang.stdlib.plot").stdlib.plot}
+"""
 
 
 def check_installed(venv, work):
@@ -159,15 +255,28 @@ def check_installed(venv, work):
                                                              "BRANLANG_ENGINE", "VIRTUAL_ENV")}
     env.update(BRANLANG_HOME=str(home), PYTHONIOENCODING="utf-8")
 
-    r = run([python, "-c", "import extensions, branlang; print(extensions.BUNDLED_DIR); print(branlang.__file__)"],
-            work, env)
-    check(r.returncode == 0, f"the installed modules do not import:\n{r.stderr}")
+    probe = ("import importlib.util, branlang, branlang.extensions as e\n"
+             "print(e.BUNDLED_DIR); print(branlang.__file__); print(branlang.__version__)\n"
+             f"print(','.join(n for n in {OLD_TOP_LEVEL!r} if importlib.util.find_spec(n)))\n")
+    r = run([python, "-c", probe], work, env)
+    check(r.returncode == 0, f"the installed package does not import:\n{r.stderr}")
     bundled = None
     if r.returncode == 0:
-        bundled, module = r.stdout.splitlines()[:2]
+        bundled, module, version, old_names = (r.stdout.splitlines() + ["", "", "", ""])[:4]
         check(Path(bundled).resolve().is_relative_to(venv.resolve()) and bundled.endswith(
-              os.path.join("branlang_data", "extensions")), f"bundled extensions are not found in the install: {bundled}")
+              os.path.join("branlang", "_data", "extensions")), f"bundled extensions are not found in the install: {bundled}")
         check(Path(module).resolve().is_relative_to(venv.resolve()), f"branlang was imported from {module}, not the venv")
+        check(version == VERSION, f"branlang.__version__ is {version!r}, not {VERSION!r}")
+        check(old_names == "", f"the install has top-level modules besides branlang: {old_names}")
+
+    # The web IDE's safe-mode worker process (no Flask needed) starts from the installed package.
+    r = run([python, "-c", "from branlang import sandbox; r = sandbox.run_in_subprocess('import \"sensor\"\\n"
+             "show(1 + 1)\\nread_file(\"x\")'); print(r['output'].strip()); print(r['error'])"], work, env)
+    check(r.returncode == 0 and r.stdout.startswith("2\nBranLang Error (line 3): read_file() is turned off"),
+          f"the safe-mode worker of the installed copy gave: {r.stdout!r} {r.stderr[-500:]!r}")
+
+    r = run([python, "-m", "branlang", "--version"], work, env)
+    check(r.returncode == 0 and r.stdout == f"BranLang {VERSION}\n", f"python -m branlang --version gave: {r.stdout!r} {r.stderr!r}")
 
     r = run([branlang, "--version"], work, env)
     check(r.returncode == 0 and r.stdout == f"BranLang {VERSION}\n", f"branlang --version gave: {r.stdout!r} {r.stderr!r}")
@@ -177,6 +286,22 @@ def check_installed(venv, work):
         r = run([branlang, *flags, "program.bl"], work, env)
         check(r.returncode == 0 and r.stdout == PROGRAM_OUT,
               f"branlang {' '.join(flags)} program.bl gave: {r.stdout!r} {r.stderr[-500:]!r}")
+
+    for flags in ([], ["--ast"]):
+        r = run([python, "-m", "branlang", *flags, "program.bl"], work, env)
+        check(r.returncode == 0 and r.stdout == PROGRAM_OUT,
+              f"python -m branlang {' '.join(flags)} program.bl gave: {r.stdout!r} {r.stderr[-500:]!r}")
+
+    old_style = home / "extensions" / "old_style"
+    old_style.mkdir(parents=True)
+    (old_style / "extension.json").write_text('{"name": "old_style", "version": "1.0"}', encoding="utf-8")
+    (old_style / "extension.py").write_text(OLD_STYLE_CODE, encoding="utf-8")
+    (work / "old_style.bl").write_text('import "old_style"\nshow(old_style.text(["a"]), old_style.same)\n',
+                                       encoding="utf-8")
+    for flags in ([], ["--ast"]):
+        r = run([branlang, *flags, "old_style.bl"], work, env)
+        check(r.returncode == 0 and r.stdout == '["a"] true\n',
+              f"a user extension with the old module names gave: {r.stdout!r} {r.stderr[-500:]!r}")
 
     r = run([branlang], work, env, stdin="mem x = 20\nx + 1\n")
     check(r.returncode == 0 and r.stdout == "21\n", f"the REPL (branlang with no file) gave: {r.stdout!r} {r.stderr!r}")
@@ -251,9 +376,24 @@ def main():
         copy_source(source)
         dist = tmp / "dist"
         dist.mkdir()
-        r = build_wheel(source, dist)
+        r = build_sdist(source, dist)
+        sdists = list(dist.glob("branlang-*.tar.gz"))
+        if r.returncode != 0 or len(sdists) != 1:
+            print("FAILED: building the BranLang sdist failed:\n" + r.stdout[-3000:] + r.stderr[-3000:])
+            return 1
+        check(sdists[0].name == f"branlang-{VERSION}.tar.gz", f"unexpected sdist name {sdists[0].name}")
+        check_sdist(sdists[0])
+
+        # The wheel is built from the unpacked sdist, as PyPI users and `python -m build` do.
+        unpacked = tmp / "sdist"
+        with tarfile.open(sdists[0]) as archive:
+            if hasattr(tarfile, "data_filter"):  # Python 3.11.4 and later
+                archive.extractall(unpacked, filter="data")
+            else:
+                archive.extractall(unpacked)
+        r = build_wheel(unpacked / f"branlang-{VERSION}", dist)
         if r.returncode != 0:
-            print("FAILED: building the BranLang wheel failed:\n" + r.stdout[-3000:] + r.stderr[-3000:])
+            print("FAILED: building the BranLang wheel from the sdist failed:\n" + r.stdout[-3000:] + r.stderr[-3000:])
             return 1
         wheels = list(dist.glob("branlang-*.whl"))
         if len(wheels) != 1:

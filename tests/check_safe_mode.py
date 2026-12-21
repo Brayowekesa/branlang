@@ -18,8 +18,8 @@ os.chdir(ROOT)
 import contextlib  # noqa: E402
 import io  # noqa: E402
 
-import sandbox  # noqa: E402
-import stdlib  # noqa: E402
+from branlang import sandbox  # noqa: E402
+from branlang import stdlib  # noqa: E402
 from branlang import run  # noqa: E402
 
 TIME_LIMIT = 1.0
@@ -115,7 +115,7 @@ except ImportError:
 
 if flask is not None:
     os.environ.pop("BRANLANG_SAFE_MODE", None)
-    import app as web  # noqa: E402
+    from branlang import app as web  # noqa: E402
 
     if web.env_flag("BRANLANG_SAFE_MODE") is None:  # (a local .env file could set it)
         check("safe mode is on when the app is served by an unknown server", web.app.config["SAFE_MODE"] is True,

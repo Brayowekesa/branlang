@@ -20,9 +20,9 @@ sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 os.environ.pop("BRANLANG_ALLOW_CAPABILITIES", None)
 
-import liverun  # noqa: E402
-import sandbox  # noqa: E402
-import stdlib  # noqa: E402
+from branlang import liverun  # noqa: E402
+from branlang import sandbox  # noqa: E402
+from branlang import stdlib  # noqa: E402
 
 failures = []
 
@@ -336,7 +336,7 @@ finally:
 # Full mode forced on another address: another computer is refused even if it sends Host: 127.0.0.1,
 # unless BRANLANG_ALLOW_REMOTE=1 says other computers are expected. The address the IDE is bound to counts
 # as this computer.
-import app as ide  # noqa: E402
+from branlang import app as ide  # noqa: E402
 
 ide.app.config["SAFE_MODE"] = False
 ide.configure_safety()

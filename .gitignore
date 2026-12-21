@@ -36,4 +36,4 @@ build/
 dist/
 *.egg-info/
 # Only an installed BranLang has this folder; in a checkout it would hide extensions/, templates/, examples/
-/branlang_data/
+/branlang/_data/

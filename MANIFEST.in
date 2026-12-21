@@ -1,0 +1,31 @@
+# What the source distribution (sdist, `python -m build --sdist`) carries: everything needed to build the
+# wheel and to run the test suite (python run_tests.py), and nothing else. The wheel itself takes only the
+# branlang package and its data (pyproject.toml). Keep the excludes in step with .gitignore: files the tests
+# write and secrets (.env) must never be published. tests/check_packaging.py checks that every file in the
+# sdist is one git tracks.
+include LICENSE README.md CHANGELOG.md ROADMAP.md ARCHITECTURE.md AGENTS.md CLAUDE.md DEPLOY.md
+include pyproject.toml MANIFEST.in requirements.txt requirements-deploy.txt Dockerfile .dockerignore
+include branlang.py app.py branpkg.py run_tests.py my_utils.bl
+graft branlang
+graft extensions
+graft templates
+graft examples
+graft tests
+graft tools
+graft docs
+graft benchmarks
+graft editors
+prune scratch
+prune branlang/_data
+prune extensions/zz_capability_check
+prune build
+prune dist
+
+# Secrets and local settings
+global-exclude .env .env.*
+# Python caches and build leftovers
+global-exclude *.py[cod] *.so .DS_Store
+# Files the tests and examples write (see .gitignore and extensions/*/.gitignore)
+global-exclude *.png output.txt test_output.txt my_test_file.txt test_data.txt character.txt
+exclude plot[0-9]*.svg waves.svg tests/_plot_test.svg
+global-exclude _monitor_*.svg _daq_*.csv

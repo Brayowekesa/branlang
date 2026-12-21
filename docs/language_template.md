@@ -1126,7 +1126,7 @@ After a dot, any word can be a member name, so `plot.show()` works.
 
 ## Built-in functions and modules
 
-This part is generated from the cheat sheet (`stdlib/reference.py`), the same list the web IDE shows.
+This part is generated from the cheat sheet (`branlang/stdlib/reference.py`), the same list the web IDE shows.
 Built-ins and text methods are always available; module members need `import "name"` first.
 
 {{REFERENCE}}

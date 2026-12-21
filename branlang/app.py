@@ -3,20 +3,20 @@ import io, contextlib, ipaddress, json, os, socket, threading, time
 from urllib.parse import urlsplit
 import requests
 from dotenv import load_dotenv
-from extensions import INSTALLED
+from .extensions import INSTALLED
 
 # Load .env. A pip-installed BranLang (branlang-ide) reads it from the current folder only, never from a
 # folder above site-packages; a checkout keeps python-dotenv's own search.
 load_dotenv(os.path.join(os.getcwd(), '.env') if INSTALLED else None)
 
-# Use centralized runner from branlang.py
-from branlang import run
-from common import BranError, describe
-import stdlib
-import liverun
-import sandbox
-import webguard
-from extensions import data_dir  # templates/ and examples/, in a checkout or an installed BranLang
+# The same runner as the command line (branlang/cli.py)
+from .cli import run
+from .common import BranError, describe
+from . import stdlib
+from . import liverun
+from . import sandbox
+from . import webguard
+from .extensions import data_dir  # templates/ and examples/, in a checkout or an installed BranLang
 
 app = Flask(__name__, template_folder=str(data_dir('templates')))
 
@@ -493,8 +493,8 @@ def run_live():
 def reference():
     # Cheat sheet for the IDE's Quick Reference drawer: built-ins and stdlib modules, then one
     # section per bundled extension (from the "reference" entries in its extension.json).
-    import extensions
-    from stdlib.reference import REFERENCE
+    from . import extensions
+    from .stdlib.reference import REFERENCE
     return jsonify(REFERENCE + extensions.reference_sections())
 
 # ---- Examples menu -------------------------------------------------------

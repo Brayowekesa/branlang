@@ -10,8 +10,8 @@
 # Float results are rounded to 12 significant digits to hide floating-point noise.
 import math
 
-from stdlib import _check as check
-from stdlib._complex import clean
+from . import _check as check
+from ._complex import clean
 
 
 def build(ctx):

@@ -29,8 +29,8 @@ import os
 import time
 from collections import deque
 
-import stdlib
-from stdlib import plot as plot_module
+from branlang import stdlib
+from branlang.stdlib import plot as plot_module
 
 CHART_TAG = "monitor.chart"
 CHART_OPTIONS = ["names", "unit", "min", "max", "high", "low", "window", "keep"]

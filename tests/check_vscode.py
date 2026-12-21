@@ -3,7 +3,7 @@
 #
 # It fails when:
 #   (a) a JSON file of the extension is invalid, or package.json does not match the grammar, the files
-#       it names, or VERSION in version.py;
+#       it names, or VERSION in branlang/version.py;
 #   (b) the grammar, package.json or a README's install command differs from what tools/gen_vscode_grammar.py writes now
 #       (fix: python tools/gen_vscode_grammar.py);
 #   (c) a regular expression in the grammar or language-configuration.json does not compile, or uses an
@@ -22,10 +22,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import gen_vscode_grammar  # noqa: E402
-from common import BranError  # noqa: E402
-from lexer import KEYWORDS, Lexer  # noqa: E402
-from parser_ast import Parser  # noqa: E402
-from version import VERSION  # noqa: E402
+from branlang.common import BranError  # noqa: E402
+from branlang.lexer import KEYWORDS, Lexer  # noqa: E402
+from branlang.parser_ast import Parser  # noqa: E402
+from branlang.version import VERSION  # noqa: E402
 
 VSCODE = ROOT / "editors" / "vscode"
 FAILURES = []
@@ -356,7 +356,7 @@ def check_snippets(snippets):
 
 def check_package(package, grammar):
     if package.get("version") != VERSION:
-        fail(f"package.json: version {package.get('version')!r} is not VERSION {VERSION!r} from version.py")
+        fail(f"package.json: version {package.get('version')!r} is not VERSION {VERSION!r} from branlang/version.py")
     if "vscode" not in package.get("engines", {}):
         fail("package.json: engines.vscode is missing")
     contributes = package.get("contributes", {})

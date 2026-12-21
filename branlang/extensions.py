@@ -9,7 +9,7 @@
 #
 # `import "name"` (without .bl) looks in this order:
 #     1. the built-in stdlib modules (stdlib.MODULE_NAMES)
-#     2. bundled extensions:  <repo>/extensions/<name>/   (installed: branlang_data/extensions/<name>/)
+#     2. bundled extensions:  <repo>/extensions/<name>/   (installed: branlang/_data/extensions/<name>/)
 #     3. the user's folder:   $BRANLANG_HOME/extensions/<name>/   (BRANLANG_HOME defaults to ~/.branlang;
 #                             never searched in safe mode)
 # `import "file.bl"` that is not found next to the program is also looked for in $BRANLANG_HOME/libs/.
@@ -27,15 +27,16 @@ import re
 import sys
 from pathlib import Path
 
-from common import BranError
+from .common import BranError
 
-ROOT = Path(__file__).resolve().parent
+PACKAGE_DIR = Path(__file__).resolve().parent   # the branlang/ package
+ROOT = PACKAGE_DIR.parent                       # the top of a checkout (site-packages when installed)
 
 
-# An installed BranLang (pip install, see pyproject.toml) keeps its data folders in branlang_data/ next to
-# the modules; a checkout has them at the top of the repository. A stray branlang_data/ folder in a checkout
+# An installed BranLang (pip install, see pyproject.toml) keeps its data folders in branlang/_data/ inside the
+# package; a checkout has them at the top of the repository. A stray branlang/_data/ folder in a checkout
 # would take precedence (it is git-ignored; delete it if one appears).
-INSTALLED = (ROOT / "branlang_data").is_dir()
+INSTALLED = (PACKAGE_DIR / "_data").is_dir()
 # How the user runs branpkg, for messages: the installed command, or the script in a checkout.
 BRANPKG = "branpkg" if INSTALLED else "python branpkg.py"
 EXTENSIONS_GUIDE = ("https://github.com/Brayowekesa/branlang/blob/main/docs/EXTENSIONS.md" if INSTALLED
@@ -43,9 +44,9 @@ EXTENSIONS_GUIDE = ("https://github.com/Brayowekesa/branlang/blob/main/docs/EXTE
 
 
 def data_dir(name):
-    """A folder that ships with BranLang ("extensions", "templates", "examples"): branlang_data/<name>
+    """A folder that ships with BranLang ("extensions", "templates", "examples"): branlang/_data/<name>
     in an installed BranLang, else <name> at the top of the checkout."""
-    installed = ROOT / "branlang_data" / name
+    installed = PACKAGE_DIR / "_data" / name
     return installed if installed.is_dir() else ROOT / name
 
 
@@ -78,7 +79,7 @@ def user_libs_dir():
 
 
 def _safe_mode():
-    import stdlib
+    from . import stdlib
     return stdlib.is_safe_mode()
 
 
@@ -102,9 +103,9 @@ def _candidate_folders(folder):
 # ---- names ----------------------------------------------------------------
 def reserved_names():
     """Names an extension may not have: stdlib modules, keywords and built-in functions."""
-    import stdlib
-    from lexer import KEYWORDS
-    from natives import make_builtins
+    from . import stdlib
+    from .lexer import KEYWORDS
+    from .natives import make_builtins
     builtins = make_builtins(Exception, lambda f, a: None, lambda v: False)
     return set(stdlib.MODULE_NAMES), set(KEYWORDS) | set(builtins)
 
@@ -244,7 +245,7 @@ def find_extension(name, include_user=None):
     carry an "error"), or None. include_user defaults to: not in safe mode."""
     if not isinstance(name, str) or not NAME_PATTERN.match(name):
         return None
-    import stdlib
+    from . import stdlib
     if name in stdlib.MODULE_NAMES:
         return None  # stdlib always wins
     if include_user is None:
@@ -319,6 +320,80 @@ def blocked_message(name, capabilities):
             "in the web playground (safe mode).")
 
 
+# ---- old module names --------------------------------------------------------
+# Before v0.7.0 BranLang's modules were top-level modules (stdlib, common, natives, ...), and extensions
+# imported them by those names (`import stdlib`, `from common import to_text`). They now live in the
+# branlang package (`from branlang import stdlib`, `from branlang.common import to_text`). So that
+# extensions written for the old layout keep loading, the old names are aliases of the package modules
+# once an extension is loaded: `import stdlib` gives the very same module object as `branlang.stdlib`
+# (one copy, so its state and classes are shared). A name another installed package or file already
+# provides is left alone: the alias is used only when nothing else answers to that name.
+LEGACY_NAMES = ("bytecode", "common", "compiler", "extensions", "interpreter", "lexer", "liverun", "natives",
+                "parser_ast", "repl", "sandbox", "stdlib", "version", "vm", "webguard")
+
+
+class _LegacyNames:
+    """A meta path finder that answers the old top-level names (and their submodules, such as
+    stdlib.plot) with the modules of the branlang package."""
+
+    @staticmethod
+    def _taken(name):
+        """Whether something other than a plain folder (a namespace package, like the bundled extensions/
+        data folder at the top of a checkout) provides `name` on sys.path."""
+        import importlib.machinery
+        try:
+            spec = importlib.machinery.PathFinder.find_spec(name)
+        except (ImportError, ValueError):
+            return False
+        return spec is not None and spec.origin is not None and spec.loader is not None
+
+    def find_spec(self, fullname, path=None, target=None):
+        import importlib.util
+        top, _, rest = fullname.partition(".")
+        if top not in LEGACY_NAMES:
+            return None
+        if rest:
+            # stdlib.plot: only when `stdlib` itself is our alias, so the submodule is never loaded twice
+            if sys.modules.get(top) is not sys.modules.get(f"{__package__}.{top}"):
+                return None
+        elif self._taken(top):
+            return None
+        target = f"{__package__}.{fullname}"
+        try:
+            if importlib.util.find_spec(target) is None:
+                return None
+        except (ImportError, ValueError):
+            return None
+        return importlib.util.spec_from_loader(fullname, _LegacyLoader(target))
+
+
+class _LegacyLoader:
+    """Gives the already-imported package module instead of a new copy."""
+
+    def __init__(self, target):
+        self.target = target
+
+    def create_module(self, spec):
+        import importlib
+        module = importlib.import_module(self.target)
+        self.spec = module.__spec__
+        return module
+
+    def exec_module(self, module):
+        # The module is already loaded. Python's import system has just set its __spec__ to the alias's
+        # spec; put the real one back, so the module keeps its own name for relative imports and reload.
+        module.__spec__ = self.spec
+
+
+_LEGACY_FINDER = _LegacyNames()
+
+
+def enable_old_module_names():
+    """Let extension code import BranLang's modules by their pre-package names (see above). Idempotent."""
+    if not any(isinstance(finder, _LegacyNames) for finder in sys.meta_path):
+        sys.meta_path.insert(0, _LEGACY_FINDER)
+
+
 # ---- loading ----------------------------------------------------------------
 def _import_entry(info):
     """Import <folder>/extension.py under a module name no other extension uses."""
@@ -333,6 +408,7 @@ def _import_entry(info):
     if existing is not None:
         return existing
     # The folder is a package, so extension.py can use relative imports (from . import _helpers).
+    enable_old_module_names()
     spec = importlib.util.spec_from_file_location(module_name, entry, submodule_search_locations=[str(folder)])
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
@@ -352,7 +428,7 @@ def failed_message(name, error):
 def load_extension(name, Error, call, is_callable):
     """The members of extension `name` (a fresh dict, aliases applied), for `import "name"`.
     Every problem is raised as Error(fixed plain-English text), so try/catch can catch it."""
-    import stdlib
+    from . import stdlib
     safe = stdlib.is_safe_mode()
     info = find_extension(name, include_user=not safe)
     if info is None:

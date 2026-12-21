@@ -11,8 +11,8 @@ import math
 import os
 from html import escape
 
-import stdlib
-from natives import type_name
+from .. import stdlib
+from ..natives import type_name
 
 WIDTH, HEIGHT = 640, 420
 SAMPLES = 200  # plot.func evaluates the function at SAMPLES + 1 evenly spaced x values

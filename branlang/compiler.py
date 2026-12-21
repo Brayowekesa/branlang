@@ -1,9 +1,9 @@
 # compiler.py - compiles the BranLang AST into bytecode for the VM
-from parser_ast import *
-from lexer import TokenType
-from common import CompileError, note_location
-from bytecode import Op, ObjFunction, ASK_KINDS, UNSET, DynamicName
-from stdlib import looks_like_module_name, is_module
+from .parser_ast import *
+from .lexer import TokenType
+from .common import CompileError, note_location
+from .bytecode import Op, ObjFunction, ASK_KINDS, UNSET, DynamicName
+from .stdlib import looks_like_module_name, is_module
 
 BINARY_OPS = {
     TokenType.PLUS: Op.ADD, TokenType.MINUS: Op.SUB, TokenType.MUL: Op.MUL,

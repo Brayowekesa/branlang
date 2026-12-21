@@ -83,9 +83,9 @@ def _merge(items):
 
 
 def stream_in_process(source, stdin_text=None, engine=None):
-    import stdlib
-    from branlang import run
-    from common import BranError, describe
+    from . import stdlib
+    from .cli import run
+    from .common import BranError, describe
 
     events = queue.Queue()
     stop = threading.Event()

@@ -6,6 +6,7 @@
 #   - search order: stdlib modules, then bundled extensions, then $BRANLANG_HOME/extensions;
 #     stdlib names cannot be taken; folders starting with _ or . are ignored
 #   - loading: aliases, ctx.extension_dir / ctx.safe_mode, relative imports inside an extension,
+#     the old module names (import stdlib, from common import ...) for extensions written before v0.7.0,
 #     two extensions with same-named helper files, fixed text when extension.py fails, a missing
 #     Python package, an unknown import
 #   - safe mode: capabilities are blocked (in this process and in the sandbox worker process),
@@ -31,12 +32,12 @@ os.environ["BRANLANG_HOME"] = str(HOME)
 os.environ.pop("BRANLANG_ALLOW_CAPABILITIES", None)
 os.chdir(TMP)
 
-import branpkg  # noqa: E402
-import extensions  # noqa: E402
-import sandbox  # noqa: E402
-import stdlib  # noqa: E402
+from branlang import branpkg  # noqa: E402
+from branlang import extensions  # noqa: E402
+from branlang import sandbox  # noqa: E402
+from branlang import stdlib  # noqa: E402
 from branlang import run  # noqa: E402
-from common import BranError  # noqa: E402
+from branlang.common import BranError  # noqa: E402
 
 ENGINES = ("vm", "ast")
 SAFE_OFF = "which is turned off in the web playground (safe mode)."
@@ -102,6 +103,11 @@ def pkg(*args):
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
         code = branpkg.main(list(args))
     return code, out.getvalue()
+
+
+def liverun_module():
+    from branlang import liverun
+    return liverun
 
 
 SIMPLE_CODE = "def build(ctx):\n    return {'double': lambda args: args[0] * 2, 'answer': 42}\n"
@@ -239,6 +245,43 @@ def main():
     same_on_both("import math still loads stdlib", 'import "math"\nshow(math.sqrt(9))', "3.0\n")
     same_on_both("import the bundled sensor", 'import "sensor"\nshow(sensor.unit(sensor.simulated("pressure")))',
                  "kPa\n")
+
+    # Extensions written before the branlang package import the old top-level names; those still work and
+    # give the package's own modules (one copy: same objects, same state), on both engines.
+    shadow = TMP / "shadow"
+    make_extension(shadow, None, None, files={"liverun.py": "SHADOW = 'another package'\n"})
+    sys.path.append(str(shadow))  # something else called 'liverun': the old name is left to it
+    make_extension(user_dir / "old_names", None,
+                   "import stdlib\n"
+                   "import stdlib.plot\n"
+                   "import extensions\n"
+                   "import liverun\n"
+                   "from common import to_text, BranError\n"
+                   "from natives import type_name\n"
+                   "from stdlib import _check as check\n"
+                   "from stdlib._complex import Complex\n"
+                   "import branlang.common, branlang.stdlib.plot, branlang.stdlib._complex\n\n"
+                   "def build(ctx):\n"
+                   "    from stdlib import plot\n"
+                   "    same = (stdlib is branlang.stdlib and plot is branlang.stdlib.plot\n"
+                   "            and stdlib.plot is plot and extensions is branlang.extensions\n"
+                   "            and BranError is branlang.common.BranError\n"
+                   "            and Complex is branlang.stdlib._complex.Complex)\n"
+                   "    return {'text': lambda args: to_text(args[0]), 'kind': lambda args: type_name(args[0]),\n"
+                   "            'same': same, 'name': stdlib.__spec__.name, 'safe': stdlib.is_safe_mode(),\n"
+                   "            'shadow': getattr(liverun, 'SHADOW', 'branlang')}\n")
+    try:
+        same_on_both("old module names in an extension (import stdlib, from common import to_text)",
+                     'import "old_names"\nshow(old_names.text([1, "a"]), old_names.kind(2.5), old_names.same)\n'
+                     'show(old_names.name, old_names.safe, old_names.shadow)',
+                     '[1, "a"] float true\nbranlang.stdlib false another package\n')
+    finally:
+        sys.path.remove(str(shadow))
+    for old in ("stdlib", "common", "natives", "extensions"):
+        check(f"old name '{old}' is the package module", sys.modules.get(old) is sys.modules.get(f"branlang.{old}"),
+              repr(sys.modules.get(old)))
+    check("an old name another package provides is left to it", sys.modules.get("liverun") is not liverun_module(),
+          repr(sys.modules.get("liverun")))
 
     available = ", ".join(list(stdlib.MODULE_NAMES) + extensions.available_names())
     same_on_both("unknown import", 'import "nosuch"', "",

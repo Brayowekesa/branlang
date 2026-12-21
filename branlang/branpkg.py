@@ -1,4 +1,5 @@
-# branpkg.py - install, list and remove BranLang extensions and .bl libraries.
+# branlang/branpkg.py - install, list and remove BranLang extensions and .bl libraries
+# (`python branpkg.py` in a checkout, the `branpkg` command when installed).
 #
 #   python branpkg.py install <folder | git URL | file.bl> [--force]
 #   python branpkg.py list
@@ -21,10 +22,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-import extensions
-from extensions import ExtensionError
+from . import extensions
+from .extensions import ExtensionError
 
-ROOT = Path(__file__).resolve().parent
 TEMPLATE = extensions.BUNDLED_DIR / "sensor"   # `branpkg new` copies this extension
 TEMPLATE_NAME = "sensor"
 SKIP_NAMES = {".git", "__pycache__", ".DS_Store"}
@@ -302,7 +302,7 @@ def cmd_test(args):
         manifest = extensions.read_manifest(folder)
     except ExtensionError as e:
         raise Failure(str(e))
-    import run_tests
+    from . import testing
     name = manifest["name"]
     # Unless it is the bundled one, the extension is found through a temporary BRANLANG_HOME that
     # holds only a copy of this folder. The test programs run in the extension's own folder.
@@ -320,7 +320,7 @@ def cmd_test(args):
             folder = Path(home) / "test_run" / name
             copy_package(extensions.BUNDLED_DIR / name, folder)
         try:
-            return run_extension_tests(run_tests, folder, name)
+            return run_extension_tests(testing, folder, name)
         finally:
             if env_home is None:
                 os.environ.pop("BRANLANG_HOME", None)
@@ -328,16 +328,16 @@ def cmd_test(args):
                 os.environ["BRANLANG_HOME"] = env_home
 
 
-def run_extension_tests(run_tests, folder, name):
+def run_extension_tests(testing, folder, name):
     passed = failed = 0
     tests_dir = folder / "tests"
     for engine in ("vm", "ast"):
-        for test_name, skip in run_tests.golden_tests(tests_dir, engine):
+        for test_name, skip in testing.golden_tests(tests_dir, engine):
             label = f"{engine:<3} tests/{test_name}.bl"
             if skip:
                 say(f"  {label} ... skipped (vm-only)")
                 continue
-            ok, details = run_tests.run_single_test(test_name, engine, test_dir=tests_dir, cwd=folder)
+            ok, details = testing.run_single_test(test_name, engine, test_dir=tests_dir, cwd=folder)
             say(f"  {label} ... {details.splitlines()[0]}")
             if not ok:
                 failed += 1
@@ -346,7 +346,7 @@ def run_extension_tests(run_tests, folder, name):
             else:
                 passed += 1
         for example in sorted((folder / "examples").glob("*.bl")):
-            ok, details = run_tests.run_example(example, engine)
+            ok, details = testing.run_example(example, engine)
             say(f"  {engine:<3} examples/{example.name} ... {details}")
             passed, failed = (passed + 1, failed) if ok else (passed, failed + 1)
     if passed + failed == 0:

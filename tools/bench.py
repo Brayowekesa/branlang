@@ -80,7 +80,7 @@ def run_in_process(source, engine):
     """Run a program here; returns (seconds, output, error text or None)."""
     sys.path.insert(0, str(ROOT))
     import branlang
-    from common import BranError
+    from branlang.common import BranError
     sys.setrecursionlimit(max(sys.getrecursionlimit(), 1000))
     out, err = io.StringIO(), io.StringIO()
     error = None

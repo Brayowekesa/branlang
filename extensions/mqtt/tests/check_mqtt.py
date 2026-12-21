@@ -22,10 +22,10 @@ EXT = Path(__file__).resolve().parent.parent
 ROOT = EXT.parent.parent
 sys.path.insert(0, str(ROOT))
 
-import extensions  # noqa: E402
-import sandbox  # noqa: E402
-import stdlib  # noqa: E402
-from common import BranError  # noqa: E402
+from branlang import extensions  # noqa: E402
+from branlang import sandbox  # noqa: E402
+from branlang import stdlib  # noqa: E402
+from branlang.common import BranError  # noqa: E402
 
 
 class Error(BranError):

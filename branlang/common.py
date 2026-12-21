@@ -20,7 +20,7 @@ def to_text(value):
     if value is None: return "null"
     if isinstance(value, bool): return "true" if value else "false"
     if isinstance(value, complex):
-        from stdlib._complex import format_complex
+        from .stdlib._complex import format_complex
         return format_complex(value)
     if isinstance(value, (list, dict)): return _nested_text(value, set())
     return str(value)
@@ -169,7 +169,7 @@ def describe(error):
     if isinstance(error, LimitError):
         line = file = None  # the place where a limit is noticed differs between the engines
     where =" in ".join(part for part in (f"line {line}" if line else "", file or "") if part)
-    import stdlib
+    from . import stdlib
     if stdlib.genz_enabled():  # import "genz": same information, more drama
         return f"bruh moment 💀 ({where}): {error}" if where else f"bruh moment 💀: {error}"
     return f"BranLang Error ({where}): {error}" if where else f"BranLang Error: {error}"

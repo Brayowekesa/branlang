@@ -5,8 +5,8 @@
 #   is_callable(value) says whether call() can run value
 import math
 
-import stdlib
-from common import to_text
+from . import stdlib
+from .common import to_text
 
 
 def type_name(value):

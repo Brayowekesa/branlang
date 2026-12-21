@@ -3,7 +3,7 @@
 # `E` and the user-facing function name (e.g. "solve.root") for the message.
 import math
 
-from natives import type_name
+from ..natives import type_name
 
 
 def is_real(v):

@@ -3,7 +3,7 @@
 # The Gen Z keywords and functions (yeet, vibe, vibecheck) always work; importing
 # this module also makes uncaught errors read playfully ("bruh moment (line 3): ...").
 import random
-import stdlib
+from .. import stdlib
 
 HYPE = ["slay", "no cap, that ran", "it's giving correct", "main character energy", "ate and left no crumbs"]
 

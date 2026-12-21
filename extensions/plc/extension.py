@@ -30,8 +30,8 @@ import socket
 import struct
 import time
 
-import stdlib
-from common import BranError
+from branlang import stdlib
+from branlang.common import BranError
 
 DEFAULT_PORT = 102
 PDU_REQUEST = 480        # the PDU size asked for in Setup Communication (the PLC may give less)

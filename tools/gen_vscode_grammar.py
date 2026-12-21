@@ -12,7 +12,7 @@
 #   "import-module-names"  the same names inside import "name"
 # It also sets "version" in editors/vscode/package.json, and the version in the install commands
 # (branlang-X.Y.Z) of editors/vscode/README.md and of the "## Editor support" section of README.md (only
-# there), to VERSION from version.py. So a version bump in version.py needs a rerun of this script.
+# there), to VERSION from branlang/version.py. So a version bump there needs a rerun of this script.
 #
 # Identifiers in the grammar must start with an ASCII letter or _ ([A-Za-z_]\w*), while the lexer also accepts
 # names that start with other Unicode letters. Such names still work; they just get no function, class or member
@@ -28,11 +28,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import extensions  # noqa: E402
-import stdlib  # noqa: E402
-from lexer import KEYWORDS  # noqa: E402
-from natives import make_builtins  # noqa: E402
-from version import VERSION  # noqa: E402
+from branlang import extensions  # noqa: E402
+from branlang import stdlib  # noqa: E402
+from branlang.lexer import KEYWORDS  # noqa: E402
+from branlang.natives import make_builtins  # noqa: E402
+from branlang.version import VERSION  # noqa: E402
 
 VSCODE = ROOT / "editors" / "vscode"
 GRAMMAR = VSCODE / "syntaxes" / "branlang.tmLanguage.json"
