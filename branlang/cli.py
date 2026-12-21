@@ -86,6 +86,9 @@ def main(argv=None):
     except MemoryError:
         print(MEMORY_MESSAGE, file=sys.stderr)
         sys.exit(1)
+    except KeyboardInterrupt:  # Ctrl+C
+        print("\nStopped.", file=sys.stderr)
+        sys.exit(130)
     except Exception:
         import traceback
         traceback.print_exc()

@@ -38,6 +38,7 @@ os.chdir(TMP)
 
 from branlang import branpkg  # noqa: E402
 from branlang import extensions  # noqa: E402
+from branlang import liverun  # noqa: E402
 from branlang import sandbox  # noqa: E402
 from branlang import stdlib  # noqa: E402
 from branlang import run  # noqa: E402
@@ -365,6 +366,10 @@ def main():
                               input="", capture_output=True, text=True, encoding="utf-8")
         check(f"{engine} out of memory in the CLI", done.returncode == 1
               and done.stderr == "BranLang Error: The program used too much memory and was stopped.\n", done.stderr)
+
+    last = list(liverun.stream_in_process('import "runfails"\nrunfails.memory()', ""))[-1]
+    check("out of memory in the web IDE's full mode", last["result"]["error"]
+          == "BranLang Error: The program used too much memory and was stopped.", repr(last))
 
     # Programs in several threads (the web IDE's full mode) importing one extension at the same moment:
     # each must wait for a slow extension.py to finish, never see it half loaded, and it runs only once.

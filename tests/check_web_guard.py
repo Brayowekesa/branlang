@@ -102,9 +102,11 @@ if web is not None:
     check("parallel runs", results == [200, 200, 200], results)
 
     # Too many runs from one visitor in a short time.
-    guard["runs"] = webguard.RateLimiter(per_minute=60, burst=2)
+    clock = [0.0]   # a clock that stands still, so a slow computer cannot earn another run in between
+    guard["runs"] = webguard.RateLimiter(per_minute=60, burst=2, clock=lambda: clock[0])
     codes = [client.post('/run', json={'code': 'show(1)'}).status_code for _ in range(3)]
     check("rate limit", codes == [200, 200, 429], codes)
+    clock[0] = 0.5
     r = client.post('/run', json={'code': 'show(1)'})
     check("rate limit message", r.get_json()["error"] == "BranLang Error: Slow down a little: too many runs in a short "
                                                          "time. Try again in 1 second.", r.get_json())

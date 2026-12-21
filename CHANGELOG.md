@@ -9,8 +9,10 @@ in the web IDE's full mode) no longer sometimes fail with "has no build(ctx) fun
 raises a Python error while a program runs (a missing package, a `KeyError`, ...), the program gets a BranLang error
 with a line number that `try`/`catch` can catch, never a Python traceback, on both engines. The web IDE's editor now
 colours BranLang as BranLang instead of Python: `//` comments are comments, and `mem`, `fn`, `when`, `show` and every
-other keyword and built-in function have their colours. The word lists come from the lexer and `natives.py`. Running
-out of memory in the CLI or REPL gives a BranLang message, not a Python traceback. On a shared server (safe mode)
+other keyword and built-in function have their colours. The word lists come from the lexer and `natives.py`. Pressing
+Enter in front of a line no longer moves that line into the block above, a new line after `return` goes one block out,
+and Shift+Tab unindents. Running out of memory, or stopping a program with Ctrl+C, gives a BranLang message in the CLI,
+not a Python traceback. On a shared server (safe mode)
 the Examples menu leaves out programs that cannot run there.
 
 **Ready for PyPI: one `branlang` package.** BranLang's Python code is now one package, `branlang/`
