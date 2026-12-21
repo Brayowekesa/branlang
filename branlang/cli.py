@@ -6,7 +6,7 @@ from .lexer import Lexer, LexerError
 from .parser_ast import Parser, ParserError
 from .interpreter import Interpreter, InterpreterError
 from .vm import Compiler, VM, VMError
-from .common import BranError, describe, RECURSION_MESSAGE
+from .common import BranError, describe, MEMORY_MESSAGE, RECURSION_MESSAGE
 
 ENGINES = ('ast', 'vm')
 # Default engine; override with --ast / --vm or the BRANLANG_ENGINE env var.
@@ -83,6 +83,9 @@ def main(argv=None):
         run_file(filename, stdin_text=stdin_text, engine=engine, disassemble=disassemble)
     except BranError:
         sys.exit(1)  # run() has already printed the BranLang error
+    except MemoryError:
+        print(MEMORY_MESSAGE, file=sys.stderr)
+        sys.exit(1)
     except Exception:
         import traceback
         traceback.print_exc()

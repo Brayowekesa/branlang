@@ -21,6 +21,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -328,12 +329,15 @@ def main():
                    "def build(ctx):\n"
                    "    def own(args):\n        raise ctx.Error('Pick a port first.')\n"
                    "    return {'need': need, 'key': key, 'own': own, 'each': lambda a: ctx.call(a[0], [1]),\n"
-                   "            'text': lambda a: 'a' + 1}\n")
+                   "            'text': lambda a: 'a' + 1, 'deep': deep, 'memory': memory, 'leave': leave}\n"
+                   "def deep(args):\n    return deep(args)\n"
+                   "def memory(args):\n    raise MemoryError\n"
+                   "def leave(args):\n    raise SystemExit(3)\n")
     failed = ("{0}() failed: the code of the 'runfails' extension raised a Python {1}. "
               "Check the extension with: python branpkg.py test runfails")
-    for member, original, error in (("need", "need", "ModuleNotFoundError"), ("load", "need", "ModuleNotFoundError"),
-                                    ("key", "key", "KeyError")):
-        text = failed.format(f"runfails.{original}", error)
+    for member, error in (("need", "ModuleNotFoundError"), ("load", "ModuleNotFoundError"), ("key", "KeyError"),
+                          ("leave", "SystemExit")):
+        text = failed.format(f"runfails.{member}", error)
         same_on_both(f"runfails.{member}() raising a Python error", f'import "runfails"\nrunfails.{member}()', "",
                      f"BranLang Error (line 2): {text}")
         same_on_both(f"runfails.{member}() can be caught",
@@ -345,6 +349,17 @@ def main():
                  'try:\n    runfails.each(boom)\ncatch e:\n    show(e[1])', "2\n")
     same_on_both("a Python TypeError in a member still reads as before", 'import "runfails"\nrunfails.text()', "",
                  'BranLang Error (line 2): Can only concatenate string (not "int") to string')
+
+    same_on_both("a member that recurses without end", 'import "runfails"\nrunfails.deep()', "",
+                 "BranLang Error (line 2): Maximum recursion depth exceeded.")
+    memory_program = TMP / "work" / "memory.bl"
+    memory_program.parent.mkdir(parents=True, exist_ok=True)
+    memory_program.write_text('import "runfails"\nrunfails.memory()\n', encoding="utf-8")
+    for engine in ENGINES:
+        done = subprocess.run([sys.executable, str(ROOT / "branlang.py"), f"--{engine}", str(memory_program)],
+                              input="", capture_output=True, text=True, encoding="utf-8")
+        check(f"{engine} out of memory in the CLI", done.returncode == 1
+              and done.stderr == "BranLang Error: The program used too much memory and was stopped.\n", done.stderr)
 
     # Programs in several threads (the web IDE's full mode) importing one extension at the same moment:
     # each must wait for a slow extension.py to finish, never see it half loaded, and it runs only once.
@@ -368,6 +383,38 @@ def main():
         thread.join(30)
     check("one extension imported by 8 threads at once", results == [42] * 8, repr(results))
     check("extension.py runs once", builtins.__dict__.pop("branlang_slowload_runs", None) == 1, "")
+
+    # An extension that is stuck while loading holds up neither other extensions nor Stop.
+    make_extension(user_dir / "stuck", None,
+                   "import builtins\nbuiltins.branlang_stuck_started.set()\nbuiltins.branlang_stuck_go.wait(30)\n"
+                   + SIMPLE_CODE)
+    builtins.branlang_stuck_started, builtins.branlang_stuck_go = threading.Event(), threading.Event()
+    load = lambda name: extensions.load_extension(name, BranError, lambda f, a: f(a), callable)
+    stuck = threading.Thread(target=load, args=("stuck",), daemon=True)
+    stuck.start()
+    builtins.branlang_stuck_started.wait(10)
+    others = []
+    other = threading.Thread(target=lambda: others.append(sorted(load("sensor"))[:1]), daemon=True)
+    other.start()
+    other.join(10)
+    check("a stuck extension does not hold up another one", len(others) == 1, "still waiting after 10 s")
+    stop = threading.Event()
+    stop.set()
+    stopped = []
+
+    def wait_and_stop():
+        with stdlib.capture_live(lambda event: None, stop):
+            try:
+                load("stuck")
+            except BranError as e:
+                stopped.append((type(e).__name__, str(e)))
+    waiter = threading.Thread(target=wait_and_stop, daemon=True)
+    waiter.start()
+    waiter.join(10)
+    check("Stop ends the wait for a stuck extension", stopped == [("LimitError", stdlib.STOPPED_MESSAGE)], repr(stopped))
+    builtins.branlang_stuck_go.set()
+    stuck.join(10)
+    del builtins.branlang_stuck_started, builtins.branlang_stuck_go
 
     make_extension(user_dir / "ctxerror", None, "def build(ctx):\n    raise ctx.Error('The device is not ready.')\n")
     same_on_both("ctx.Error from build() is kept and catchable",

@@ -187,11 +187,13 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
 - **Errors**: a broken manifest gives its plain-English validation message; a missing package in `"requires"`
   (`"pip-name"` or `"pip-name:import_name"`, checked with `importlib.util.find_spec` before `extension.py` runs)
   gives "The 'x' extension needs the Python package 'p'. Install it with: pip install p"; any Python exception
-  while importing or building (one thread at a time, so a module is never seen half loaded) becomes "The 'x' extension failed to load: its extension.py raised a Python
-  KeyError. ..." (the exception type only, never Python's message). `ctx.Error` raised by `build` passes through. A member that raises a Python exception
-  the engines have no words for (`ImportError`, `KeyError`, `OSError`, ...) while the program runs gives "x.read() failed: the
-  code of the 'x' extension raised a Python KeyError. ..." (`extensions._guard_member`, shared by both engines).
-  All of these are catchable BranLang errors with the import's line number.
+  while importing or building becomes "The 'x' extension failed to load: its extension.py raised a Python
+  KeyError. ..." (the exception type only, never Python's message). `ctx.Error` raised by `build` passes through.
+  All of these are catchable BranLang errors with the import's line number. A member that raises a Python exception
+  the engines have no words for (`ImportError`, `KeyError`, `OSError`, ...) while the program runs gives "x.read()
+  failed: the code of the 'x' extension raised a Python KeyError. ..." with the line of the call
+  (`extensions._guard_member`, shared by both engines). Threads importing the same extension at once wait for each
+  other (one lock per extension), so a module is never seen half loaded.
 - **Capabilities** (`"files"`, `"network"`, `"hardware"`): in safe mode an extension loads only if every
   capability it declares is in `BRANLANG_ALLOW_CAPABILITIES` (a comma list, empty by default; the sandbox worker
   receives it), and in safe mode only bundled extensions are searched, never the user folder. Otherwise the import

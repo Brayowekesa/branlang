@@ -185,11 +185,19 @@ plot.show()
                 const lineStart = stream.sol();
                 if (stream.eatSpace()) return null;
                 if (stream.match('//') || stream.match('#')) { stream.skipToEnd(); return 'comment'; }
-                if (lineStart || stream.column() === stream.indentation()) state.indent = stream.indentation();
+                const firstOnLine = lineStart || stream.column() === stream.indentation();
+                if (firstOnLine) {
+                    state.indent = stream.indentation();
+                    if (!state.brackets.length) {  // a new statement
+                        while (state.blocks.length > 1 && state.blocks[state.blocks.length - 1] > state.indent) state.blocks.pop();
+                        if (state.indent > state.blocks[state.blocks.length - 1]) state.blocks.push(state.indent);
+                        state.leaves = stream.match(/^(?:return|break|continue|throw|yeet)(?![\p{L}\p{N}_])/u, false) !== null;
+                    }
+                }
                 const previous = state.previous;
                 state.previous = null;
                 state.opensBlock = false;
-                if (stream.match(/^(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d+)?/)) return 'number';
+                if (stream.match(/^(?=\.?\p{Nd})(?:\p{Nd}|_(?=\p{Nd}))*(?:\.(?:\p{Nd}|_(?=\p{Nd}))*)?(?:[eE][+-]?\p{Nd}+)?/u)) return 'number';
                 const word = stream.match(/^[\p{L}_][\p{L}\p{N}_]*/u);
                 if (word) {
                     if (previous === '.') return 'property';  // a member name, even if it is a keyword: plot.show()
@@ -203,20 +211,46 @@ plot.show()
                 if (c === '"') { state.string = { depth: 0, inner: false }; return readString(stream, state); }
                 if (c === '.') state.previous = '.';
                 if (c === ':') state.opensBlock = true;
+                if ('([{'.includes(c)) state.brackets.push(state.indent);
+                if (')]}'.includes(c)) state.brackets.pop();
                 if (c === '>' && lineStart) return 'keyword';  // > value: short for show(value)
                 return '+-*/%<>=!&|?'.includes(c) ? 'operator' : null;
             };
             return {
-                startState: () => ({ string: null, previous: null, indent: 0, opensBlock: false }),
-                copyState: (state) => ({ ...state, string: state.string && { ...state.string } }),
+                // indent: of the current line; blocks: the indentation of each open block; brackets: of the line each
+                // open bracket is on; leaves: the statement is a return, break, continue or throw.
+                startState: () => ({ string: null, previous: null, indent: 0, blocks: [0], brackets: [],
+                                     opensBlock: false, leaves: false }),
+                copyState: (state) => ({ ...state, string: state.string && { ...state.string },
+                                         blocks: state.blocks.slice(), brackets: state.brackets.slice() }),
                 token: (stream, state) => {
                     if (stream.sol() && !state.string) state.previous = null;
                     return state.string ? readString(stream, state) : readCode(stream, state);
                 },
-                // Enter keeps the indentation of the last line of code, one step deeper after a ':'.
-                indent: (state) => state.string ? Pass : state.indent + (state.opensBlock ? indentUnit : 0),
+                // The indentation of a new line: one step deeper after a ':' or inside brackets, one block out after
+                // a return (nothing after it in the block can run), else that of the last statement.
+                indent: (state, textAfter) => {
+                    if (state.string) return Pass;
+                    if (state.brackets.length) {
+                        const opener = state.brackets[state.brackets.length - 1];
+                        return /^[)\]}]/.test(textAfter) ? opener : opener + indentUnit;
+                    }
+                    const depth = state.blocks.length;
+                    if (state.opensBlock) return state.blocks[depth - 1] + indentUnit;
+                    return state.leaves && depth > 1 ? state.blocks[depth - 2] : state.blocks[depth - 1];
+                },
+                electricInput: /^\s*[)\]}]$/,
                 lineComment: '//',
             };
+        };
+        // Enter in front of a line's code only adds an empty line above it. Indentation is meaning in BranLang, so
+        // the code itself must not move into (or out of) a block.
+        const branlangEnter = (Pass) => (cm) => {
+            const ranges = cm.listSelections();
+            const { line, ch } = ranges[0].head;
+            const text = cm.getLine(line);
+            if (ranges.length > 1 || cm.somethingSelected() || text.slice(0, ch).trim() || !text.slice(ch).trim()) return Pass;
+            cm.replaceRange('\n', { line, ch: 0 }, undefined, '+input');
         };
         // editor-mode:end
         CodeMirror.defineMode('branlang', (config) => branlangMode(BRANLANG_WORDS, config.indentUnit, CodeMirror.Pass));
@@ -613,6 +647,7 @@ plot.show()
         });
 
         editor.setOption("extraKeys", {
+            Enter: branlangEnter(CodeMirror.Pass),
             "Ctrl-Enter": () => runCode(),
             "Cmd-Enter": () => runCode(),
             Tab: function(cm) {
