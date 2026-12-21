@@ -42,6 +42,8 @@ than in v0.5.0. Numbered `for` loops use two new opcodes (61 `FOR_RANGE`, 62 `FO
 
 **Docs:** `docs/TEST_RESULTS.md` holds a fresh-environment run of v0.5.0 on Python 3.11–3.13.
 
+**License:** BranLang is now released under the MIT license (`LICENSE`), also in the package metadata.
+
 **Web IDE fixes (found by a review of v0.5.0):**
 - **Plot size (safe mode):** a 9-line program with huge plots made the server hold hundreds of MB per run. Plots
   are now kept until they add up to 2,000,000 characters of drawing (`BRANLANG_PLOT_LIMIT`), then left out with

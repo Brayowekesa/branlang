@@ -8,7 +8,7 @@
 # top-level modules with generic names (app, common, lexer, vm, stdlib, ...), which can clash with other
 # packages: install into a virtual environment or with pipx (README.md, "Install"). tests/check_packaging.py builds and installs the wheel.
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]   # 77: the SPDX `license` field
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -17,6 +17,8 @@ dynamic = ["version"]
 description = "A simple, friendly language for math, engineering and plotting, with plain-English commands."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []   # the language itself uses only the Python standard library
 classifiers = [
     "Programming Language :: Python :: 3",

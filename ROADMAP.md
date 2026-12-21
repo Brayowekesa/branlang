@@ -104,6 +104,11 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2026-12-21.** v0.6.0: the VM speed work adds opcodes 61 `FOR_RANGE` and 62 `FOR_STEP` (appended after
+  58–60 from the scope change; 52 `RANGE_COND` stays reserved). `pip install` gives the permanent commands
+  `branlang`, `branpkg` and `branlang-ide`; `python branlang.py` and the other files keep working. BranLang is
+  released under the MIT license (`LICENSE`). Objects will print the BranLang way (`{"x": 1}`, not Python's
+  `{'x': 1}`) on both engines, in a separate change after v0.6.0. Approved by the project owner.
 - **2026-12-08.** M4: extensions and `.bl` libraries install from a local folder or a git URL (https:// or git@)
   with `branpkg`; a central package index waits until there are several extensions. Installing never runs package
   code or installs Python packages. `control` (M5 item 4) is built in parallel with M4, as the roadmap allows.

@@ -685,3 +685,7 @@ The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](d
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the code is built, and the rules that must always hold.
 - [AGENTS.md](AGENTS.md): rules for AI coding assistants. Assistants must read the architecture and roadmap
   before changing anything, and must ask before changing the direction.
+
+## License
+
+BranLang is released under the [MIT license](LICENSE).
