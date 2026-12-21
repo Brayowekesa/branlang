@@ -158,20 +158,15 @@ def raw_post(port, path, payload, visitor, rcvbuf=None):
 
 server, port = start_server(BRANLANG_SAFE_MODE="1", BRANLANG_TIME_LIMIT="4", BRANLANG_MAX_RUNS="2",
                             BRANLANG_SEND_TIMEOUT="3", BRANLANG_PLOT_LIMIT="20000000", BRANLANG_PROXY_COUNT="1",
-                            BRANLANG_OPEN_PER_VISITOR="2",
-                            # The loop below polls until the open-request limit refuses; a high rate limit
-                            # keeps the ordinary per-minute limit from answering first on a slow machine.
-                            BRANLANG_RUNS_PER_MINUTE="100000")
+                            BRANLANG_OPEN_PER_VISITOR="2")
 try:
     post(port, "/run", {"code": "show(1)"}, {"X-Forwarded-For": "10.0.0.9"})
     threads_before = server_threads(server)
     stuck = [raw_post(port, "/run_live", {"code": STUCK_PLOTS}, "10.0.0.1", rcvbuf=4096) for _ in range(2)]
-    deadline = time.monotonic() + 8
-    while True:  # until the server has counted both
-        status, reply = post(port, "/run", {"code": "show(1)"}, {"X-Forwarded-For": "10.0.0.1"})
-        if status == 429 or time.monotonic() > deadline:
-            break
-        time.sleep(0.1)
+    for s in stuck:  # the reply has started, so the server has counted this request; read no further
+        s.settimeout(30)
+        check("slow readers: the first two requests are accepted", s.recv(12) == b"HTTP/1.1 200")
+    status, reply = post(port, "/run", {"code": "show(1)"}, {"X-Forwarded-For": "10.0.0.1"})
     check("slow readers: a third open request from the same visitor is refused",
           status == 429 and "at once" in reply.get("error", ""), (status, reply.get("error")))
     time.sleep(4 + sandbox.HARD_KILL_GRACE + 0.5)  # both programs are over; their replies are still unread
