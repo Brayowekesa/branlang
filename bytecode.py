@@ -78,6 +78,7 @@ class Op(IntEnum):
     SET_DYNAMIC = 59    # u16 DynamicName constant: assign to the first set candidate, else the global
     IMPORT_VALUE = 60   # u16 name constant: push the module `import "name"` loads (inside a block)
     IMPORT_SCOPED = 61  # u16 ScopedImport constant: `import "file.bl"` inside a block
+    SET_CONST_FLAG = 62 # u8 slot, u16 name constant, u8 0/1: mark the name constant or not in that set
 
 
 # Size in bytes of each opcode's operand (opcodes not listed take none).
@@ -89,6 +90,7 @@ OPERAND_SIZE = {
     Op.CLOSURE: 2, Op.GET_UPVALUE: 1, Op.SET_UPVALUE: 1, Op.CLOSE_FROM: 1,
     Op.CLASS: 2, Op.METHOD: 2, Op.GET_SUPER: 2,
     Op.GET_DYNAMIC: 2, Op.SET_DYNAMIC: 2, Op.IMPORT_VALUE: 2, Op.IMPORT_SCOPED: 2,
+    Op.SET_CONST_FLAG: 4,
 }
 
 ASK_KINDS = {None: 0, 'int': 1, 'float': 2}
@@ -110,7 +112,7 @@ class Candidate:
     is_local: index is a local slot of the running function, else one of its upvalues.
     is_namespace: the place holds (values, constants) of a file imported inside a block.
     const: whether the variable is constant, or None when that is kept in another place, const_at
-    ((is_local, index), a hidden local holding true or false, see Compiler.changing_consts)."""
+    ((is_local, index) of a hidden local holding the set of constant names, see Compiler.changing_consts)."""
     __slots__ = ('is_local', 'index', 'is_namespace', 'const', 'const_at')
 
     def __init__(self, is_local, index, is_namespace, const, const_at):
@@ -137,7 +139,7 @@ class DynamicName:
 
 class ScopedImport:
     """`import "file.bl"` inside a block: the file's names go into the namespace local at `slot`, and
-    replace the block's locals of the same name ((name, slot, const flag slot or -1) in `replaced`)."""
+    replace the block's locals of the same name ((name, slot, constants set slot or -1) in `replaced`)."""
     __slots__ = ('filename', 'slot', 'replaced')
 
     def __init__(self, filename, slot, replaced):
@@ -257,6 +259,8 @@ def disassemble(function, out=print):
             line += f"{operand:>4}  {value!r}"
             if isinstance(value, ObjFunction):
                 nested.append(value)
+        elif op == Op.SET_CONST_FLAG:
+            line += f"{code[ip + 1]:>4}  {chunk.constants[(code[ip + 2] << 8) | code[ip + 3]]!r} {bool(code[ip + 4])}"
         elif op in (Op.JUMP, Op.JUMP_IF_FALSE, Op.FOR_ITER, Op.SETUP_TRY):
             line += f"{operand:>4}  -> {ip + 1 + size + operand:04d}"
         elif op == Op.LOOP:

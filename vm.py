@@ -19,7 +19,7 @@ _OPCODE_VALUES = tuple(int(Op[name]) for name in (
     'POP_TRY', 'POW', 'PRINT_N', 'RAISE', 'RANGE_COND', 'RETURN', 'SETUP_TRY', 'SET_GLOBAL',
     'SET_INDEX', 'SET_LOCAL', 'SUB', 'TRUE', 'CLOSURE', 'GET_UPVALUE', 'SET_UPVALUE',
     'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2', 'THROW', 'NOT',
-    'GET_DYNAMIC', 'SET_DYNAMIC', 'IMPORT_VALUE', 'IMPORT_SCOPED'))
+    'GET_DYNAMIC', 'SET_DYNAMIC', 'IMPORT_VALUE', 'IMPORT_SCOPED', 'SET_CONST_FLAG'))
 
 
 class CallFrame:
@@ -308,7 +308,7 @@ class VM:
         OR, POP, POP_TRY, POW, PRINT_N, RAISE, RANGE_COND, RETURN, SETUP_TRY, SET_GLOBAL,
         SET_INDEX, SET_LOCAL, SUB, TRUE, CLOSURE, GET_UPVALUE, SET_UPVALUE,
         CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2, THROW, NOT,
-        GET_DYNAMIC, SET_DYNAMIC, IMPORT_VALUE, IMPORT_SCOPED) = _OPCODE_VALUES
+        GET_DYNAMIC, SET_DYNAMIC, IMPORT_VALUE, IMPORT_SCOPED, SET_CONST_FLAG) = _OPCODE_VALUES
         stack, frames = self.stack, self.frames
         frame = frames[-1]
         # The globals of the program or imported file the running function comes from.
@@ -505,7 +505,8 @@ class VM:
                             break
                         const = cand.const
                         if const is None:
-                            const = self._load(cand.const_at[0], cand.const_at[1], base, upvalues)
+                            flags = self._load(cand.const_at[0], cand.const_at[1], base, upvalues)
+                            const = flags is not UNSET and name in flags
                         if const: raise VMError(f"Cannot assign to constant '{name}'.")
                         self._store(cand.is_local, cand.index, base, upvalues, stack[-1])
                         break
@@ -586,10 +587,13 @@ class VM:
                     values = dict(module_globals)  # copies, as in the AST interpreter
                     consts = {name for name in module_consts if name in values}
                     stack[base + scoped.slot] = (values, consts)
-                    for name, slot, const_slot in scoped.replaced:
+                    for name, slot, flags_slot in scoped.replaced:
                         if name in values:
                             stack[base + slot] = values[name]
-                            if const_slot >= 0: stack[base + const_slot] = name in consts
+                            if flags_slot >= 0: self._set_const_flag(base + flags_slot, name, name in consts)
+                elif op == SET_CONST_FLAG:
+                    slot, name, flag = code[ip], constants[(code[ip + 1] << 8) | code[ip + 2]], code[ip + 3]; ip += 4
+                    self._set_const_flag(base + slot, name, flag)
                 elif op == IMPORT_VALUE:
                     filename = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     if stdlib.is_module(filename):
@@ -626,6 +630,12 @@ class VM:
         if is_local: return self.stack[base + index]
         up = upvalues[index]
         return self.stack[up.slot] if up.is_open else up.value
+
+    def _set_const_flag(self, slot, name, is_const):
+        flags = self.stack[slot]
+        if flags is UNSET: flags = self.stack[slot] = set()  # a new set each time the block starts
+        if is_const: flags.add(name)
+        else: flags.discard(name)
 
     def _store(self, is_local, index, base, upvalues, value):
         if is_local:

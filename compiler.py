@@ -33,8 +33,8 @@ class Local:
         # 'ns': a hidden local for `import "file.bl"` inside a block. It holds (values, constants)
         # of the file, as the AST interpreter puts the file's names in the block (UNSET before).
         self.is_namespace = False
-        # Slot of a hidden local holding whether this name is constant now, when that changes while
-        # the block runs (a name declared both with mem and const, or one a block import may replace).
+        # Slot of the block's hidden local holding the set of its names that are constant now, for a name
+        # whose constness changes while the block runs (declared with mem and const, or replaceable by an import).
         self.const_slot = None
 
 
@@ -184,12 +184,19 @@ class Compiler:
         the AST interpreter, where it doesn't exist yet). complete: the last candidate is always set.
         Code in this function itself (for_child False) runs in the order it is written (a block that runs
         again starts with new locals), so it skips hoisted locals and namespaces not declared yet."""
-        candidates = []
+        # Within one scope the block's own locals come before its imports: the import copied its values
+        # into the locals it found, and a local declared after it is newer (as a parameter or loop
+        # variable redeclared after it, whose slot is below the namespace). So a namespace waits until
+        # the search leaves its scope.
+        candidates, waiting = [], []
         for i in range(len(self.locals) - 1, -1, -1):
             local = self.locals[i]
+            if waiting and local.depth < waiting[0][1]:
+                candidates += [candidate for candidate, _ in waiting]
+                waiting = []
             if local.is_namespace:
                 if local.declared or for_child:
-                    candidates.append(Candidate(True, i, True, False, None))
+                    waiting.append((Candidate(True, i, True, False, None), local.depth))
                 continue
             if local.name != name or not (local.declared or for_child):
                 continue
@@ -198,6 +205,7 @@ class Compiler:
             candidates.append(Candidate(True, i, False, const, comp))
             if local.declared:
                 return candidates, True
+        candidates += [candidate for candidate, _ in waiting]
         return candidates, False
 
     def capture(self, candidate):
@@ -271,9 +279,10 @@ class Compiler:
 
     def set_const_flag(self, slot, is_const):
         """After a declaration: record its constness in the name's hidden local, if it has one."""
-        const_slot = self.locals[slot].const_slot
-        if const_slot is not None:
-            self.emit(Op.TRUE if is_const else Op.FALSE, Op.SET_LOCAL, const_slot, Op.POP)
+        local = self.locals[slot]
+        if local.const_slot is not None:
+            name = self.name_constant(local.name)
+            self.emit(Op.SET_CONST_FLAG, local.const_slot, (name >> 8) & 0xFF, name & 0xFF, int(is_const))
 
     def add_upvalue(self, index, is_local, is_const):
         for i, up in enumerate(self.upvalues):
@@ -355,13 +364,17 @@ class Compiler:
                 self.emit_constant(UNSET)
                 self.namespace_slots[id(stmt)] = self.add_local(" import " + stmt.filename)
                 self.locals[-1].is_namespace, self.locals[-1].declared = True, False
-        for name in self.changing_consts(statements):
-            existing = self.find_in_current_scope(name)
-            self.emit(Op.TRUE if existing != -1 and self.locals[existing].is_const else Op.FALSE)
-            flag = self.add_local(" const " + name)
-            self.pending_const_slots[(self.scope_depth, name)] = flag
-            if existing != -1:
-                self.locals[existing].const_slot = flag
+        changing = self.changing_consts(statements)
+        if changing:  # one hidden local: the set of those names that are constant now (UNSET: none)
+            self.emit_constant(UNSET)
+            flags = self.add_local(" constants")
+            for name in changing:
+                self.pending_const_slots[(self.scope_depth, name)] = flags
+                existing = self.find_in_current_scope(name)
+                if existing != -1:
+                    self.locals[existing].const_slot = flags
+                    if self.locals[existing].is_const:
+                        self.set_const_flag(existing, True)
         for name in self.hoist_names(statements):
             # Constant if its declarations are (when they differ, its const flag slot decides).
             is_const = any(declared_name(stmt) == name and isinstance(stmt, (ConstDecl, ImportNode))

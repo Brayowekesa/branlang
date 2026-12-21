@@ -99,6 +99,13 @@ try:
 catch e:
     show(e)
 
+fn redeclare_after_import(level):
+    import "tests/modules/scope_limits.bl"
+    show("parameter replaced by the import:", level)
+    mem level = 50
+    show("declared again after it:", level)
+redeclare_after_import(0)
+
 show("--- a name declared both with mem and with const ---")
 fn redeclared():
     fn set_mode():
