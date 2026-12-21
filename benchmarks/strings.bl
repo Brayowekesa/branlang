@@ -1,0 +1,27 @@
+// Benchmark: building text with interpolation, + and join, and string methods.
+mem N = 40000  // bench-size: tools/bench.py sets this number (quick: 400)
+// quick checksum: 5438 40 400 0 X20-x19-x18-x17-x16-ok
+
+mem parts = []
+for i from 1 to N:
+  push(parts, "item {i}: {i * 2}")
+mem text = join(parts, ",")
+
+mem line = ""
+for i from 1 to int(N / 10):
+  line = line + str(i % 10)
+
+mem pieces = text.split(",")
+mem long_ones = 0
+for p in pieces:
+  when len(p) > 14:
+    long_ones += 1
+
+mem shout = ""
+for i from 1 to int(N / 20):
+  shout = "x{i}".upper() + "-" + shout.lower()
+  when len(shout) > 50:
+    shout = shout.trim()
+    shout = "ok"
+
+show("checksum:", len(text), len(line), len(pieces), long_ones, shout)

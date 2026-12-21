@@ -1,0 +1,25 @@
+// Benchmark: function calls and recursion (Fibonacci, a small helper called in a loop).
+mem N = 23  // bench-size: tools/bench.py sets this number (quick: 12)
+// quick checksum: 144 47282400 48
+
+fn fib(n):
+  when n < 2:
+    return n
+  return fib(n - 1) + fib(n - 2)
+
+fn add(a, b):
+  return a + b
+
+fn square(x):
+  return x * x
+
+mem s = 0
+for i from 1 to N * N * 100:
+  s = add(s, square(i % 100))
+
+fn count_down(n):
+  when n == 0:
+    return 0
+  return 1 + count_down(n - 1)
+
+show("checksum:", fib(N), s, count_down(N * 4))

@@ -669,6 +669,9 @@ Bundled extensions are tested the same way: every `extensions/<name>/tests/*.bl`
 `tests/check_packaging.py` builds a wheel with `pyproject.toml`, installs it into a fresh virtual environment and runs
 the installed `branlang` and `branpkg` commands there (it is skipped, and passes, when setuptools is not installed).
 
+`tests/check_bench.py` runs the benchmark programs in `benchmarks/` at a small size on both engines and
+checks their answers. To time them, run `python tools/bench.py` (results in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
+
 GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
 The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
 

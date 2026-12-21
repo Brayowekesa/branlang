@@ -99,6 +99,7 @@ def run_single_test(test_name, engine='vm', test_dir=TEST_DIR, cwd=ROOT_DIR):
 #   check_vscode.py             the VS Code extension (editors/vscode/): grammar in step with the lexer
 #                               (tools/gen_vscode_grammar.py), highlighting samples, snippets parse
 #   check_packaging.py          pyproject.toml: build the wheel, install it in a fresh venv, run the commands
+#   check_bench.py              the benchmark programs (benchmarks/*.bl) give their expected checksum on both engines
 CHECKS = [
     ("check_reference.py", "reference/coverage check"),
     ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
@@ -110,6 +111,7 @@ CHECKS = [
     ("check_server_limits.py", "web IDE server limits check"),
     ("check_vscode.py", "VS Code extension check"),
     ("check_packaging.py", "packaging (pip install) check"),
+    ("check_bench.py", "benchmark checksum check"),
 ]
 
 def run_check(script, description):

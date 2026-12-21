@@ -1,0 +1,36 @@
+// Benchmark: an engineering workload: Simpson's-rule integration of a damped sine with math
+// functions, and an explicit-Euler simulation of a damped spring.
+import "math"
+mem N = 100000  // bench-size: tools/bench.py sets this number (quick: 1000)
+// quick checksum: 0.883651 0.010133 0.0998
+
+fn f(x):
+  return math.sin(x) * math.exp(-x / 5)
+
+fn simpson(g, a, b, n):
+  mem h = (b - a) / n
+  mem total = g(a) + g(b)
+  for i from 1 to n - 1:
+    when i % 2 == 1:
+      total += 4 * g(a + i * h)
+    otherwise:
+      total += 2 * g(a + i * h)
+  return total * h / 3
+
+mem area = simpson(f, 0, math.pi * 4, N)
+
+// m x'' + c x' + k x = 0, from x = 0.1 m at rest
+mem m = 1.0
+mem c = 0.4
+mem k = 20.0
+mem dt = 10 / N
+mem x = 0.1
+mem v = 0.0
+mem peak = 0.0
+for i from 1 to N:
+  mem a = (-k * x - c * v) / m
+  v += a * dt
+  x += v * dt
+  peak = max(peak, abs(x))
+
+show("checksum:", round(area, 6), round(x, 6), round(peak, 6))

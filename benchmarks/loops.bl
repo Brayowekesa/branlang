@@ -1,0 +1,31 @@
+// Benchmark: counting loops with arithmetic and conditions, at the top level (global
+// variables) and inside a function (local variables).
+mem N = 300000  // bench-size: tools/bench.py sets this number (quick: 3000)
+// quick checksum: 6001 1499500 268500.0
+
+mem total = 0
+for i from 1 to N:
+  total += (i * i) % 7
+
+mem j = 0
+mem odd_sum = 0
+loop (j < N):
+  when j % 3 == 0:
+    odd_sum = odd_sum + j
+  otherwise when j % 3 == 1:
+    odd_sum = odd_sum - 1
+  otherwise:
+    odd_sum = odd_sum + 2
+  j = j + 1
+
+fn local_work(n):
+  mem acc = 0
+  for k from 1 to n step 2:
+    mem t = k * 3 + 1
+    when t % 5 == 0:
+      acc += t / 5
+    otherwise:
+      acc -= 1
+  return acc
+
+show("checksum:", total, odd_sum, round(local_work(N), 3))

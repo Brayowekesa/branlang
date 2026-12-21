@@ -73,6 +73,7 @@ class Compiler:
     def compile(self, node):
         self.visit(node)
         self.emit(Op.HALT)
+        self.chunk.finish()
         return self.function
 
     # ---- emit helpers ------------------------------------------------
@@ -96,7 +97,12 @@ class Compiler:
         return self.chunk.add_constant(name)
 
     def emit_jump(self, op):
-        self.emit(op, 0xFF, 0xFF)
+        self.emit(op)
+        return self.emit_jump_offset()
+
+    def emit_jump_offset(self):
+        """Emit a u16 forward offset to fill in later with patch_jump."""
+        self.emit(0xFF, 0xFF)
         return len(self.chunk.code) - 2
 
     def patch_jump(self, offset):
@@ -106,11 +112,14 @@ class Compiler:
         self.chunk.code[offset] = (jump >> 8) & 0xFF
         self.chunk.code[offset + 1] = jump & 0xFF
 
-    def emit_loop(self, loop_start):
-        offset = len(self.chunk.code) - loop_start + 3
+    def emit_loop(self, loop_start, op=Op.LOOP, slot=None):
+        """Emit a backward jump to loop_start: LOOP, or FOR_STEP with its counter slot first."""
+        size = 3 if slot is None else 4  # the whole instruction, operands included
+        offset = len(self.chunk.code) - loop_start + size
         if offset > MAX_U16:
             raise CompileError("Loop body too large.")
-        self.emit_u16(Op.LOOP, offset)
+        prefix = (op,) if slot is None else (op, slot)
+        self.emit(*prefix, (offset >> 8) & 0xFF, offset & 0xFF)
 
     def emit_raise(self, message):
         self.emit_constant(message)
@@ -360,23 +369,22 @@ class Compiler:
             self.patch_jump(jump)
 
     def visit_For(self, node):
-        # Hidden locals hold the counter, end and step, each evaluated once.
+        # Hidden locals hold the counter, end and step, each evaluated once, in three neighbouring
+        # slots (FOR_RANGE and FOR_STEP find end and step after the counter).
         # The loop variable is a fresh copy of the counter each iteration, so
         # assigning to it in the body doesn't change the iteration (as in the interpreter).
         self.begin_scope()
         self.visit(node.start); counter = self.add_local(" counter")
-        self.visit(node.end); end = self.add_local(" end")
-        self.visit(node.step); step = self.add_local(" step")
+        self.visit(node.end); self.add_local(" end")
+        self.visit(node.step); self.add_local(" step")
 
         loop_start = len(self.chunk.code)
-        self.emit(Op.GET_LOCAL, counter, Op.GET_LOCAL, end, Op.GET_LOCAL, step, Op.RANGE_COND)
-        exit_jump = self.emit_jump(Op.JUMP_IF_FALSE)
-        self.emit(Op.POP)
+        self.emit(Op.FOR_RANGE, counter)  # pushes the loop variable, or jumps out when done
+        exit_jump = self.emit_jump_offset()
 
         ctx = LoopContext(len(self.locals), self.try_depth)
         self.loops.append(ctx)
         self.begin_scope()
-        self.emit(Op.GET_LOCAL, counter)
         self.add_local(node.var_name_node.name)
         self.visit(node.body)
         self.end_scope()
@@ -384,11 +392,9 @@ class Compiler:
 
         for jump in ctx.continue_jumps:
             self.patch_jump(jump)
-        self.emit(Op.GET_LOCAL, counter, Op.GET_LOCAL, step, Op.ADD, Op.SET_LOCAL, counter, Op.POP)
-        self.emit_loop(loop_start)
+        self.emit_loop(loop_start, Op.FOR_STEP, counter)
 
         self.patch_jump(exit_jump)
-        self.emit(Op.POP)
         for jump in ctx.break_jumps:
             self.patch_jump(jump)
         self.end_scope()
@@ -500,6 +506,7 @@ class Compiler:
             fn_compiler.emit(Op.GET_LOCAL, 0, Op.RETURN)  # a constructor returns the instance
         else:
             fn_compiler.emit(Op.NULL, Op.RETURN)  # implicit 'return null'
+        fn_compiler.chunk.finish()
 
         self.emit_u16(Op.CLOSURE, self.chunk.add_constant(fn_compiler.function))
         for up in fn_compiler.upvalues:
