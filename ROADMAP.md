@@ -84,7 +84,7 @@ fresh-environment run on Python 3.11–3.13 (see `docs/TEST_RESULTS.md`).
 - A template extension with a simulated backend and tests, to copy when writing new ones — done (2026-12-08):
   `extensions/sensor/`, copied by `python branpkg.py new <name>`.
 
-### M5. BranLang Engineering, first extensions (items 1–5 done in v0.3.0–v0.5.0)
+### M5. BranLang Engineering, first extensions — done (v0.3.0–v0.6.0)
 Each extension ships with a simulator, tests that run in CI without hardware, and an example.
 1. `daq` — done (v0.4.0): reading and logging sensor data from files, simulated sources and serial devices.
 2. `serial` — done (v0.4.0): serial/USB instruments (pyserial), SCPI-style commands.
@@ -93,12 +93,12 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
    so it can start in parallel with M4.
 5. `monitor` — done (v0.5.0): live charts of streaming values in the web IDE (the IDE's Run button streams
    output and charts while the program runs, with a Stop button), alarm limits, and SVG pictures of the charts.
-6. Later: PLC links, IoT protocols (MQTT), as separate extensions.
+6. PLC links and IoT protocols, as separate extensions — done (v0.6.0): `plc` (Siemens S7) and `mqtt`.
 
 ### Later / open
-- Performance work on the VM (only with benchmarks that show the need).
-- Packaging BranLang itself (`pip install branlang`, a `branlang` command).
-- Editor support (syntax highlighting for VS Code).
+- Performance work on the VM (only with benchmarks that show the need) — done (v0.6.0), see docs/BENCHMARKS.md.
+- Packaging BranLang itself (`pip install branlang`, a `branlang` command) — `pip install .` done (v0.6.0); publishing to PyPI not yet.
+- Editor support (syntax highlighting for VS Code) — done (v0.6.0), `editors/vscode/`.
 
 ## Decision log
 

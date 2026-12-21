@@ -2,7 +2,7 @@
 
 ![The BranLang IDE: lab data fitted with a straight line and charted](docs/images/ide-light.png)
 
-**Version 0.5.0** (see [CHANGELOG.md](CHANGELOG.md)).
+**Version 0.6.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
@@ -287,10 +287,10 @@ numbers, strings with their `{...}` expressions, built-in functions and modules)
 auto-closing brackets, indentation after a line ending in `:`, and plain-English snippets (`fn`, `when`,
 `for`, `forin`, `loop`, `try`, `class`, `plot`, ...), and it makes VS Code indent `.bl` files with spaces (BranLang
 does not accept tabs). It has no build step and no dependencies. Install it from a `.vsix` file
-(`code --install-extension branlang-0.5.0.vsix`), or copy the folder and reload VS Code:
+(`code --install-extension branlang-0.6.0.vsix`), or copy the folder and reload VS Code:
 
 ```bash
-cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.5.0
+cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.6.0
 ```
 
 Both ways are described in [editors/vscode/README.md](editors/vscode/README.md). The grammar's keyword, built-in and module lists are

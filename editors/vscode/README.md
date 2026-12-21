@@ -34,7 +34,7 @@ The extension needs VS Code 1.75 or newer.
 Install a `branlang-<version>.vsix` package from the command line:
 
 ```bash
-code --install-extension branlang-0.5.0.vsix
+code --install-extension branlang-0.6.0.vsix
 ```
 
 or in VS Code: Extensions view, `...` menu, **Install from VSIX...**.
@@ -56,12 +56,12 @@ Copy this folder into your VS Code extensions folder. VS Code names extension fo
 
 ```bash
 # macOS and Linux
-cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.5.0
+cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.6.0
 ```
 
 ```powershell
 # Windows (PowerShell)
-Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\branlang.branlang-0.5.0"
+Copy-Item -Recurse editors\vscode "$env:USERPROFILE\.vscode\extensions\branlang.branlang-0.6.0"
 ```
 
 Then restart VS Code, or run **Developer: Reload Window** from the Command Palette. Since version 1.74, VS Code
