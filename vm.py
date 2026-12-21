@@ -1,14 +1,14 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
-from natives import make_builtins, type_name, not_callable_message
+from natives import (make_builtins, type_name, not_callable_message, string_index_message,
+                     MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE)
 import stdlib
 from common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
-from common import undefined_variable_message, undeclared_assignment_message, to_text
+from common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
+from common import allow_deep_recursion
 from bytecode import Op, NativeFunction, Closure, Upvalue
 from compiler import Compiler
 
 __all__ = ['VM', 'VMError', 'CompileError', 'Compiler']
-
-MAX_FRAMES = 1000
 
 # Opcode values unpacked into locals at the top of VM._execute (same order as there).
 _OPCODE_VALUES = tuple(int(Op[name]) for name in (
@@ -177,6 +177,9 @@ class BoundMethod:
     def __init__(self, obj, method_name):
         self.obj, self.method_name = obj, method_name
 
+    def __repr__(self):  # what show() prints: the same as for other built-in functions
+        return f"<builtin fn {self.method_name}>"
+
     def __call__(self, args):
         s, name = self.obj, self.method_name
         if name == "upper": return s.upper()
@@ -229,6 +232,7 @@ class VM:
         self.handlers = []
 
     def run(self):
+        allow_deep_recursion()  # calls made from Python (map, ...) nest Python frames; see common.py
         _ACTIVE_VMS.append(self)
         try:
             self._run_frames(0)
@@ -258,7 +262,7 @@ class VM:
         if len(args) != closure.function.arity:
             raise VMError(f"Expected {closure.function.arity} arguments but got {len(args)}.")
         if len(self.frames) >= MAX_FRAMES:
-            raise VMError("Maximum recursion depth exceeded.")
+            raise VMError(RECURSION_MESSAGE)
         if self.limits is not None: self.limits.tick()
         base = len(self.stack)
         self.stack.append(receiver)
@@ -359,7 +363,7 @@ class VM:
                 elif op == GET_ITER:
                     obj = stack[-1]
                     if isinstance(obj, list): stack[-1] = iter(obj)
-                    elif isinstance(obj, dict): stack[-1] = iter(obj.keys())
+                    elif isinstance(obj, dict): stack[-1] = iter(list(obj))  # keys at the start; the body may add more
                     elif isinstance(obj, ObjInstance): stack[-1] = self._iter_instance(obj)
                     else: raise VMError("ForEach only works on arrays and objects.")
                 elif op == FOR_ITER:
@@ -396,7 +400,7 @@ class VM:
                     if argc != callee.function.arity:
                         raise VMError(f"Expected {callee.function.arity} arguments but got {argc}.")
                     if len(frames) >= MAX_FRAMES:
-                        raise VMError("Maximum recursion depth exceeded.")
+                        raise VMError(RECURSION_MESSAGE)
                     if limits is not None: limits.tick()
                     frame.ip = ip
                     frame = CallFrame(callee, len(stack) - argc - 1)
@@ -551,6 +555,9 @@ class VM:
         except PYTHON_RUNTIME_ERRORS as e:
             frame.ip = ip
             raise VMError(from_python_error(e)) from None
+        except RecursionError:  # Python's limit, deep inside calls made from Python: same error as MAX_FRAMES
+            frame.ip = ip
+            raise VMError(RECURSION_MESSAGE) from None
 
     # ---- helpers -----------------------------------------------------
     def _capture_upvalue(self, slot):
@@ -588,6 +595,7 @@ class VM:
                 raise VMError(obj.missing_member_message(key))
             return obj.get(key)
         if isinstance(obj, str):
+            if not isinstance(key, str): raise VMError(string_index_message(key))
             return BoundMethod(obj, key)
         if isinstance(obj, ObjClass):
             if key in obj.statics:
@@ -595,7 +603,7 @@ class VM:
                     raise VMError(f"Cannot access private static method '{key}' outside of a class.")
                 return obj.statics[key]
             raise VMError(f"Use 'new {obj.name}(...)' to create an instance before accessing '{key}'.")
-        raise VMError("Can only access members of arrays, objects, strings and class instances.")
+        raise VMError(MEMBER_ACCESS_MESSAGE)
 
     @staticmethod
     def _set_member(obj, key, value, in_class):
@@ -612,7 +620,7 @@ class VM:
             if not (0 <= key < len(obj)): raise VMError(f"Array index out of bounds: {key}")
             obj[key] = value
         else:
-            raise VMError("Can only assign to members of arrays, objects and class instances.")
+            raise VMError(MEMBER_ASSIGN_MESSAGE)
 
     def _iter_instance(self, obj):
         """Iterator for `for item in instance`, from the class's __iter__ method."""
@@ -621,7 +629,7 @@ class VM:
             raise VMError(f"Cannot loop over a '{obj.klass.name}' instance: its class has no __iter__ method.")
         items = self.call_method(obj, method, [])
         if isinstance(items, list): return iter(items)
-        if isinstance(items, dict): return iter(items.keys())
+        if isinstance(items, dict): return iter(list(items))
         raise VMError(f"__iter__ of class '{obj.klass.name}' must return an array or object, "
                       f"but returned {type_name(items)}.")
 

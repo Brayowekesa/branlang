@@ -42,6 +42,27 @@ against a small MQTT broker started on this computer).
 
 **Tests:** `tests/check_server_limits.py` reproduces each of the four and checks the fix.
 
+**Engine fixes (the VM and the AST interpreter now agree; found by the same review):**
+- **Built-ins:** `sqrt()`, `pow(2)` and `round()` with a missing argument showed a Python traceback; they now
+  give a BranLang error that `try`/`catch` can catch. `max()` and `min()` with no values gave Python's own
+  message, which changes between Python versions; they now give fixed text.
+- **Objects in loops:** adding keys to an object inside `for key in obj` crashed both engines with a Python
+  traceback. The loop now goes through the keys the object had when it started.
+- **Recursion depth:** the AST interpreter stopped at about 140 calls deep and the VM at 999. Both now allow 998
+  calls running inside each other and give the same catchable error at the next one. Recursion through `map`,
+  `filter` or `reduce` on the VM used to stop at about 250 calls with an error `try`/`catch` couldn't catch.
+- **`break` and `continue` outside a loop:** the AST interpreter crashed with a Python traceback at the top
+  level, and in a function it silently left the loop of the code that called the function, where the VM
+  refused to run. Both are now an error before the program starts, with the right line number (a word that
+  ended a line, like a lone `break`, used to report the next line).
+- **`return` outside a function:** the AST interpreter's error had no line number; it now has one, as on the VM.
+- **Error text:** reading or setting a member of a number gave different messages on the two engines; showing
+  a string method like `"abc".upper` printed a Python object with a memory address (it now shows
+  `<builtin fn upper>`); and `"abc"[0]` returned that object (it is now an error).
+
+**Tests:** `tests/engine_parity.bl`, `tests/break_outside_loop.bl`, `tests/continue_in_function.bl` and
+`tests/return_outside_function.bl`.
+
 ## v0.5.0 (2026-12-12), live charts: the monitor extension
 
 Roadmap M5 item 5. The core language is unchanged.

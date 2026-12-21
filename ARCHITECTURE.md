@@ -226,7 +226,9 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
     stream line over it kills the worker and gives "The program's results were too large for the web playground".
     So a worker that misbehaves still cannot fill the server's memory.
   - **Recursion**: both engines report "Maximum recursion depth exceeded." as a catchable error with a line number
-    (the VM's frame limit; the AST interpreter turns Python's `RecursionError` into the same error).
+    at the same depth: `common.MAX_FRAMES` calls, counting the main program (the VM's frame limit; the AST
+    interpreter counts its calls the same way). `common.allow_deep_recursion()` raises Python's own recursion
+    limit so it never stops a program first; a `RecursionError` that still happens becomes the same error.
   - `ask()` has no keyboard on the server: it gets empty input and raises "No more input available.".
 - What safe mode is **not**: an operating-system jail. The worker runs as the same OS user as the server, and is
   limited by BranLang having no way to reach files, the network or Python internals from a program. Any new

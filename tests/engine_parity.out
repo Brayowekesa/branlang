@@ -1,0 +1,21 @@
+--- built-ins with a wrong number of arguments ---
+sqrt() takes exactly one argument.
+pow() takes two arguments: a base and an exponent.
+round() takes a number and an optional number of decimal places.
+max() needs at least one value: max(a, b, ...) or max(array).
+min() needs at least one value: min(a, b, ...) or min(array).
+4.0 8.0 2.57 9 1
+--- adding keys to an object while looping over it ---
+{'bolt': 2, 'nut': 1, 'bolt_pack': 20, 'nut_pack': 10}
+--- deep recursion: 998 calls work, 999 stop with a catchable error ---
+998
+caught: Maximum recursion depth exceeded.
+--- deep recursion through map ---
+490
+caught: Maximum recursion depth exceeded.
+--- string methods as values, and indexing a string ---
+<builtin fn upper> ABC
+A string can't be indexed with int: use a method name, like text.upper().
+--- members of a value that has none ---
+Can only access members of arrays, objects, strings and class instances.
+Can only assign to members of arrays, objects and class instances.

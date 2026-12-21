@@ -2,8 +2,9 @@
 from lexer import Lexer, TokenType
 from parser_ast import Parser, VarAccess, MemberAccess
 from common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
-from common import undefined_variable_message, undeclared_assignment_message, to_text
-from natives import make_builtins, not_callable_message
+from common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
+from common import allow_deep_recursion
+from natives import make_builtins, not_callable_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
 from parser_ast import callee_label
 import stdlib
 
@@ -36,14 +37,19 @@ class BranFunction(Callable):
     def __call__(self, interpreter, arguments):
         env = Environment(enclosing=self.closure)
         if len(self.declaration.params) != len(arguments): raise InterpreterError(f"Expected {len(self.declaration.params)} arguments but got {len(arguments)}.")
+        # The VM's frame limit, counted the same way (the main program is the first frame).
+        if interpreter._depth + 1 >= MAX_FRAMES: raise InterpreterError(RECURSION_MESSAGE)
         for param, arg_val in zip(self.declaration.params, arguments):
             env.define(param.name, arg_val)
         if interpreter._limits is not None: interpreter._limits.tick()  # safe mode: time limit
+        interpreter._depth += 1
         try:
             interpreter.execute_block(self.declaration.body, env)
         except ReturnValue as ret: return ret.value
         except RecursionError:  # same error as the VM's frame limit, so try/catch can handle it
-            raise InterpreterError("Maximum recursion depth exceeded.") from None
+            raise InterpreterError(RECURSION_MESSAGE) from None
+        finally:
+            interpreter._depth -= 1
         return None
     def __repr__(self): return f"<fn {self.declaration.name_node.name}>"
 class BuiltInFunction(Callable):
@@ -56,6 +62,7 @@ class BoundMethod(Callable):
     def __call__(self, interpreter, arguments):
         # This is where we'll dispatch to the actual string methods
         return interpreter._call_string_method(self.obj, self.method_name, arguments)
+    def __repr__(self): return f"<builtin fn {self.method_name}>"  # as in the VM
 
 class Interpreter:
     def __init__(self, stdin_text=None):
@@ -65,14 +72,16 @@ class Interpreter:
         self._stdin_lines = stdin_text.splitlines() if stdin_text is not None else []
         self._stdin_index = 0
         self._limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
+        self._depth = 0  # BranLang function calls running now
         self._define_builtins()
     def _define_builtins(self):
-        call = lambda fn, args: fn(self, args)  # hook for map/filter/reduce and stdlib modules
+        call = lambda fn, args: fn.__call__(self, args)  # hook for map/filter/reduce and stdlib modules
         is_callable = lambda value: isinstance(value, Callable)
         self._hooks = (call, is_callable)
         for name, fn in make_builtins(InterpreterError, call, is_callable).items():
             self.globals.define(name, BuiltInFunction(name, fn), is_constant=True)
     def interpret(self, tree):
+        allow_deep_recursion()  # so MAX_FRAMES, not Python's limit, stops deep recursion
         try: return self.execute_block(tree, self.globals)
         except ReturnValue: raise InterpreterError("Return statement used outside of a function.")
     def execute_block(self, block_node, environment):
@@ -148,8 +157,9 @@ class Interpreter:
                 raise InterpreterError(callee.missing_member_message(key))
             return callee.get(key)
         if isinstance(callee, str):
+            if not isinstance(key, str): raise InterpreterError(string_index_message(key))
             return BoundMethod(callee, key)
-        raise InterpreterError("Can only access members of arrays, objects, and strings.")
+        raise InterpreterError(MEMBER_ACCESS_MESSAGE)
     def visit_MemberAssign(self, node):
         callee = self.visit(node.callee); key = self.visit(node.member)
         return self._set_member(callee, key, self.visit(node.value))
@@ -165,7 +175,7 @@ class Interpreter:
             if not isinstance(key, int): raise InterpreterError("Array index must be an integer.")
             if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {key}")
             callee[key] = value; return value
-        raise InterpreterError("Can only assign to members of arrays and objects.")
+        raise InterpreterError(MEMBER_ASSIGN_MESSAGE)
     def visit_ForEach(self, node):
         iterable = self.visit(node.iterable)
 
@@ -180,8 +190,8 @@ class Interpreter:
                 except BreakException: break
 
         elif isinstance(iterable, dict):
-            # iterate over keys of the object
-            for key in iterable.keys():
+            # iterate over the keys the object has when the loop starts (the body may add keys)
+            for key in list(iterable.keys()):
                 if self._limits is not None: self._limits.tick()
                 try:
                     env = Environment(enclosing=self.globals)
@@ -233,7 +243,9 @@ class Interpreter:
         raise InterpreterError(f"String has no method named '{method_name}'.")
     def visit_FnCall(self, node):
         callee = self.visit(node.callee); arguments = [self.visit(arg) for arg in node.args]
-        if isinstance(callee, Callable): return callee(self, arguments)
+        # .__call__(...) rather than callee(...): a plain Python method call doesn't use C stack
+        # on Python 3.11+, so deep BranLang recursion can't overflow it.
+        if isinstance(callee, Callable): return callee.__call__(self, arguments)
         raise InterpreterError(not_callable_message(callee_label(node.callee), callee))
     def visit_TryCatch(self, node):
         try:
@@ -277,7 +289,10 @@ class Interpreter:
             self._module_cache[filename] = env
         for name, (value, is_const) in env.values.items():
             self.globals.define(name, value, is_constant=is_const)
-    def visit_Return(self, node): raise ReturnValue(self.visit(node.expr))
+    def visit_Return(self, node):
+        # Checked before the value, as the VM does, so the error has the line of the return.
+        if self._depth == 0: raise InterpreterError("Return statement used outside of a function.")
+        raise ReturnValue(self.visit(node.expr))
     def visit_Ask(self, node):
         prompt_text = self.visit(node.prompt) if node.prompt else ""
 

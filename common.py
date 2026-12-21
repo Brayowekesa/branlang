@@ -89,6 +89,25 @@ def undeclared_assignment_message(name):
     return f"Undefined variable '{name}'. Declare it first with: mem {name} = ..."
 
 
+# ---- limits shared by both engines ----------------------------------------
+# Function calls that can be running at once, counting the main program: the VM's
+# frame limit, which the AST interpreter counts the same way, so deep recursion
+# stops at the same depth with the same error on both engines.
+MAX_FRAMES = 1000
+RECURSION_MESSAGE = "Maximum recursion depth exceeded."
+
+# Python's own recursion limit must not stop a program first: one BranLang call takes about
+# 10 Python frames in the AST interpreter, and a VM call made from Python (map, filter, reduce,
+# operator methods) a few, so Python's default limit of 1000 stopped them at about 100 to 250
+# calls. With this limit MAX_FRAMES is what stops deep recursion, with the same catchable error.
+# (BranLang calls are plain Python method calls, which use no C stack on Python 3.11+.)
+PYTHON_RECURSION_LIMIT = 50_000
+
+def allow_deep_recursion():
+    import sys
+    if sys.getrecursionlimit() < PYTHON_RECURSION_LIMIT:
+        sys.setrecursionlimit(PYTHON_RECURSION_LIMIT)
+
 # ---- error locations and messages ---------------------------------------
 # Python errors that BranLang code can trigger (e.g. "a" - 1, 5 % 0, sqrt(-1)).
 # Both engines turn them into BranLang errors, so try/catch can handle them.
