@@ -17,7 +17,8 @@ in [ARCHITECTURE.md](../ARCHITECTURE.md) section 6.
 `import "name"` (without `.bl`) looks in this order and uses the first match:
 
 1. the built-in modules: `math`, `solve`, `stats`, `matrix`, `plot`, `eng`, `genz`;
-2. extensions that come with BranLang, in the `extensions/` folder of the BranLang repository;
+2. extensions that come with BranLang, in the `extensions/` folder of the BranLang repository (inside the
+   `branlang` package, in `branlang/_data/extensions/`, when BranLang is installed with pip);
 3. extensions you installed, in `~/.branlang/extensions/` (set `BRANLANG_HOME` to use another folder than `~/.branlang`).
 
 So an installed extension can never replace a built-in module or a bundled extension. Folders whose names start
@@ -27,6 +28,9 @@ with `_` or `.` are ignored. If nothing matches, the error lists what is availab
 in `~/.branlang/libs/`, where `python branpkg.py install file.bl` puts libraries.
 
 ## Managing extensions: `branpkg`
+
+With BranLang installed by pip, the command is `branpkg` (for example `branpkg list`); in a checkout of the
+repository it is `python branpkg.py`, as below.
 
 ```bash
 python branpkg.py list                            # bundled and installed extensions and libraries
@@ -133,8 +137,23 @@ def build(ctx):
 Both engines (the VM and the AST interpreter) load the extension the same way, so an extension works in both
 without doing anything special.
 
+**Using BranLang's own Python modules.** BranLang's code is one Python package, `branlang`. An extension that
+needs more than `ctx` imports from it:
+
+```python
+from branlang import stdlib                   # stdlib.emit_live, stdlib.is_safe_mode, stdlib.sleep_until, ...
+from branlang.common import BranError, to_text  # to_text(value): a value as BranLang prints it
+from branlang.stdlib import plot              # a stdlib module's Python code
+```
+
+Extensions written for BranLang 0.6 and earlier, when these were top-level modules, import the old names
+(`import stdlib`, `from common import to_text`, `from natives import type_name`, `import extensions`, ...).
+Those still work: once an extension is loaded, each old name is the same module as its `branlang.` one (one
+copy, so state and classes are shared). A name that another installed package already provides is left to that
+package, so new extensions should use the `branlang.` names.
+
 **Live updates in the web IDE.** An extension can update the page while the program runs, the way `monitor`
-draws its charts: `stdlib.emit_live(event)` sends a dict that `json.dumps` can write (it does nothing and
+draws its charts: `stdlib.emit_live(event)` (`from branlang import stdlib`) sends a dict that `json.dumps` can write (it does nothing and
 returns `False` outside the IDE's live run, so the CLI is unaffected). Send updates in batches, register a
 function that sends the last batch with `stdlib.on_live_finish(flush)`, and in long-running members check
 `stdlib.stop_requested()` and then `raise stdlib.LimitError(stdlib.STOPPED_MESSAGE)`, so the IDE's Stop button

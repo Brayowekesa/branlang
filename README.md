@@ -76,21 +76,22 @@ You can use BranLang straight from a checkout (above), or install it with pip to
 (Python 3.11 or newer; the language itself installs no other packages):
 
 ```bash
-pip install .                 # from a checkout of this repository
-pip install ".[ide]"          # the same, plus Flask etc. for the web IDE
+pip install branlang          # from PyPI, once it is published there
+pip install "branlang[ide]"   # the same, plus Flask etc. for the web IDE
+pip install .                 # from a checkout of this repository (or ".[ide]")
 ```
-`branlang` is not on PyPI yet; once it is, `pip install branlang` (or `pip install "branlang[ide]"`) will do the same.
+BranLang is not on PyPI yet: until the first release is published there, install it from a checkout.
 
-**Use a virtual environment or pipx.** BranLang's modules are installed as top-level Python modules with
-generic names (`app`, `common`, `version`, `lexer`, `vm`, `stdlib`, `extensions`, `run_tests`, ...). In a shared
-Python installation they can clash with other packages that use the same names, so install it into a virtual
-environment (`python -m venv .venv`, then activate it) or with `pipx install .`.
+Everything is installed as one Python package, `branlang`, so it does not clash with other packages; a virtual
+environment (`python -m venv .venv`) or `pipx install branlang` still keeps it tidy. Besides the commands below,
+`python -m branlang my_program.bl` runs a program, and Python code can run BranLang with
+`from branlang import run` (`run('show(1 + 2)')`).
 
 The install adds these commands:
 
 | Command | Same as | What it does |
 |---|---|---|
-| `branlang my_program.bl` | `python branlang.py my_program.bl` | Runs a file on the VM; `--ast` uses the AST interpreter, `--dis` prints the bytecode. |
+| `branlang my_program.bl` (or `python -m branlang my_program.bl`) | `python branlang.py my_program.bl` | Runs a file on the VM; `--ast` uses the AST interpreter, `--dis` prints the bytecode. |
 | `branlang` | `python branlang.py` | Starts the interactive prompt (REPL). |
 | `branlang --version` | `python branlang.py --version` | Prints the BranLang version. |
 | `branpkg list` (and `install`, `info`, `remove`, `new`, `test`) | `python branpkg.py ...` | Manages extensions and `.bl` libraries (see [Extensions and branpkg](#extensions-and-branpkg)). |
@@ -255,8 +256,8 @@ python branlang.py --dis my_program.bl    # print the compiled bytecode instead 
 
 Set `BRANLANG_ENGINE=ast` to make the AST interpreter the default (this also applies to the web IDE).
 
-The bytecode engine lives in `bytecode.py` (opcodes and chunks), `compiler.py` (AST → bytecode)
-and `vm.py` (stack-based VM). It supports everything the AST interpreter does, including
+The bytecode engine lives in `branlang/bytecode.py` (opcodes and chunks), `branlang/compiler.py` (AST → bytecode)
+and `branlang/vm.py` (stack-based VM). It supports everything the AST interpreter does, including
 closures (nested functions that capture and update variables of the scope they were defined in),
 and produces identical output on the whole test suite.
 
@@ -657,7 +658,7 @@ python run_tests.py --ast  # AST interpreter (skips tests marked `// vm-only` on
 ```
 
 The suite also runs `tests/check_reference.py`, which fails if a built-in or module member (or one of
-its plain-English names) is missing from the cheat sheet in `stdlib/reference.py`, or if a module member
+its plain-English names) is missing from the cheat sheet in `branlang/stdlib/reference.py`, or if a module member
 is never used in any `tests/*.bl` file.
 It also checks that `docs/LANGUAGE.md` is up to date with its generator (`tests/check_language_doc.py`) and
 runs every example in it on both engines (`tests/check_language_examples.py`).
@@ -666,8 +667,10 @@ and fails if any of them stops with an error.
 Bundled extensions are tested the same way: every `extensions/<name>/tests/*.bl` on both engines, and every
 `extensions/<name>/examples/*.bl`; `tests/check_extensions.py` checks the extension loader and `branpkg`, and
 `tests/check_live_run.py` checks the web IDE's live run (streamed output and charts, Stop, safe-mode limits).
-`tests/check_packaging.py` builds a wheel with `pyproject.toml`, installs it into a fresh virtual environment and runs
-the installed `branlang` and `branpkg` commands there (it is skipped, and passes, when setuptools is not installed).
+`tests/check_packaging.py` builds the sdist and, from it, the wheel (`pyproject.toml`, `MANIFEST.in`), checks what is in
+them (only the `branlang` package in the wheel, never `.env` in the sdist), installs the wheel into a fresh virtual
+environment and runs the installed `branlang` and `branpkg` commands and `python -m branlang` there (it is skipped,
+and passes, when setuptools is not installed). Publishing to PyPI is described in [docs/RELEASING.md](docs/RELEASING.md).
 
 `tests/check_bench.py` runs the benchmark programs in `benchmarks/` at a small size on both engines and
 checks their answers. To time them, run `python tools/bench.py` (results in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
@@ -679,7 +682,7 @@ The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](d
 
 - [docs/LANGUAGE.md](docs/LANGUAGE.md): the language reference. Every statement, operator and built-in, with a
   working example for each. It is generated by `python tools/gen_language_doc.py` from `docs/language_template.md`
-  (the hand-written part) and `stdlib/reference.py` (the built-ins); edit those, not LANGUAGE.md.
+  (the hand-written part) and `branlang/stdlib/reference.py` (the built-ins); edit those, not LANGUAGE.md.
 - [ROADMAP.md](ROADMAP.md): the long-term plan. It covers **BranLang Core** (the language) and **BranLang Engineering**
   (extensions for instruments, Modbus, sensors, PLCs and IoT), the milestones, and a log of decisions.
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the code is built, and the rules that must always hold.

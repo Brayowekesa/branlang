@@ -4,6 +4,21 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
+**Ready for PyPI: one `branlang` package.** BranLang's Python code is now one package, `branlang/`
+(`branlang/vm.py`, `branlang/stdlib/`, ...), instead of 18 top-level modules with generic names (`app`, `common`,
+`vm`, `stdlib`, ...) that could clash with other packages. The wheel installs only `branlang` (the bundled
+extensions, the IDE page and the examples are data inside it, in `branlang/_data/`). New: `python -m branlang file.bl`,
+`branlang.__version__`, and `from branlang import run` for Python code. Nothing changes for programs: the language,
+its output and its error messages are the same on both engines. The checkout commands `python branlang.py`,
+`python app.py`, `python branpkg.py` and `python run_tests.py` work as before, and so do the installed commands
+`branlang`, `branpkg` and `branlang-ide`. Extensions now import `from branlang import stdlib` and
+`from branlang.common import to_text`; extensions written for the old names (`import stdlib`, `from common import ...`)
+still load, and get the same modules. For hosting, the gunicorn target is now `branlang.app:app` (`app:app` still
+works from a checkout). A publish workflow (`.github/workflows/publish.yml`) uploads a GitHub Release to PyPI with
+Trusted Publishing, with no tokens in the repository; [docs/RELEASING.md](docs/RELEASING.md) has the owner's one-time
+PyPI setup and the release steps. `tests/check_packaging.py` now also checks the sdist (complete, never `.env`) and
+builds the wheel from it. Approved by the project owner (decision log, 2026-12-21).
+
 **Printing:** text inside arrays and objects now prints in double quotes, the way it is written in BranLang:
 `show({"x": 1, "name": "Ada"})` prints `{"x": 1, "name": "Ada"}` and `show(["a", "b"])` prints `["a", "b"]`
 (before: Python's `{'x': 1, 'name': 'Ada'}`). A quote, backslash or new line inside the text is written

@@ -43,3 +43,5 @@ They are part of the project, not suggestions.
 - `import "math"` (no `.bl`) loads a stdlib module; `import "utils.bl"` runs a BranLang file.
 - `show(...)` prints; `{expr}` inside a string is interpolation.
 - Run `branlang.py` with `< /dev/null` in scripts, or it may wait for input.
+- The code is one package, `branlang/` (`branlang/vm.py`, `branlang/stdlib/`, ...). `branlang.py`, `app.py` and
+  `branpkg.py` at the top are launchers for a checkout; inside the package, use relative imports.

@@ -97,13 +97,20 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 ### Later / open
 - Performance work on the VM (only with benchmarks that show the need) — done (v0.6.0), see docs/BENCHMARKS.md.
-- Packaging BranLang itself (`pip install branlang`, a `branlang` command) — `pip install .` done (v0.6.0); publishing to PyPI not yet.
+- Packaging BranLang itself (`pip install branlang`, a `branlang` command) — `pip install .` done (v0.6.0); the
+  one-package layout (`branlang/`) and the publish workflow are done; publishing to PyPI waits on the owner's PyPI setup
+  (docs/RELEASING.md).
 - Editor support (syntax highlighting for VS Code) — done (v0.6.0), `editors/vscode/`.
 
 ## Decision log
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2026-12-21.** Publishing to PyPI: the code moves into one `branlang` package (no other top-level modules), so
+  `pip install branlang` cannot clash with other packages; the checkout commands (`python branlang.py`, `python app.py`,
+  `python branpkg.py`) keep working, and extensions that import the old module names (`stdlib`, `common`, ...) keep
+  loading. Releases publish from a GitHub Release with PyPI Trusted Publishing; the owner creates the PyPI project and
+  approves each release. Approved by the project owner.
 - **2026-12-21.** v0.6.0: the VM speed work adds opcodes 61 `FOR_RANGE` and 62 `FOR_STEP` (appended after
   58–60 from the scope change; 52 `RANGE_COND` stays reserved). `pip install` gives the permanent commands
   `branlang`, `branpkg` and `branlang-ide`; `python branlang.py` and the other files keep working. BranLang is
