@@ -1,0 +1,21 @@
+--- an inner function can call one defined after it ---
+true
+--- a function sees a variable declared after it, once the declaration has run ---
+global unit
+local unit
+changed unit
+global unit
+--- assigning through a function before and after the declaration ---
+inside: 101
+outside: 5
+--- a lambda can use a name declared on a later line ---
+12
+--- functions made in a loop, each pass with its own block ---
+[10, 'outer value', 30, 'outer value']
+--- an imported file keeps its own variables ---
+counter 1
+counter 2
+copy imported here: 0
+--- import inside a function makes a local constant ---
+9.0
+Undefined variable 'math'.

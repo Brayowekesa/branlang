@@ -62,8 +62,16 @@ against a small MQTT broker started on this computer).
   a string method like `"abc".upper` printed a Python object with a memory address (it now shows
   `<builtin fn upper>`); and `"abc"[0]` returned that object (it is now an error).
 
-**Tests:** `tests/engine_parity.bl`, `tests/break_outside_loop.bl`, `tests/continue_in_function.bl` and
-`tests/return_outside_function.bl`.
+- **Variable scope (the owner's decision: the VM follows the AST interpreter):** a function looks names up
+  when it runs, in the blocks around its definition and then its own file's variables. On the VM, an inner
+  function couldn't call one defined after it, or use a variable its block declared on a later line (it
+  looked for a global instead), and the functions of an imported `.bl` file used the importing program's
+  variables instead of the file's own. `import "math"` inside a function or block is now a constant of that
+  block, as on the AST interpreter. Still different: `import "file.bl"` inside a function or block puts the
+  file's names in the program's globals on the VM, where the AST interpreter keeps them in the block.
+
+**Tests:** `tests/engine_parity.bl`, `tests/scope_rules.bl` (with `tests/modules/scope_counter.bl`),
+`tests/break_outside_loop.bl`, `tests/continue_in_function.bl` and `tests/return_outside_function.bl`.
 
 ## v0.5.0 (2026-12-12), live charts: the monitor extension
 

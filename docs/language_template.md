@@ -278,6 +278,31 @@ outside: 1
 after assignment: 3
 ```
 
+A function looks names up each time it runs: first in the blocks around the place where it was defined,
+innermost first, then in the variables of its own file. So a function can use a variable, or call a
+function, that the same block declares on a later line, as long as that line has run by then:
+
+```branlang
+mem unit = "m"
+fn report():
+    fn label(value):
+        return str(value) + " " + unit
+    show(label(5))
+    mem unit = "cm"
+    show(label(5))
+    fn twice(n):
+        return half(n) * 4
+    fn half(n):
+        return n / 2
+    show(twice(3))
+report()
+```
+```output
+5 m
+5 cm
+6.0
+```
+
 ## Text (strings)
 
 Text is written in double quotes: `"hello"`. Join pieces with `+`; when one side of `+` is text, the other
@@ -975,7 +1000,7 @@ BranLang Error (line 1): 'if' is not a BranLang keyword. Conditions use 'when', 
 ### Built-in modules: `import "name"`
 
 `import "name"`, without `.bl`, loads a built-in module. It creates one constant named after the module,
-and you use its members with a dot. The built-in modules are: {{MODULES}}. Their members are listed in
+and you use its members with a dot. Inside a function or a block, that constant belongs to the block. The built-in modules are: {{MODULES}}. Their members are listed in
 [Built-in functions and modules](#built-in-functions-and-modules).
 
 ```branlang
@@ -1017,6 +1042,7 @@ extensions is explained in [EXTENSIONS.md](EXTENSIONS.md); the bundled ones are 
 ### Your own files: `import "file.bl"`
 
 `import "file.bl"` runs another BranLang file and makes its variables, constants and functions available.
+The file's functions keep using the file's own variables; your program gets a copy of each one.
 The path is relative to the folder you run BranLang from; if the file is not there, BranLang also looks in
 `~/.branlang/libs` (where `python branpkg.py install file.bl` puts libraries). A file is only run once,
 however many times it is imported. For example, with this file saved as `shapes.bl`:

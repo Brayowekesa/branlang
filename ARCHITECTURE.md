@@ -29,7 +29,7 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `lexer.py` | Turns text into tokens. Handles keywords (including aliases such as `yeet` for `throw`), indentation (INDENT/DEDENT), string escapes, `{expr}` interpolation (TEMPLATE tokens), and numbers with `_` separators or scientific notation. |
 | `parser_ast.py` | Turns tokens into AST nodes. It stamps `node.line` and `node.file` on every statement for error messages. String interpolation becomes `"" + ...` additions here, so the engines never see it. |
 | `interpreter.py` | Tree-walking engine (`python branlang.py --ast file.bl`). It is simple and acts as the reference for what the language means. |
-| `compiler.py` | Turns the AST into bytecode, and records a line table (`mark_line`) for error messages. |
+| `compiler.py` | Turns the AST into bytecode, and records a line table (`mark_line`) for error messages. Names are found as in the AST interpreter, which looks them up while running: a local is found at compile time, but a name that a nested function uses before its block declares it is hoisted (a local holding `UNSET` from the block's start, `hoist_names`) and looked up with `GET_DYNAMIC`/`SET_DYNAMIC`. Each closure keeps the globals of the file it was made in (`Closure.globals`). |
 | `bytecode.py` | Opcodes, `Chunk`, and VM value types (closures, classes, instances, `NativeFunction`). |
 | `vm.py` | Stack-based bytecode engine, the default (`python branlang.py file.bl`). |
 | `natives.py` | `make_builtins(Error, call, is_callable)`, the built-in functions shared by both engines (`len`, `map`, `range`, `vibe`, ...). |

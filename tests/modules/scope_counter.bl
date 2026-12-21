@@ -1,0 +1,7 @@
+// Imported by tests/scope_rules.bl. Its functions use this file's own variables.
+mem count = 0
+fn label():
+    return "counter"
+fn bump():
+    count += 1
+    return label() + " " + str(count)
