@@ -53,6 +53,11 @@ CASES = {
                            "Saving files is turned off in the web playground (safe mode), so 'safe_mode_chart.svg' "
                            "was not saved. The plot is shown instead.\n", 2),
     "infinite loop stopped": ('show("start")\nloop (true):\n    mem x = 1', False, STOPPED, "start\n", 0),
+    # Counting loops have their own fused VM instructions (FOR_RANGE / FOR_STEP), which must tick too.
+    "endless counting loop stopped": ('show("start")\nfor i from 1 to 10 ** 15:\n    mem x = i', False, STOPPED,
+                                      "start\n", 0),
+    "counting loop with continue stopped": ('fn f():\n    for i from 1 to 10 ** 15:\n        continue\nf()', False,
+                                            STOPPED, "", 0),
     "try/catch cannot catch the time limit": ('loop (true):\n    try:\n        mem x = 1\n    catch e:\n        show(e)',
                                               False, STOPPED, "", 0),
     "endless recursion inside plot.func stopped": ('import "plot"\nfn g(x):\n    loop (true):\n        mem y = x\n'

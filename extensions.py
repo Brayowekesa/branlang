@@ -9,7 +9,7 @@
 #
 # `import "name"` (without .bl) looks in this order:
 #     1. the built-in stdlib modules (stdlib.MODULE_NAMES)
-#     2. bundled extensions:  <repo>/extensions/<name>/
+#     2. bundled extensions:  <repo>/extensions/<name>/   (installed: branlang_data/extensions/<name>/)
 #     3. the user's folder:   $BRANLANG_HOME/extensions/<name>/   (BRANLANG_HOME defaults to ~/.branlang;
 #                             never searched in safe mode)
 # `import "file.bl"` that is not found next to the program is also looked for in $BRANLANG_HOME/libs/.
@@ -30,7 +30,26 @@ from pathlib import Path
 from common import BranError
 
 ROOT = Path(__file__).resolve().parent
-BUNDLED_DIR = ROOT / "extensions"
+
+
+# An installed BranLang (pip install, see pyproject.toml) keeps its data folders in branlang_data/ next to
+# the modules; a checkout has them at the top of the repository. A stray branlang_data/ folder in a checkout
+# would take precedence (it is git-ignored; delete it if one appears).
+INSTALLED = (ROOT / "branlang_data").is_dir()
+# How the user runs branpkg, for messages: the installed command, or the script in a checkout.
+BRANPKG = "branpkg" if INSTALLED else "python branpkg.py"
+EXTENSIONS_GUIDE = ("https://github.com/Brayowekesa/branlang/blob/main/docs/EXTENSIONS.md" if INSTALLED
+                    else "docs/EXTENSIONS.md")
+
+
+def data_dir(name):
+    """A folder that ships with BranLang ("extensions", "templates", "examples"): branlang_data/<name>
+    in an installed BranLang, else <name> at the top of the checkout."""
+    installed = ROOT / "branlang_data" / name
+    return installed if installed.is_dir() else ROOT / name
+
+
+BUNDLED_DIR = data_dir("extensions")
 MANIFEST = "extension.json"
 ENTRY = "extension.py"
 CAPABILITIES = ("files", "network", "hardware")
@@ -327,7 +346,7 @@ def _import_entry(info):
 
 def failed_message(name, error):
     return (f"The '{name}' extension failed to load: its {ENTRY} raised a Python "
-            f"{type(error).__name__}. Check the extension with: python branpkg.py test {name}")
+            f"{type(error).__name__}. Check the extension with: {BRANPKG} test {name}")
 
 
 def load_extension(name, Error, call, is_callable):

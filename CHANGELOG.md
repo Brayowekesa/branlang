@@ -10,7 +10,17 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 `\"`, `\\` or `\n`. Same on both engines, and the same for `str()`, `join` and `{...}` in strings.
 Text on its own prints as before, without quotes. Approved by the project owner (decision log, 2026-12-21).
 
-**`mqtt`** (roadmap M5 item 6, first part): an MQTT 3.1.1 client written in plain Python (no paho-mqtt).
+## v0.6.0 (2026-12-21), PLC and MQTT, VS Code, pip install and a faster VM
+
+**`plc`** (roadmap M5 item 6, PLC links): a Siemens S7 client (S7comm over ISO-on-TCP) written in plain Python.
+`plc.connect` (an address, with rack and slot in the options, or `"sim"`), `read` / `write` with Siemens-style addresses
+(`DB1.DBD4`, `M0.1`, `IW64`, `Q0.3`) and the types bool, byte, int, word, dint, dword and real, `read_bytes` /
+`write_bytes`, named tags (`tag`, `read_tags`, `write_tags`), `step` for the simulator and `close` (alias
+`disconnect`). S7 error codes become plain-English errors. Every request has a deadline and the IDE's Stop button
+ends a wait, so a device that stops answering cannot hang a program. The simulated S7-1200 runs a tank program.
+It uses the network and hardware, so it is off in the web IDE's safe mode.
+
+**`mqtt`** (roadmap M5 item 6, IoT): an MQTT 3.1.1 client written in plain Python (no paho-mqtt).
 `mqtt.connect` (a broker address, or `"sim"`), `publish` with QoS 0 or 1 and retained messages, `subscribe` and
 `unsubscribe` with `+` and `#` wildcards, `receive` (waits, and the IDE's Stop button ends the wait), `messages`,
 `latest` (the last value per topic, for `monitor.watch`) and `matches`. Payloads come back as numbers,
@@ -18,12 +28,29 @@ true/false or JSON when they are one. The simulated broker has a tank and pump o
 `plant/pump/set`, ...). It uses the network, so it is off in the web IDE's safe mode. Not yet: TLS, QoS 2,
 MQTT 5, last will. Plain-English aliases: `send`, `listen`, `disconnect`.
 
-**Example:** `extensions/mqtt/examples/tank_over_mqtt.bl` (a level controller over MQTT, charted with `monitor`).
+**VS Code support** (`editors/vscode/`): syntax highlighting for `.bl` files, comment and bracket handling,
+indentation after `:`, 4-space indents, and 20 snippets. The keyword, built-in and module lists are generated from
+the lexer and stdlib (`python tools/gen_vscode_grammar.py`), and `tests/check_vscode.py` checks they are up to date.
 
-**Tests:** `extensions/mqtt/tests/` (golden tests on both engines with the simulator, and `check_mqtt.py`
-against a small MQTT broker started on this computer).
+**pip install**: `pip install .` (or `pip install ".[ide]"` for the web IDE) installs the commands `branlang`,
+`branpkg` and `branlang-ide`. The core still has no dependencies. Extensions, the IDE page and the examples are
+installed with it, and `tests/check_packaging.py` builds the wheel and tries it in a fresh virtual environment.
 
-**Docs:** `docs/TEST_RESULTS.md` now holds a fresh-environment run of v0.5.0 on Python 3.11–3.13.
+**Faster VM**: the bytecode VM is now 1.5–2.2x faster than the AST interpreter (it was 0.8–1.5x), 25–54% faster
+than in v0.5.0. Numbered `for` loops use two new opcodes (61 `FOR_RANGE`, 62 `FOR_STEP`, added at the end; 52
+`RANGE_COND` is kept but no longer emitted). Behaviour is unchanged on both engines. Benchmarks are in
+`benchmarks/`, timed with `python tools/bench.py`; results in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+**Examples:** `extensions/plc/examples/`, `extensions/mqtt/examples/tank_over_mqtt.bl`.
+
+**Tests:** `extensions/plc/tests/` and `extensions/mqtt/tests/` (golden tests with the simulators, plus
+`check_plc.py` and `check_mqtt.py` against local test servers), `tests/check_vscode.py`,
+`tests/check_packaging.py`, `tests/check_bench.py`, and `tests/member_rules.bl` / `member_rules_classes.bl`
+(array, object, module and class member rules, which the VM's fast paths must keep).
+
+**Docs:** `docs/TEST_RESULTS.md` holds a fresh-environment run of v0.5.0 on Python 3.11–3.13.
+
+**License:** BranLang is now released under the MIT license (`LICENSE`), also in the package metadata.
 
 **Web IDE fixes (found by a review of v0.5.0):**
 - **Plot size (safe mode):** a 9-line program with huge plots made the server hold hundreds of MB per run. Plots

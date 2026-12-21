@@ -39,17 +39,20 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `extensions/` | Bundled extensions, one folder each (`extensions/sensor/` is the simulated sensor and the template for new extensions). |
 | `branpkg.py` | The package tool: `python branpkg.py install / list / info / remove / new / test` for extensions and `.bl` libraries. |
 | `branlang.py` | Command line: `run(source, engine)`, `python branlang.py [--ast] [file.bl]`. Without a file it starts the REPL. |
-| `version.py` | The BranLang version (`VERSION`), shown by `python branlang.py --version` and the REPL banner. |
+| `version.py` | The BranLang version (`VERSION`), shown by `python branlang.py --version` and the REPL banner. It is also the package version in `pyproject.toml`. |
+| `pyproject.toml` | Packaging (setuptools): `pip install .` installs the top-level modules and `stdlib/` as they are, plus `extensions/`, `templates/` and `examples/` as data in a `branlang_data/` folder next to them (`extensions.data_dir(name)` finds a folder there or at the top of a checkout). Commands: `branlang` (`branlang.main`), `branpkg` (`branpkg.main`), `branlang-ide` (`branlang.ide_main`, needs the `[ide]` extra: Flask, python-dotenv, requests). The core has no dependencies. |
 | `repl.py` | Interactive prompt. It keeps state between inputs and prints the value of a bare expression. |
 | `app.py`, `templates/index.html` | Flask web IDE: `/run`, `/run_live` (what the Run button uses: output and live charts streamed while the program runs, section 7), `/reference`, `/examples`, `/complete` (optional Gemini autocomplete). |
 | `sandbox.py` | Safe mode for the web IDE (section 7): `run_safely` (in-process, both engines), `run_in_subprocess` (a limited worker process) and `stream_in_subprocess` (the same worker, streaming live events). |
 | `liverun.py` | The live run in full mode: `stream_in_process` runs the program in a server thread and yields the same live events as `stream_in_subprocess`. |
 | `webguard.py` | Limits for a shared web IDE (safe mode only): programs running at once, requests per visitor. |
 | `Dockerfile`, `requirements-deploy.txt`, `DEPLOY.md` | Hosting the web IDE for other people (gunicorn, a user with no rights). |
-| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, `tests/check_live_run.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl`, `tests/check_*.py` and `examples/*.bl`. |
+| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, `tests/check_live_run.py`, `tests/check_server_limits.py`, `tests/check_vscode.py`, `tests/check_packaging.py` (builds and installs the wheel in a fresh virtual environment), `tests/check_bench.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl`, `tests/check_*.py` and `examples/*.bl`. |
 | `examples/` | Engineering and math demos, also shown in the IDE's Examples menu. All of them must run without errors. |
+| `benchmarks/` | Benchmark programs for both engines (`tools/bench.py`, results in `docs/BENCHMARKS.md`). Not golden tests: `tests/check_bench.py` runs each at a small size and checks its checksum. |
 | `docs/` | The language reference `docs/LANGUAGE.md` (generated; its hand-written source is `docs/language_template.md`), images and generated reports (for example `docs/TEST_RESULTS.md`). |
-| `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. |
+| `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. `bench.py` times `benchmarks/*.bl` on both engines (`--quick`, `--profile`). `gen_vscode_grammar.py` writes the keyword, built-in and module lists of the VS Code grammar from `lexer.KEYWORDS`, `natives.py`, `stdlib.MODULE_NAMES` and the bundled extensions, and the version in `editors/vscode/package.json` and in the install commands of both READMEs from `version.py`. |
+| `editors/vscode/` | VS Code extension for `.bl` files, with no code and no build step: `package.json`, the TextMate grammar `syntaxes/branlang.tmLanguage.json` (hand-written, except the lists `tools/gen_vscode_grammar.py` fills in), `language-configuration.json` (comments, brackets, indentation after `:`) and `snippets/branlang.json`. `tests/check_vscode.py` checks it is up to date, that every lexer keyword is highlighted, that its regexes compile, that sample lines highlight as expected, and that every snippet parses. A change to the lexer's keywords needs `python tools/gen_vscode_grammar.py`. |
 
 ## 3. Invariants (rules that must always hold)
 
@@ -147,7 +150,8 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
 
 - **Names** match `^[a-z][a-z0-9_]*$` and may not be a stdlib module, a keyword or a built-in function
   (validation rejects them). The folder name must equal `"name"`.
-- **Search order** for `import "name"` (no `.bl`): 1) stdlib `MODULE_NAMES`, 2) bundled `extensions/<name>/`,
+- **Search order** for `import "name"` (no `.bl`): 1) stdlib `MODULE_NAMES`, 2) bundled `extensions/<name>/`
+  (`branlang_data/extensions/<name>/` in a pip-installed BranLang),
   3) the user folder `$BRANLANG_HOME/extensions/<name>/` (`BRANLANG_HOME` defaults to `~/.branlang`). The first
   match wins, so a user extension can never replace a stdlib or bundled one. Folders starting with `_` or `.` are
   ignored. An unknown bare name gives "Module not found: 'x'. There is no built-in module or extension called 'x'.
@@ -206,7 +210,7 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   - **Time limit** (5 s, `BRANLANG_TIME_LIMIT`). `stdlib.safe_mode()` puts a `Limits` object in thread-local run
     state, next to `capture_figures`. Each engine reads its ticker once (`stdlib.run_ticker()`: the `Limits`, a
     `StopCheck` during a live run that can be stopped (see Live run), or `None`) and calls `tick()` on every loop
-    iteration and function call: the VM on `LOOP` and on each frame push (`CALL`,
+    iteration and function call: the VM on `LOOP` and `FOR_STEP` and on each frame push (`CALL`,
     `call_method`), the AST interpreter in `visit_Loop`/`visit_For`/`visit_ForEach` and `BranFunction.__call__`.
     `tick()` checks the clock every 1000 ticks and raises `LimitError` ("The program took longer than 5 seconds and
     was stopped."). `LimitError` is a `BranError` that `try/catch` cannot catch, and `describe` prints it without a
@@ -295,7 +299,15 @@ python app.py                            # web IDE at http://127.0.0.1:5000
 python run_tests.py < /dev/null          # all tests + reference check + examples (VM)
 python run_tests.py --ast < /dev/null    # same on the AST engine
 python tools/gen_language_doc.py         # regenerate docs/LANGUAGE.md after editing its template or the cheat sheet
+python tools/gen_vscode_grammar.py       # update the VS Code grammar after changing keywords, built-ins, modules or version.py
+pip install .                            # or pip install ".[ide]": the branlang, branpkg and branlang-ide commands
+python tools/bench.py                    # time benchmarks/*.bl on both engines (docs/BENCHMARKS.md); --quick for a smoke test
 ```
+
+After `pip install .` the commands `branlang`, `branpkg` and `branlang-ide` do the same as `python branlang.py`,
+`python branpkg.py` and `python app.py`. Running the files from a checkout keeps working as before; a new data folder
+that the code reads at run time must be added to `pyproject.toml` and found with `extensions.data_dir`, and
+`tests/check_packaging.py` checks the installed copy (it needs setuptools, which CI installs, and skips without it).
 
 Supported Python versions: 3.11, 3.12 and 3.13 (CI runs all three). Files the tests write (such as `output.txt`)
 are git-ignored, so a test run leaves the working tree clean.
