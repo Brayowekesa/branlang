@@ -64,7 +64,7 @@ integrate error inside f !! Division by zero.
 2 4.5 7.6 9
 0.2 0.6 0
 1.0 -1.0
-{'slope': 2.0, 'intercept': 1.0, 'r2': 1.0} {'slope': 2.05, 'intercept': -0.0666666666667, 'r2': 0.999801744647}
+{"slope": 2.0, "intercept": 1.0, "r2": 1.0} {"slope": 2.05, "intercept": -0.0666666666667, "r2": 0.999801744647}
 mean of empty !! stats.mean(): data is empty; it needs at least 1 number.
 mean of text !! stats.mean(): data must contain only numbers, but item 1 is a string ("two").
 std sample of one !! stats.std(): the sample version needs at least 2 numbers, but data has 1.

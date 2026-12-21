@@ -31,8 +31,17 @@ def to_text(value):
 MAX_TEXT_DEPTH = 1000
 
 
+# How a string inside an array or object is written: in double quotes, with the escapes a BranLang
+# string literal uses, so show(["a", "b"]) prints ["a", "b"] and {"x": 1} prints {"x": 1}.
+_QUOTE_ESCAPES = {'\\': '\\\\', '"': '\\"', '\n': '\\n', '\t': '\\t', '\r': '\\r', '\0': '\\0'}
+
+
+def quote_text(text):
+    return '"' + "".join(_QUOTE_ESCAPES.get(c, c) for c in text) + '"'
+
+
 def _nested_text(value, seen):
-    if isinstance(value, str): return repr(value)
+    if isinstance(value, str): return quote_text(value)
     if isinstance(value, (list, dict)):
         if id(value) in seen:  # an array that contains itself
             return "[...]" if isinstance(value, list) else "{...}"

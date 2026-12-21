@@ -7,16 +7,16 @@ t,temp,count
 0.75,20.1875,1.5
 1.0,20.25,2.0
 
-['temp', 'count'] 4
+["temp", "count"] 4
 [0.0, 0.25, 0.5, 0.75, 1.0]
 [20.0, 20.0625, 20.125, 20.1875, 20.25]
 [0.0, 0.5, 1.0, 1.5, 2.0]
 round trip: true
 exact numbers survive: true
 --- a file made by hand ---
-['flow'] [0, 2] [1.5, 3] 0.5
+["flow"] [0, 2] [1.5, 3] 0.5
 --- logger ---
-{'path': '_daq_log.csv', 'names': ['temp', 'pressure'], 'count': 0}
+{"path": "_daq_log.csv", "names": ["temp", "pressure"], "count": 0}
 1
 2
 3

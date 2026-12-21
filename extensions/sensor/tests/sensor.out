@@ -1,4 +1,4 @@
-['temperature', 'pressure', 'humidity']
+["temperature", "pressure", "humidity"]
 C
 21.88
 [21.29, 21.77, 21.96]

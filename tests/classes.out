@@ -5,7 +5,7 @@ Tom 3
 bound: Tom says meow
 --- inheritance and super ---
 Rex says woof (knows 2 tricks)
-['sit', 'roll']
+["sit", "roll"]
 tiny Bit says woof (knows 0 tricks)
 --- operator overloading ---
 Vec(4, 6) Vec(2, 2) Vec(3, 6) Vec(2, 4) Vec(-1, -2)

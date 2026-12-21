@@ -1,0 +1,8 @@
+// Text inside arrays and objects prints in double quotes, with BranLang's escapes.
+show(["plain", "say \"hi\"", "back\\slash", "two\nlines", "tab\there", "it's"])
+show({"name": "Ada", "quote": "\"", "nested": {"list": ["a", 1, true, null]}})
+show(["\{braces\}", ""])
+mem items = ["x", "y"]
+show("items: {items}")
+show(str({"k": "v"}))
+show(join([["a"], ["b"]], " | "))

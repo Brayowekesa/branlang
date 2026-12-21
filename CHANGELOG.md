@@ -4,6 +4,12 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
+**Printing:** text inside arrays and objects now prints in double quotes, the way it is written in BranLang:
+`show({"x": 1, "name": "Ada"})` prints `{"x": 1, "name": "Ada"}` and `show(["a", "b"])` prints `["a", "b"]`
+(before: Python's `{'x': 1, 'name': 'Ada'}`). A quote, backslash or new line inside the text is written
+`\"`, `\\` or `\n`. Same on both engines, and the same for `str()`, `join` and `{...}` in strings.
+Text on its own prints as before, without quotes. Approved by the project owner (decision log, 2026-12-21).
+
 **`mqtt`** (roadmap M5 item 6, first part): an MQTT 3.1.1 client written in plain Python (no paho-mqtt).
 `mqtt.connect` (a broker address, or `"sim"`), `publish` with QoS 0 or 1 and retained messages, `subscribe` and
 `unsubscribe` with `+` and `#` wildcards, `receive` (waits, and the IDE's Stop button ends the wait), `messages`,

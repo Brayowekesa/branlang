@@ -341,7 +341,7 @@ def main():
                   not result["ok"] and "Module not found: 'demo_ext'" in result["error"], repr(result))
             result = sandbox.run_in_subprocess('import "sensor"\nshow(sensor.kinds)', engine=engine)
             check(f"worker {engine}: bundled extension works",
-                  result["ok"] and result["output"] == "['temperature', 'pressure', 'humidity']\n", repr(result))
+                  result["ok"] and result["output"] == '["temperature", "pressure", "humidity"]\n', repr(result))
         os.environ["BRANLANG_ALLOW_CAPABILITIES"] = "network,hardware"
         result = sandbox.run_in_subprocess(f'import "{cap}"\nshow({cap}.safe)')
         check("worker: BRANLANG_ALLOW_CAPABILITIES reaches the worker", result["ok"] and result["output"] == "true\n",
