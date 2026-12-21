@@ -14,7 +14,7 @@
 #   - ctx.safe_mode is true in the web playground's safe mode.
 #   - BranLang's own Python modules are in the branlang package: from branlang import stdlib,
 #     from branlang.common import to_text. (The old names, import stdlib or from common import ...,
-#     still work for extensions written before the package, but new code uses branlang.)
+#     still work inside installed extensions written before the package, but new code uses branlang.)
 #
 # A device here is a plain BranLang object (a dict), so it prints and can be passed around like
 # any other value. The readings come from a seeded random number generator: the same seed always

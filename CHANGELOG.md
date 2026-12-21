@@ -12,8 +12,8 @@ extensions, the IDE page and the examples are data inside it, in `branlang/_data
 its output and its error messages are the same on both engines. The checkout commands `python branlang.py`,
 `python app.py`, `python branpkg.py` and `python run_tests.py` work as before, and so do the installed commands
 `branlang`, `branpkg` and `branlang-ide`. Extensions now import `from branlang import stdlib` and
-`from branlang.common import to_text`; extensions written for the old names (`import stdlib`, `from common import ...`)
-still load, and get the same modules. For hosting, the gunicorn target is now `branlang.app:app` (`app:app` still
+`from branlang.common import to_text`; user extensions written for the old names (`import stdlib`, `from common import ...`)
+still load: inside their own code those names give the same modules, and nowhere else in Python do the old names exist. For hosting, the gunicorn target is now `branlang.app:app` (`app:app` still
 works from a checkout). A publish workflow (`.github/workflows/publish.yml`) uploads a GitHub Release to PyPI with
 Trusted Publishing, with no tokens in the repository; [docs/RELEASING.md](docs/RELEASING.md) has the owner's one-time
 PyPI setup and the release steps. `tests/check_packaging.py` now also checks the sdist (complete, never `.env`) and

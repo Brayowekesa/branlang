@@ -298,10 +298,18 @@ def check_installed(venv, work):
     (old_style / "extension.py").write_text(OLD_STYLE_CODE, encoding="utf-8")
     (work / "old_style.bl").write_text('import "old_style"\nshow(old_style.text(["a"]), old_style.same)\n',
                                        encoding="utf-8")
+    # An unrelated common.py on PYTHONPATH: the old-style extension still gets BranLang's, other code the unrelated one.
+    shadow = work / "shadow"
+    shadow.mkdir()
+    (shadow / "common.py").write_text("UNRELATED = 'yes'\n", encoding="utf-8")
+    shadowed = dict(env, PYTHONPATH=str(shadow))
     for flags in ([], ["--ast"]):
-        r = run([branlang, *flags, "old_style.bl"], work, env)
-        check(r.returncode == 0 and r.stdout == '["a"] true\n',
-              f"a user extension with the old module names gave: {r.stdout!r} {r.stderr[-500:]!r}")
+        for label, environment in (("", env), (" with an unrelated common.py on PYTHONPATH", shadowed)):
+            r = run([branlang, *flags, "old_style.bl"], work, environment)
+            check(r.returncode == 0 and r.stdout == '["a"] true\n',
+                  f"a user extension with the old module names{label} gave: {r.stdout!r} {r.stderr[-500:]!r}")
+    r = run([python, "-c", "import common; print(common.UNRELATED)"], work, shadowed)
+    check(r.stdout == "yes\n", f"the unrelated common.py was not left to other code: {r.stdout!r} {r.stderr[-300:]!r}")
 
     r = run([branlang], work, env, stdin="mem x = 20\nx + 1\n")
     check(r.returncode == 0 and r.stdout == "21\n", f"the REPL (branlang with no file) gave: {r.stdout!r} {r.stderr!r}")

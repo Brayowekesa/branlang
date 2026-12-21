@@ -10,18 +10,17 @@ import sys
 import tempfile
 from pathlib import Path
 
-from .extensions import INSTALLED, ROOT
+from .extensions import INSTALLED, ROOT, package_bootstrap
 
 
 def command():
     """The start of a command line that runs the BranLang CLI in a new process with this Python:
-    the checkout's branlang.py launcher, or, in an installed BranLang, the installed package (with -P,
-    so files in the folder a test runs in can never hide Python's own modules)."""
+    the checkout's branlang.py launcher, or, in an installed BranLang, this very package, loaded from its
+    folder (with -P, so files in the folder a test runs in can never hide Python's own modules)."""
     launcher = ROOT / "branlang.py"
     if not INSTALLED and launcher.is_file():
         return [sys.executable, str(launcher)]
-    boot = f"import sys; sys.path.append({str(ROOT)!r}); from branlang.cli import main; main()"
-    return [sys.executable, "-P", "-c", boot]
+    return [sys.executable, "-P", "-c", package_bootstrap("from branlang.cli import main; main()")]
 
 
 def _env():

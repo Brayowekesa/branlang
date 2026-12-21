@@ -44,7 +44,7 @@ Inside it, modules import each other with relative imports (`from .common import
 | `branlang/natives.py` | `make_builtins(Error, call, is_callable)`, the built-in functions shared by both engines (`len`, `map`, `range`, `vibe`, ...). |
 | `branlang/common.py` | `BranError` and its subclasses, `note_location`, `describe` (the user-facing error text, including the Gen Z wording), and `from_python_error` (turns Python exceptions into BranLang errors). |
 | `branlang/stdlib/` | Built-in modules loaded with `import "name"`: `math`, `solve`, `stats`, `matrix`, `plot`, `eng`, `genz`, plus `reference.py` (cheat-sheet data). Files starting with `_` are private helpers. `stdlib.is_module`/`load_module` are what both engines call for `import "name"`; they also load extensions. |
-| `branlang/extensions.py` | The extension loader (section 6): finds, lists, validates and loads extensions, checks capabilities and required packages, finds `.bl` libraries in `$BRANLANG_HOME/libs`, and keeps the old module names (`import stdlib`, `from common import ...`) working for extensions written before the package (`enable_old_module_names`). `data_dir(name)` finds a data folder (`extensions`, `templates`, `examples`) at the top of a checkout or in `branlang/_data/` when installed. |
+| `branlang/extensions.py` | The extension loader (section 6): finds, lists, validates and loads extensions, checks capabilities and required packages, finds `.bl` libraries in `$BRANLANG_HOME/libs`, and lets user extensions written before the package keep importing the old module names (`import stdlib`, `from common import ...`; `old_name_builtins`). `data_dir(name)` finds a data folder (`extensions`, `templates`, `examples`) at the top of a checkout or in `branlang/_data/` when installed. |
 | `extensions/` | Bundled extensions, one folder each (`extensions/sensor/` is the simulated sensor and the template for new extensions). Data, not part of the package's code: installed as `branlang/_data/extensions/`. |
 | `branlang/branpkg.py` | The package tool: `python branpkg.py install / list / info / remove / new / test` (the `branpkg` command) for extensions and `.bl` libraries. |
 | `branlang/testing.py` | Runs golden tests and examples, each in its own process (`run_single_test`, `run_example`, `golden_tests`); used by `run_tests.py` and `branpkg test`. |
@@ -176,12 +176,14 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   (`branlang_ext_<name>`, as a package, so it can use relative imports of its own helper files), so two
   extensions never clash. `ctx` is the stdlib `ModuleContext` plus `ctx.extension_dir` (the folder) and
   `ctx.safe_mode`. `"aliases"` are applied like stdlib `ALIASES`. An extension imports BranLang's own modules
-  as `from branlang import stdlib`, `from branlang.common import to_text`. Extensions written before the
-  package import the old top-level names (`stdlib`, `common`, `natives`, `extensions`, `sandbox`, ...): before
-  the first extension runs, `extensions.enable_old_module_names()` puts a finder at the front of
-  `sys.meta_path` that answers each old name (and submodules such as `stdlib.plot`) with the package module
-  itself, so there is one copy with one state. A name some other module on `sys.path` provides is left to it
-  (a plain folder such as the checkout's `extensions/` data folder does not count).
+  as `from branlang import stdlib`, `from branlang.common import to_text`. User extensions written before the
+  package import the old top-level names (`stdlib`, `common`, `natives`, `extensions`, `sandbox`, ...): their
+  code (`extension.py`, and each helper file in their folder, through a finder that answers only for
+  `branlang_ext_<name>.*` modules) runs with its own `__builtins__`, whose `__import__` maps an absolute import of
+  an old name to the package module (`extensions.old_name_builtins`). BranLang's module always wins there, there
+  is one copy with one state, `sys.modules` never gets the old names, and imports anywhere else in the process
+  are untouched. `importlib.import_module("stdlib")` and `exec`'d code are not mapped. Bundled extensions use
+  the new names.
 - **Errors**: a broken manifest gives its plain-English validation message; a missing package in `"requires"`
   (`"pip-name"` or `"pip-name:import_name"`, checked with `importlib.util.find_spec` before `extension.py` runs)
   gives "The 'x' extension needs the Python package 'p'. Install it with: pip install p"; any Python exception

@@ -19,6 +19,7 @@
 # BRANLANG_ALLOW_CAPABILITIES setting (a comma list, empty by default). The CLI and REPL allow everything.
 #
 # Standard library only. This file never imports an extension's code except in load_extension.
+import builtins
 import hashlib
 import importlib.util
 import json
@@ -48,6 +49,15 @@ def data_dir(name):
     in an installed BranLang, else <name> at the top of the checkout."""
     installed = PACKAGE_DIR / "_data" / name
     return installed if installed.is_dir() else ROOT / name
+
+
+def package_bootstrap(statement):
+    """Python code (for python -c) that loads this branlang package from its exact folder, whatever else is on
+    sys.path (another `branlang` on PYTHONPATH cannot win), then runs `statement`."""
+    init = str(PACKAGE_DIR / "__init__.py")
+    return ("import sys, importlib.util as u; "
+            f"s = u.spec_from_file_location('branlang', {init!r}, submodule_search_locations=[{str(PACKAGE_DIR)!r}]); "
+            "m = u.module_from_spec(s); sys.modules['branlang'] = m; s.loader.exec_module(m); " + statement)
 
 
 BUNDLED_DIR = data_dir("extensions")
@@ -323,75 +333,84 @@ def blocked_message(name, capabilities):
 # ---- old module names --------------------------------------------------------
 # Up to v0.6.0 BranLang's modules were top-level modules (stdlib, common, natives, ...), and extensions
 # imported them by those names (`import stdlib`, `from common import to_text`). They now live in the
-# branlang package (`from branlang import stdlib`, `from branlang.common import to_text`). So that
-# extensions written for the old layout keep loading, the old names are aliases of the package modules
-# once an extension is loaded: `import stdlib` gives the very same module object as `branlang.stdlib`
-# (one copy, so its state and classes are shared). A name another installed package or file already
-# provides is left alone: the alias is used only when nothing else answers to that name.
-LEGACY_NAMES = ("bytecode", "common", "compiler", "extensions", "interpreter", "lexer", "liverun", "natives",
-                "parser_ast", "repl", "sandbox", "stdlib", "version", "vm", "webguard")
+# branlang package (`from branlang import stdlib`, `from branlang.common import to_text`).
+#
+# So that user extensions written for the old layout keep loading, the code of a user extension (its
+# extension.py and every helper file in its folder) runs with its own __builtins__, whose __import__ maps an
+# old name to the package module: `import stdlib` in that code gives branlang.stdlib itself (one copy, so state
+# and classes are shared), whatever else is on sys.path. Nothing else changes: every other import in the
+# process is untouched, before and after an extension loads, and sys.modules never gets the old names.
+# Only `import ...` / `from ... import ...` statements and __import__() calls in the extension's own files are
+# mapped; importlib.import_module("stdlib") and code the extension builds with exec() are not.
+# Bundled extensions use the new names and do not get this.
+OLD_NAMES = ("bytecode", "common", "compiler", "extensions", "interpreter", "lexer", "liverun", "natives",
+             "parser_ast", "repl", "sandbox", "stdlib", "version", "vm", "webguard")
+_old_name_packages = set()   # module names of the loaded user extensions (their helpers are submodules)
+_old_name_builtins = None
 
 
-class _LegacyNames:
-    """A meta path finder that answers the old top-level names (and their submodules, such as
-    stdlib.plot) with the modules of the branlang package."""
-
-    @staticmethod
-    def _taken(name):
-        """Whether something other than a plain folder (a namespace package, like the bundled extensions/
-        data folder at the top of a checkout) provides `name` on sys.path."""
-        import importlib.machinery
-        try:
-            spec = importlib.machinery.PathFinder.find_spec(name)
-        except (ImportError, ValueError):
-            return False
-        return spec is not None and spec.origin is not None and spec.loader is not None
-
-    def find_spec(self, fullname, path=None, target=None):
-        import importlib.util
-        top, _, rest = fullname.partition(".")
-        if top not in LEGACY_NAMES:
-            return None
-        if rest:
-            # stdlib.plot: only when `stdlib` itself is our alias, so the submodule is never loaded twice
-            if sys.modules.get(top) is not sys.modules.get(f"{__package__}.{top}"):
-                return None
-        elif self._taken(top):
-            return None
-        target = f"{__package__}.{fullname}"
-        try:
-            if importlib.util.find_spec(target) is None:
-                return None
-        except (ImportError, ValueError):
-            return None
-        return importlib.util.spec_from_loader(fullname, _LegacyLoader(target))
+def _import_with_old_names(name, globals=None, locals=None, fromlist=(), level=0):
+    """__import__ for user-extension code: an absolute import of an old name gets the branlang module."""
+    if level == 0 and name.partition(".")[0] in OLD_NAMES:
+        target = f"{__package__}.{name}"
+        if fromlist:
+            return builtins.__import__(target, globals, locals, fromlist, 0)
+        builtins.__import__(target, globals, locals, (), 0)   # loads stdlib.plot for `import stdlib.plot`
+        return sys.modules[f"{__package__}.{name.partition('.')[0]}"]   # bound to the old top-level name
+    return builtins.__import__(name, globals, locals, fromlist, level)
 
 
-class _LegacyLoader:
-    """Gives the already-imported package module instead of a new copy."""
+def old_name_builtins():
+    """The __builtins__ that user-extension code runs with: Python's own, with the mapping __import__."""
+    global _old_name_builtins
+    if _old_name_builtins is None:
+        table = dict(builtins.__dict__)
+        table["__import__"] = _import_with_old_names
+        _old_name_builtins = table
+    return _old_name_builtins
 
-    def __init__(self, target):
-        self.target = target
+
+class _OldNamesLoader:
+    """Wraps the normal loader of a user extension's helper file, so its code gets old_name_builtins()."""
+
+    def __init__(self, loader):
+        self.loader = loader
 
     def create_module(self, spec):
-        import importlib
-        module = importlib.import_module(self.target)
-        self.spec = module.__spec__
-        return module
+        return self.loader.create_module(spec)
 
     def exec_module(self, module):
-        # The module is already loaded. Python's import system has just set its __spec__ to the alias's
-        # spec; put the real one back, so the module keeps its own name for relative imports and reload.
-        module.__spec__ = self.spec
+        module.__builtins__ = old_name_builtins()
+        self.loader.exec_module(module)
+
+    def __getattr__(self, attribute):   # get_source, is_package, get_resource_reader, ...
+        return getattr(self.loader, attribute)
 
 
-_LEGACY_FINDER = _LegacyNames()
+class _ExtensionHelpers:
+    """Finds the helper files of user extensions (branlang_ext_<name>.<helper>) the normal way and gives
+    them _OldNamesLoader. It answers only for those module names; every other import passes it by."""
+
+    def find_spec(self, fullname, path=None, target=None):
+        package, dot, _ = fullname.partition(".")
+        if not dot or package not in _old_name_packages:
+            return None
+        import importlib.machinery
+        spec = importlib.machinery.PathFinder.find_spec(fullname, path, target)
+        if spec is not None and spec.loader is not None and hasattr(spec.loader, "exec_module"):
+            spec.loader = _OldNamesLoader(spec.loader)
+        return spec
 
 
-def enable_old_module_names():
-    """Let extension code import BranLang's modules by their pre-package names (see above). Idempotent."""
-    if not any(isinstance(finder, _LegacyNames) for finder in sys.meta_path):
-        sys.meta_path.insert(0, _LEGACY_FINDER)
+_HELPERS = _ExtensionHelpers()
+
+
+def _allow_old_names(module):
+    """Run this user extension's code (and its helper files') with the old module names available."""
+    _old_name_packages.add(module.__name__)
+    if not any(isinstance(finder, _ExtensionHelpers) for finder in sys.meta_path):
+        sys.meta_path.insert(0, _HELPERS)
+    module.__builtins__ = old_name_builtins()
 
 
 # ---- loading ----------------------------------------------------------------
@@ -408,9 +427,10 @@ def _import_entry(info):
     if existing is not None:
         return existing
     # The folder is a package, so extension.py can use relative imports (from . import _helpers).
-    enable_old_module_names()
     spec = importlib.util.spec_from_file_location(module_name, entry, submodule_search_locations=[str(folder)])
     module = importlib.util.module_from_spec(spec)
+    if info.get("source") == "user":
+        _allow_old_names(module)
     sys.modules[module_name] = module
     try:
         spec.loader.exec_module(module)

@@ -150,14 +150,10 @@ def _worker_env():
 
 
 def _worker_command():
-    """A fresh Python that imports this package and runs _worker_main. The folder holding the branlang
-    package goes first on sys.path in a checkout (so the checkout's copy is used, as when this file ran as a
-    script), and last in an installed BranLang (where it is site-packages, already on the path)."""
-    from .extensions import INSTALLED, ROOT
-    where = "append" if INSTALLED else "insert"
-    path = f"({str(ROOT)!r})" if INSTALLED else f"(0, {str(ROOT)!r})"
-    boot = f"import sys; sys.path.{where}{path}; from branlang.sandbox import _worker_main; _worker_main()"
-    return [sys.executable, "-c", boot]
+    """A fresh Python that loads this very branlang package (from its folder, so another `branlang` on
+    PYTHONPATH cannot take its place) and runs _worker_main."""
+    from .extensions import package_bootstrap
+    return [sys.executable, "-c", package_bootstrap("from branlang.sandbox import _worker_main; _worker_main()")]
 
 
 def _failed(error):

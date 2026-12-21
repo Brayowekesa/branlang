@@ -148,9 +148,13 @@ from branlang.stdlib import plot              # a stdlib module's Python code
 
 Extensions written for BranLang 0.6 and earlier, when these were top-level modules, import the old names
 (`import stdlib`, `from common import to_text`, `from natives import type_name`, `import extensions`, ...).
-Those still work: once an extension is loaded, each old name is the same module as its `branlang.` one (one
-copy, so state and classes are shared). A name that another installed package already provides is left to that
-package, so new extensions should use the `branlang.` names.
+Those still work in an extension installed in `~/.branlang/extensions`: inside the extension's own files
+(`extension.py`, its helper files, and imports done later inside its functions), an old name gives the same
+module as its `branlang.` name (one copy, so state and classes are shared), even if something else with that
+name is installed. Nothing outside the extension sees the old names. The limits: only `import` statements and
+`__import__()` in the extension's files are mapped, not `importlib.import_module("stdlib")` or code run with
+`exec()`; a helper file of your own called like an old name (`common.py`) must be imported relatively
+(`from . import common`), since `import common` means BranLang's. New extensions should use the `branlang.` names.
 
 **Live updates in the web IDE.** An extension can update the page while the program runs, the way `monitor`
 draws its charts: `stdlib.emit_live(event)` (`from branlang import stdlib`) sends a dict that `json.dumps` can write (it does nothing and
