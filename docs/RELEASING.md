@@ -1,19 +1,32 @@
 # Releasing BranLang
 
 BranLang is published to PyPI as [`branlang`](https://pypi.org/project/branlang/) by the GitHub workflow
-[`.github/workflows/publish.yml`](../.github/workflows/publish.yml). It runs when a GitHub Release is published
-(or by hand: Actions tab, "publish", "Run workflow"), builds the sdist and the wheel with `python -m build`, checks
-them with `twine check`, and uploads them with PyPI **Trusted Publishing**: PyPI trusts this one workflow in this
-one repository, so there is no API token or password anywhere, not in the repository and not in its secrets.
+[`.github/workflows/publish.yml`](../.github/workflows/publish.yml). When a GitHub Release is published, it builds the
+sdist and the wheel with `python -m build`, checks that the release tag matches `branlang/version.py`, checks the
+files with `twine check`, and uploads them with PyPI **Trusted Publishing**: PyPI trusts this one workflow in this
+one repository and environment, so there is no API token or password anywhere, not in the repository and not in
+its secrets. Started by hand (Actions tab, "publish", "Run workflow"), the workflow only builds and checks; it
+never uploads.
+
+**Never upload a build made on your own computer** (no `twine upload`): every release goes through the workflow,
+so what is on PyPI is exactly what the tagged commit builds to.
 
 Version rules are in [ROADMAP.md](../ROADMAP.md) ("Milestones").
 
 ## One-time setup (the project owner)
 
-Nothing can be published until this is done.
+Nothing can be published until this is done. Do the steps **in this order**: GitHub creates a missing environment
+by itself, unprotected, the first time a workflow uses it, so the protected `pypi` environment must exist before
+PyPI is told to trust it.
 
-1. **PyPI account.** Sign in at https://pypi.org (turn on two-factor authentication; PyPI requires it).
-2. **Trusted publisher.** The project does not exist on PyPI yet, so add a *pending* trusted publisher, which
+1. **Protected GitHub environment `pypi`.** In the repository on GitHub: Settings, Environments, "New
+   environment", name it `pypi`. Then, both required:
+   - "Deployment protection rules": tick **Required reviewers** and add yourself. Every upload then waits until
+     you approve it in the workflow run.
+   - "Deployment branches and tags": choose "Selected branches and tags" and add the tag rule **`v*`**. Only a
+     release tag like `v0.7.0` can then deploy to it.
+2. **PyPI account.** Sign in at https://pypi.org (PyPI requires two-factor authentication).
+3. **Trusted publisher.** The project does not exist on PyPI yet, so add a *pending* trusted publisher, which
    creates the project on the first upload: https://pypi.org/manage/account/publishing/, "Add a new pending
    publisher", GitHub, with:
 
@@ -26,12 +39,6 @@ Nothing can be published until this is done.
    | Environment name | `pypi` |
 
    (Once the project exists, the same form is under the project: Manage, Publishing.)
-3. **GitHub environment.** In the repository on GitHub: Settings, Environments, "New environment", name it
-   `pypi`. Under "Deployment protection rules" tick **Required reviewers** and add yourself: every upload then
-   waits until you approve it in the workflow run. Optionally limit "Deployment branches and tags" to tags
-   like `v*`.
-4. Optional: try the whole flow once on https://test.pypi.org with a pending publisher there, by changing the
-   last step of `publish.yml` to `with: repository-url: https://test.pypi.org/legacy/` on a branch.
 
 ## Each release
 
@@ -41,15 +48,18 @@ Nothing can be published until this is done.
 3. **Changelog.** In `CHANGELOG.md`, rename "Unreleased" to `vX.Y.Z (date), short title`, and start a new empty
    "Unreleased" section above it.
 4. **Generated files.** Run `python tools/gen_vscode_grammar.py` (it writes the version into
-   `editors/vscode/package.json` and the install commands in both READMEs) and `python tools/gen_language_doc.py`.
-5. **Test.** `python run_tests.py < /dev/null`, then `python run_tests.py --ast < /dev/null`. To try the build
-   yourself: `pip install build twine`, `python -m build`, `twine check dist/*`.
+   `editors/vscode/package.json`, the install commands in both READMEs and README's "**Version X.Y.Z**" line) and
+   `python tools/gen_language_doc.py`. README.md is the PyPI page: its links and images are absolute GitHub URLs
+   (`blob/master`, `raw.githubusercontent.com/.../master`), so keep new ones absolute too.
+5. **Test.** `python run_tests.py < /dev/null`, then `python run_tests.py --ast < /dev/null`. To try the build,
+   run the publish workflow by hand (it builds and checks, and uploads nothing), or locally
+   `pip install build twine`, `python -m build`, `twine check dist/*` (only to look: never upload that build).
 6. Commit, push and merge to `master`.
 7. **GitHub Release.** On GitHub: Releases, "Draft a new release", tag `vX.Y.Z` (the version with a `v` in front;
    the workflow refuses a tag that does not match `branlang/version.py`), target `master`, title and notes from
    the changelog, "Publish release".
-8. The **publish** workflow starts. Approve the `pypi` deployment when GitHub asks. A minute later
-   `pip install branlang==X.Y.Z` works.
+8. The **publish** workflow starts. Check the build job, then approve the `pypi` deployment when GitHub asks.
+   A minute later `pip install branlang==X.Y.Z` works.
 
 A version number can be uploaded to PyPI only once, even if it is deleted there later. If something is wrong with
 a release, fix it and release the next patch version (v0.7.1).

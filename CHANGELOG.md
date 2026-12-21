@@ -15,7 +15,8 @@ its output and its error messages are the same on both engines. The checkout com
 `from branlang.common import to_text`; user extensions written for the old names (`import stdlib`, `from common import ...`)
 still load: inside their own code those names give the same modules, and nowhere else in Python do the old names exist. For hosting, the gunicorn target is now `branlang.app:app` (`app:app` still
 works from a checkout). A publish workflow (`.github/workflows/publish.yml`) uploads a GitHub Release to PyPI with
-Trusted Publishing, with no tokens in the repository; [docs/RELEASING.md](docs/RELEASING.md) has the owner's one-time
+Trusted Publishing from a protected `pypi` environment, with no tokens in the repository (a manual run only builds
+and checks); [docs/RELEASING.md](docs/RELEASING.md) has the owner's one-time
 PyPI setup and the release steps. `tests/check_packaging.py` now also checks the sdist (complete, never `.env`) and
 builds the wheel from it. Approved by the project owner (decision log, 2026-12-21).
 
