@@ -1,5 +1,5 @@
 <!-- Every example on this page is run on both engines by tests/check_language_examples.py, and the output box
-     after it must be exactly what it prints. The charts are checked too. The rules are at the top of that file. -->
+after it must be exactly what it prints. The charts are checked too. The rules are at the top of that file. -->
 
 # Learn BranLang in 11 short lessons
 
@@ -28,8 +28,25 @@ The [answers to the exercises](#answers) are at the end. Try each exercise befor
 
 A program is a list of instructions. The computer follows them from top to bottom.
 
-There are two ways to run a BranLang program. First get BranLang, as the
-[Quickstart](../README.md#-quickstart) shows. Then pick one:
+### Getting ready
+
+BranLang needs Python 3.11 or newer. You can get it at [python.org](https://www.python.org/downloads/).
+
+You also need a **terminal**. That is a window where you type commands and press Enter to run them. On Windows,
+open the Start menu and type "Terminal" or "PowerShell". On a Mac, open the "Terminal" app.
+
+Follow the [Quickstart](../README.md#-quickstart) to get BranLang. You then have a folder called `branlang`. Run all
+the commands below inside that folder. `cd` takes the terminal there, like this:
+
+```bash
+cd branlang
+```
+
+If you put the folder somewhere else, write the whole path after `cd`.
+
+### Running a program
+
+There are two ways to run a BranLang program. Pick one.
 
 **In the browser.** This is the easiest way. Start the web IDE:
 
@@ -37,13 +54,30 @@ There are two ways to run a BranLang program. First get BranLang, as the
 python app.py
 ```
 
-Open http://127.0.0.1:5000, type your program on the page and press **RUN**. The output appears next to it.
+Leave the terminal open, because the IDE stops when you close it. Open http://127.0.0.1:5000 in your browser. The
+editor already holds a small sample program. Click in it, select everything (Ctrl+A, or ⌘+A on a Mac) and delete it.
+Then type your own program and press **RUN**. The output appears on the same page.
 
-**In a terminal.** Save your program in a file whose name ends in `.bl`, such as `hello.bl`. Then run the file:
+Don't press the **Tab** key in this editor. It asks an AI to finish your code, which you don't want while you are
+learning.
+
+**In a terminal.** Write your program in a plain text editor, such as Notepad or VS Code. Save it in the `branlang`
+folder, in a file whose name ends in `.bl`, such as `hello.bl`. Then run the file:
 
 ```bash
 python branlang.py hello.bl
 ```
+
+You can also install BranLang as a command. It is not on PyPI, Python's package site, yet, so install it from the
+`branlang` folder:
+
+```bash
+pip install ".[ide]"
+```
+
+After that, `branlang-ide` starts the web IDE, and `branlang hello.bl` runs a file in the folder you are in.
+
+### Your first lines
 
 Here is a whole program. In this tutorial, the first box is the program and the box below it is what it prints.
 
@@ -85,6 +119,9 @@ Hello!
 If BranLang can't follow an instruction, it stops and prints an error. Everyone gets errors, all the time. Read
 the line number first, then look at that line.
 
+BranLang reads your whole program before it starts. So one missing bracket, even on the last line, stops all of it,
+and nothing is printed except the error.
+
 **Forgetting the quotes.** BranLang then thinks `Hello` is the name of something:
 
 <!-- check: error -->
@@ -100,6 +137,7 @@ BranLang Error (line 1): Undefined variable 'Hello'.
 <!-- check: error -->
 ```branlang
 show("Hello!"
+show("Goodbye!")
 ```
 ```output
 BranLang Error (line 1): Expected token RPAREN, but got NEWLINE (at Token(NEWLINE, '\n'))
@@ -154,6 +192,10 @@ The area is 15 square metres
 
 Good names make a program easy to read. A name can have letters, digits and `_`, but no spaces, and it can't start
 with a digit. `beam_length` is a good name.
+
+BranLang's own words can't be names either. `show` and `mem` are two of them, and so are short words like `to`,
+`from`, `in`, `step` and `new`. If a good name gives a strange error, check the list of
+[reserved words](LANGUAGE.md#reserved-words).
 
 A variable can change. Use `mem` only the first time:
 
@@ -273,7 +315,8 @@ copper plate
 true 11
 ```
 
-`len` gives the length: the number of letters, counting the space.
+`contains` answers a question, so it gives `true` or `false`. Lesson 4 uses those. `len` gives the length: the number
+of letters, counting the space.
 
 A program can ask the person who runs it a question. `ask` gives you their answer as text. `askInt` gives a whole
 number, and `askFloat` gives a decimal number. In the terminal, BranLang waits while you type. In the web IDE,
@@ -340,12 +383,28 @@ Open the valve.
 Check finished.
 ```
 
-Look at the shape. The `when` line ends with a colon `:`. The lines that belong to it start with four spaces.
-The first line without the spaces is outside the `when`, so it always runs. Press the space bar for these spaces,
-because BranLang does not accept tabs.
+Look at the shape. The `when` line ends with a colon `:`. The lines that belong to it start with spaces. Together
+they are a **block**. The first line without the spaces is outside the block, so it always runs.
+
+How you type the spaces depends on where you write your program:
+
+- **In the web IDE, the editor adds them for you.** After a line that ends in `:`, press Enter, and the cursor is
+  already two spaces in. Don't add more. The editor keeps this up for the next lines, because it can't know when your
+  block ends. So when the block is finished, *you* go back to the left: press **Shift+Tab** once, or Backspace twice,
+  and then type the next line.
+- **In another text editor**, type the spaces yourself with the space bar. BranLang does not accept tabs.
+
+This tutorial uses four spaces and the web IDE uses two. Both work, as long as all the lines of a block match.
+
+So make this a habit: **before you type a line, look where the cursor is.** In the example above, go back to the left
+before `show("Check finished.")`. If you forget, that line ends up inside the block. You won't notice at first,
+because the output is the same. To check, change the pressure to 5 and run the program again. It must still print
+`Check finished.`, and nothing else. If it prints nothing at all, the last line is inside the block. (The web IDE then
+says "Your program ran without printing anything.")
 
 `otherwise` says what to do if it was not true. `otherwise when` tests something else. BranLang goes down the
-list and runs only the first part that fits:
+list and runs only the first part that fits. Both words belong at the left edge, exactly under their `when`, so go
+back to the left before you type them:
 
 ```branlang
 mem temperature = 17
@@ -388,7 +447,8 @@ Safe to run.
 
 ### Common mistakes
 
-**Forgetting the colon** at the end of the `when` line:
+**Forgetting the colon** at the end of the `when` line. In the web IDE you can notice this before you run the program,
+because the cursor doesn't move in by itself on the next line:
 
 <!-- check: error -->
 ```branlang
@@ -456,6 +516,9 @@ Done
 
 `i` is a variable that is 1 the first time, then 2, 3 and 4. The last number is included.
 
+A loop has a block too. Go back to the left before `show("Done")`. If `Done` appears four times, that line is inside
+the loop.
+
 Add `step` to count in bigger or smaller jumps:
 
 ```branlang
@@ -496,7 +559,9 @@ show("After {hours} hours the battery is at {round(charge, 1)}%")
 After 8 hours the battery is at 16.8%
 ```
 
-`break` leaves a loop early, and `continue` skips to the next time around:
+`break` leaves a loop early, and `continue` skips to the next time around. Here there are blocks inside a block:
+both `when` lines and `show(n)` start in the same place. Nothing in a block can run after `break` or `continue`, so the
+web IDE goes back one step to the left by itself after them. Look at the cursor before you type:
 
 ```branlang
 for n from 1 to 10:
@@ -530,7 +595,7 @@ BranLang Error (line 3): Undefined variable 'square'.
 Put `mem square = 0` before the loop, and write `square = i * i` inside it.
 
 **A loop that never ends.** If nothing inside `loop (charge > 20):` changes `charge`, it runs for ever. Press the
-**Stop** button in the web IDE, or Ctrl+C in a terminal.
+**Stop** button in the web IDE. In a terminal, press Ctrl+C, and BranLang prints `Stopped.`
 
 ### Exercises
 
@@ -557,6 +622,9 @@ show(circle_area(2.5))
 
 `fn` starts the function. `radius` is its input. `return` ends the function and gives back the answer. Nothing
 happens until you **call** the function: `circle_area(1)` runs it with `radius` set to 1.
+
+`return` ends its block, just like `break`, so after it the web IDE goes back one step to the left by itself. The
+lines that call the function start at the left edge.
 
 A function can have several inputs, and the answer can go in a variable:
 
@@ -844,8 +912,9 @@ never find out what went wrong. Catch only what you expect, and always show the 
 
 1. Write a function `safe_divide(a, b)` that returns `a / b`, or `null` if the division fails. Try it with 10 and 4,
    and with 10 and 0.
-2. Write a function `square_side(area)` that returns `sqrt(area)`, but throws your own error for a negative area.
-   Call it with 49 and with -4, and catch the error.
+2. `sqrt(x)` gives the square root of x: `sqrt(9)` is 3.0. Write a function `square_side(area)` that returns the side
+   of a square with that area. A negative area makes no sense, so throw your own error for it. Call the function with
+   49 and with -4, and catch the error.
 
 [Answers](#answers-8)
 
@@ -919,8 +988,11 @@ It lands after 3.06 seconds
 The 1 and the 10 say where to look: between 1 and 10 seconds. The height is above 0 at one end and below 0 at the
 other, so it must be 0 somewhere between them.
 
-`solve` can also find the unknowns in several equations, and the area under a curve. Here are 2x + y = 5 and
-x - y = 1, and then the area under x² from 0 to 3:
+`solve.system` finds the unknowns in several equations. Take 2x + y = 5 and x - y = 1. The first input holds the
+numbers in front of x and y, with one small array for each equation: `[2, 1]` for 2x + 1y, and `[1, -1]` for 1x - 1y.
+An array of arrays like this is a table with rows. The second input holds the right-hand sides, 5 and 1.
+
+`solve.area` finds the area under a curve, here under x² from 0 to 3:
 
 ```branlang
 import "solve"
@@ -932,7 +1004,7 @@ show(solve.area(fn(x) => x ** 2, 0, 3))
 9.0
 ```
 
-So x = 2 and y = 1.
+So x = 2 and y = 1, and the area is 9.
 
 There are more modules. `eng` converts units, `matrix` does matrices, and `plot` draws charts, which is the next
 lesson. To see every function, open the **Cheat sheet** in the web IDE, or the
@@ -1004,9 +1076,13 @@ Plot saved to /home/you/branlang/plot1.svg
 
 ![A line chart: the water level rises from 2 m to 3.3 m in three hours, then falls](images/tutorial-line.svg)
 
-In the web IDE, the chart appears under the output, and nothing is printed. In a terminal, BranLang saves the
-chart as a file and prints where it is, in your own folder. Open the file in your web browser. The next chart
-becomes `plot2.svg`.
+In a terminal, BranLang saves the chart as a file and prints where it is, in your own folder. Open the file in your
+web browser. A second chart in the same program becomes `plot2.svg`. The next time you run a program, it starts at
+`plot1.svg` again and replaces the old file. To keep a chart, give it a name of its own: write
+`plot.save("tank.svg")` instead of `plot.show()`.
+
+In the web IDE, the chart appears under the output. Instead of the line above, you see "Your program ran and drew the
+charts below."
 
 Give every chart a name, and give both axes a label with the unit. Without them, nobody knows what the chart says.
 
@@ -1152,7 +1228,7 @@ After 15 minutes: 90.0 C
 Safe after 37.8 minutes
 ```
 
-The first line fills in the reading that failed.
+The first line of the output fills in the reading that failed.
 
 Always check an answer in another way. With pen and paper, the law gives time = ln((start - room) / (40 - room)) / k
 = ln(159.4 / 20) / 0.0549 = 37.8 minutes. That is the same.
@@ -1227,6 +1303,9 @@ Plot saved to /home/you/branlang/plot1.svg
 
 ![The measured points lie on the cooling curve, which crosses the 40 degree line after about 38 minutes](images/tutorial-project.svg)
 
+At 15 minutes this says 89.9 °C, and step 3 said 90.0 °C. That is because step 3 used rounded numbers for `start` and
+`k`, and the whole program uses all the digits. A difference of 0.1 °C doesn't matter here.
+
 The answer is about 38 minutes. You measured, cleaned, modelled, predicted and checked. That is engineering, and
 you programmed it yourself.
 
@@ -1234,8 +1313,9 @@ you programmed it yourself.
 
 1. On a hot day the workshop is at 30 °C. Take the same part, with a start of 179.4 °C and k = 0.0549. How long does
    it take to reach 40 °C now? Guess first: longer or shorter?
-2. Make the project your own. Pour a hot drink, measure its temperature every few minutes, and put your numbers in
-   `raw`. When is it at 55 °C, good to drink? (There is no answer for this one at the end. It is yours.)
+2. Make the project your own. Pour a hot drink, and measure its temperature every few minutes. Put your numbers in
+   `raw`, the temperature of your room in `room`, the time between two readings in `minutes`, and 55 in `safe`. When
+   is it at 55 °C, good to drink? (There is no answer for this one at the end. It is yours.)
 
 [Answers](#answers-11)
 
