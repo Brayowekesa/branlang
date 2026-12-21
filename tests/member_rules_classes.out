@@ -1,0 +1,14 @@
+5 5 25 4 19
+9 8
+dunder dunder
+1 7
+b._secret error: Cannot access private property '_secret' outside of a class.
+b["_secret"] error: Cannot access private property '_secret' outside of a class.
+b.missing error: 'Box' instance has no property 'missing'.
+b[1] error: Property name must be a string.
+b.make error: 'make' is a static method of class 'Box'; call it on the class: Box.make(...)
+Box.v error: Use 'new Box(...)' to create an instance before accessing 'v'.
+b._secret = 1 error: Cannot access private property '_secret' outside of a class.
+b["_secret"] = 1 error: Cannot access private property '_secret' outside of a class.
+b[1] = 1 error: Property name must be a string.
+19

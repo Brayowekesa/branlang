@@ -1,0 +1,161 @@
+{
+  "Declare a variable": {
+    "prefix": "mem",
+    "body": ["mem ${1:name} = ${2:0}"],
+    "description": "Declare a variable with mem."
+  },
+  "Declare a constant": {
+    "prefix": "const",
+    "body": ["const ${1:NAME} = ${2:0}"],
+    "description": "Declare a constant that can never change."
+  },
+  "Show": {
+    "prefix": "show",
+    "body": ["show(${1:\"Hello, world!\"})"],
+    "description": "Print values with show."
+  },
+  "Function": {
+    "prefix": "fn",
+    "body": [
+      "fn ${1:name}(${2:x}):",
+      "\treturn ${0:x}"
+    ],
+    "description": "Define a function with fn."
+  },
+  "Lambda": {
+    "prefix": "lambda",
+    "body": ["mem ${1:double} = fn(${2:x}) => ${0:x * 2}"],
+    "description": "An anonymous function: fn(x) => expression."
+  },
+  "When": {
+    "prefix": "when",
+    "body": [
+      "when ${1:x > 0}:",
+      "\t${0:show(\"yes\")}"
+    ],
+    "description": "Run a block when a condition is true."
+  },
+  "When / otherwise": {
+    "prefix": "whenotherwise",
+    "body": [
+      "when ${1:x > 0}:",
+      "\t${2:show(\"yes\")}",
+      "otherwise:",
+      "\t${0:show(\"no\")}"
+    ],
+    "description": "A condition with an otherwise branch."
+  },
+  "When / otherwise when / otherwise": {
+    "prefix": "whenchain",
+    "body": [
+      "when ${1:x > 0}:",
+      "\t${2:show(\"positive\")}",
+      "otherwise when ${3:x < 0}:",
+      "\t${4:show(\"negative\")}",
+      "otherwise:",
+      "\t${0:show(\"zero\")}"
+    ],
+    "description": "Several conditions checked in order."
+  },
+  "For from to": {
+    "prefix": "for",
+    "body": [
+      "for ${1:i} from ${2:1} to ${3:10}:",
+      "\t${0:show(i)}"
+    ],
+    "description": "Count from a to b, including b."
+  },
+  "For from to step": {
+    "prefix": "forstep",
+    "body": [
+      "for ${1:t} from ${2:0} to ${3:1} step ${4:0.1}:",
+      "\t${0:show(t)}"
+    ],
+    "description": "Count from a to b in steps."
+  },
+  "For in": {
+    "prefix": "forin",
+    "body": [
+      "for ${1:item} in ${2:items}:",
+      "\t${0:show(item)}"
+    ],
+    "description": "Go through the items of an array (or the keys of an object)."
+  },
+  "Loop while": {
+    "prefix": "loop",
+    "body": [
+      "loop (${1:n < 10}):",
+      "\t${0:n += 1}"
+    ],
+    "description": "Repeat a block while a condition holds."
+  },
+  "Try / catch": {
+    "prefix": "try",
+    "body": [
+      "try:",
+      "\t${1:mem value = int(\"42\")}",
+      "catch ${2:error}:",
+      "\t${0:show(\"Something went wrong:\", error)}"
+    ],
+    "description": "Catch an error."
+  },
+  "Throw": {
+    "prefix": "throw",
+    "body": ["throw ${0:\"Something went wrong.\"}"],
+    "description": "Stop with an error that try/catch can catch."
+  },
+  "Class": {
+    "prefix": "class",
+    "body": [
+      "class ${1:Name}:",
+      "\tfn init(${2:value}):",
+      "\t\tself.${2:value} = ${2:value}",
+      "\tfn ${3:describe}():",
+      "\t\treturn self.${2:value}$0"
+    ],
+    "description": "A class with a constructor (init) and a method. Classes need the VM, the default engine."
+  },
+  "Class with a parent": {
+    "prefix": "classchild",
+    "body": [
+      "class ${1:Child}(${2:Parent}):",
+      "\tfn init(${3:value}):",
+      "\t\tsuper.init(${3:value})",
+      "\t\t${0:self.extra = 0}"
+    ],
+    "description": "A class that inherits from another class."
+  },
+  "New instance": {
+    "prefix": "new",
+    "body": ["mem ${1:thing} = new ${2:Name}(${0:1})"],
+    "description": "Make an instance of a class."
+  },
+  "Import a module": {
+    "prefix": "import",
+    "body": ["import \"${1|math,solve,stats,matrix,plot,eng,genz|}\""],
+    "description": "Load a built-in module."
+  },
+  "Plot a function": {
+    "prefix": "plot",
+    "body": [
+      "import \"plot\"",
+      "plot.graph(fn(x) => ${1:x * x}, ${2:-5}, ${3:5})",
+      "plot.name(\"${4:My chart}\")",
+      "plot.show()"
+    ],
+    "description": "Draw a function and show the chart."
+  },
+  "Plot points": {
+    "prefix": "plotline",
+    "body": [
+      "import \"plot\"",
+      "mem ${1:xs} = [${2:1, 2, 3, 4}]",
+      "mem ${3:ys} = [${4:1, 4, 9, 16}]",
+      "plot.line(${1:xs}, ${3:ys})",
+      "plot.xlabel(\"${5:x}\")",
+      "plot.ylabel(\"${6:y}\")",
+      "plot.show()"
+    ],
+    "description": "Draw a line through points and show the chart."
+  }
+}

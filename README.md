@@ -2,7 +2,7 @@
 
 ![The BranLang IDE: lab data fitted with a straight line and charted](docs/images/ide-light.png)
 
-**Version 0.5.0** (see [CHANGELOG.md](CHANGELOG.md)).
+**Version 0.6.0** (see [CHANGELOG.md](CHANGELOG.md)).
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
@@ -69,6 +69,36 @@ with an example for each. In the IDE, open **📖 Cheat sheet**. It lists every 
 search box, and clicking a function puts it into your code.
 
 ![Dark mode with the cheat sheet open](docs/images/ide-dark-cheatsheet.png)
+
+## 📦 Install
+
+You can use BranLang straight from a checkout (above), or install it with pip to get real commands
+(Python 3.11 or newer; the language itself installs no other packages):
+
+```bash
+pip install .                 # from a checkout of this repository
+pip install ".[ide]"          # the same, plus Flask etc. for the web IDE
+```
+`branlang` is not on PyPI yet; once it is, `pip install branlang` (or `pip install "branlang[ide]"`) will do the same.
+
+**Use a virtual environment or pipx.** BranLang's modules are installed as top-level Python modules with
+generic names (`app`, `common`, `version`, `lexer`, `vm`, `stdlib`, `extensions`, `run_tests`, ...). In a shared
+Python installation they can clash with other packages that use the same names, so install it into a virtual
+environment (`python -m venv .venv`, then activate it) or with `pipx install .`.
+
+The install adds these commands:
+
+| Command | Same as | What it does |
+|---|---|---|
+| `branlang my_program.bl` | `python branlang.py my_program.bl` | Runs a file on the VM; `--ast` uses the AST interpreter, `--dis` prints the bytecode. |
+| `branlang` | `python branlang.py` | Starts the interactive prompt (REPL). |
+| `branlang --version` | `python branlang.py --version` | Prints the BranLang version. |
+| `branpkg list` (and `install`, `info`, `remove`, `new`, `test`) | `python branpkg.py ...` | Manages extensions and `.bl` libraries (see [Extensions and branpkg](#extensions-and-branpkg)). |
+| `branlang-ide` | `python app.py` | Starts the web IDE at http://127.0.0.1:5000. Needs the `[ide]` extra; without it, it says how to install it. It reads `.env` (for `GOOGLE_API_KEY`) from the current folder. |
+
+The bundled extensions (`import "control"`, `import "monitor"`, ...), the IDE's examples menu and the extension
+template for `branpkg new` come with the install. Your own extensions and libraries still go in `~/.branlang`
+(or `$BRANLANG_HOME`). `pip uninstall branlang` removes it again.
 
 ## ✨ Features
 
@@ -249,6 +279,22 @@ bran> square(7)
 *   An expression on its own (or a function call) prints its value, unless it is `null`.
 *   A line ending in `:` starts a block; finish it with an empty line. Open brackets also continue the input.
 *   Errors are reported and the session carries on. Type `exit` (or press Ctrl-D) to quit.
+
+## Editor support
+
+`editors/vscode/` is a Visual Studio Code extension for `.bl` files: syntax highlighting (keywords, comments,
+numbers, strings with their `{...}` expressions, built-in functions and modules), commenting with `Ctrl+/`,
+auto-closing brackets, indentation after a line ending in `:`, and plain-English snippets (`fn`, `when`,
+`for`, `forin`, `loop`, `try`, `class`, `plot`, ...), and it makes VS Code indent `.bl` files with spaces (BranLang
+does not accept tabs). It has no build step and no dependencies. Install it from a `.vsix` file
+(`code --install-extension branlang-0.6.0.vsix`), or copy the folder and reload VS Code:
+
+```bash
+cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.6.0
+```
+
+Both ways are described in [editors/vscode/README.md](editors/vscode/README.md). The grammar's keyword, built-in and module lists are
+generated from the language by `python tools/gen_vscode_grammar.py`, and the tests fail if they fall behind.
 
 ## Error messages
 
@@ -478,6 +524,7 @@ like built-in modules, with `import "name"`. BranLang comes with these (each has
 | `daq` | simulated signals, recording several channels, smoothing, threshold crossings, CSV logs | files |
 | `serial` | serial/USB instruments with SCPI commands; simulated multimeter, power supply and echo | hardware |
 | `modbus` | Modbus TCP and RTU client (registers and coils); a simulated water tank | network, hardware |
+| `plc` | Siemens S7 client (S7comm, port 102): data blocks, merkers, inputs and outputs by address like `DB1.DBD4`, tags; a simulated S7 PLC with a tank | network, hardware |
 | `mqtt` | MQTT 3.1.1 client for IoT brokers: publish, subscribe with wildcards, latest values; a simulated broker with a tank | network |
 | `monitor` | live charts in the web IDE while the program runs, alarm limits, sparkline status text | nothing |
 | `sensor` | a simulated sensor, and the template for writing your own | nothing |
@@ -619,6 +666,11 @@ and fails if any of them stops with an error.
 Bundled extensions are tested the same way: every `extensions/<name>/tests/*.bl` on both engines, and every
 `extensions/<name>/examples/*.bl`; `tests/check_extensions.py` checks the extension loader and `branpkg`, and
 `tests/check_live_run.py` checks the web IDE's live run (streamed output and charts, Stop, safe-mode limits).
+`tests/check_packaging.py` builds a wheel with `pyproject.toml`, installs it into a fresh virtual environment and runs
+the installed `branlang` and `branpkg` commands there (it is skipped, and passes, when setuptools is not installed).
+
+`tests/check_bench.py` runs the benchmark programs in `benchmarks/` at a small size on both engines and
+checks their answers. To time them, run `python tools/bench.py` (results in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
 
 GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
 The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
@@ -633,3 +685,7 @@ The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](d
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the code is built, and the rules that must always hold.
 - [AGENTS.md](AGENTS.md): rules for AI coding assistants. Assistants must read the architecture and roadmap
   before changing anything, and must ask before changing the direction.
+
+## License
+
+BranLang is released under the [MIT license](LICENSE).

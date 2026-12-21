@@ -1,0 +1,67 @@
+// The plc extension on the simulated S7 PLC: inputs, outputs, merkers, data blocks, tags and the simulation.
+import "plc"
+
+mem cpu = plc.connect("sim")
+show(cpu)
+show(cpu.kind, cpu.rack, cpu.slot, cpu.pdu_size, cpu.open)
+
+// DB1 holds the setpoints and the measured values as reals.
+show("high setpoint:", plc.read(cpu, "DB1.DBD0", "real"), "low setpoint:", plc.read(cpu, "DB1.DBD4", "real"))
+show("temperature setpoint:", plc.read(cpu, "DB1.DBD8", "real"))
+show("level:", plc.read(cpu, "DB1.DBD12", "real"), "%, temperature:", plc.read(cpu, "DB1.DBD16", "real"), "C, volume:", plc.read(cpu, "DB1.DBD20", "real"), "L")
+// Inputs: two level switches and two analog inputs (0 to 27648).
+show(plc.read(cpu, "I0.0"), plc.read(cpu, "I0.1", "bool"), plc.read(cpu, "IW64", "int"), plc.read(cpu, "IW66", "int"))
+show("level from the analog input:", round(plc.read(cpu, "IW64", "int") * 100 / 27648, 2))
+// Outputs and merkers are all off at the start.
+show(plc.read(cpu, "QB0"), plc.read(cpu, "MB0", "byte"), plc.read(cpu, "Q0.0"))
+
+// Automatic level control: the PLC opens the inlet valve below 60 % and closes it at 80 %.
+plc.write(cpu, "M0.0", true)
+show("time:", plc.step(cpu))
+show("inlet valve:", plc.read(cpu, "Q0.0"), "level:", plc.read(cpu, "DB1.DBD12", "real"))
+show("time:", plc.step(cpu, 9))
+show("level:", plc.read(cpu, "DB1.DBD12", "real"), "inlet starts:", plc.read(cpu, "DB1.DBW24", "int"))
+show("time:", plc.step(cpu, 0.5), "scan cycles:", plc.read(cpu, "DB1.DBD28", "dint"))
+plc.step(cpu, 20)
+show("level:", plc.read(cpu, "DB1.DBD12", "real"), "inlet valve:", plc.read(cpu, "Q0.0"))
+
+// Tags give names to addresses, and plc.read_tags reads them together.
+mem tags = [plc.tag("level", "DB1.DBD12", "real"), plc.tag("inlet", "Q0.0"), plc.tag("pump", "Q0.1", "bool"), plc.tag("heater", "Q0.2"), plc.tag("lamp", "Q0.3"), plc.tag("temperature", "DB1.DBD16", "real"), plc.tag("cycles", "DB1.DBD28", "dint"), plc.tag("high_sp", "DB1.DBD0", "real"), plc.tag("auto", "M0.0"), plc.tag("drain", "M0.1"), plc.tag("heat", "M0.2")]
+show(tags[0])
+show(plc.read_tags(cpu, tags))
+show(plc.read(cpu, tags[0]))
+
+// Drain and heat: write HMI bits and a setpoint together.
+plc.write_tags(cpu, tags, {"auto": false, "drain": true, "heat": true})
+plc.write(cpu, tags[7], 85)
+plc.step(cpu, 30)
+mem now = plc.read_tags(cpu, tags)
+show("level {now.level} %, pump {now.pump}, heater {now.heater}, temperature {now.temperature} C")
+plc.step(cpu, 40)
+mem now2 = plc.read_tags(cpu, tags)
+show("level {now2.level} %, pump {now2.pump}, alarm lamp {now2.lamp}, low switch {plc.read(cpu, "I0.0")}, low alarm {plc.read(cpu, "DB1.DBX32.1")}")
+
+// Filling by hand to the high level switch.
+plc.write_tags(cpu, tags, {"drain": false, "heat": false})
+plc.write(cpu, "M0.3", true)
+plc.step(cpu, 60)
+show("level:", plc.read(cpu, "DB1.DBD12", "real"), "high switch:", plc.read(cpu, "I0.1"), "inlet:", plc.read(cpu, "Q0.0"), "high alarm:", plc.read(cpu, "DB1.DBX32.0"))
+show("IW64:", plc.read(cpu, "IW64", "int"), "IW66:", plc.read(cpu, "IW66", "int"))
+
+// Raw bytes: DB1 starts with three reals, big-endian: 85.0 (written above), 60.0 and 40.0.
+show(plc.read_bytes(cpu, "DB1.DBB0", 12))
+plc.write_bytes(cpu, "DB2.DBB10", [1, 2, 3, 250])
+show(plc.read_bytes(cpu, "DB2.DBB8", 8))
+// A long read is split into several requests to fit the PDU size.
+mem all = plc.read_bytes(cpu, "MB0", 256)
+show(len(all), all[0])
+
+// Time moves in scan cycles of 0.1 s; other times are rounded to the nearest cycle (halves up).
+mem other = plc.connect("sim")
+show(plc.step(other, 0.25), plc.step(other, 0.35), plc.step(other, 0.04), plc.step(other, 0), plc.read(other, "DB1.DBD28", "dint"))
+plc.close(other)
+
+// Closing.
+plc.close(cpu)
+show(cpu.open)
+plc.disconnect(cpu)

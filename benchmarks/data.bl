@@ -1,0 +1,44 @@
+// Benchmark: arrays and objects: matrix multiplication with nested arrays, and records
+// (objects) read and updated in a loop.
+mem N = 45  // bench-size: tools/bench.py sets this number (quick: 8)
+// quick checksum: 1398 564 4
+
+fn make_matrix(n, seed):
+  mem rows = []
+  for r from 0 to n - 1:
+    mem row = []
+    for c from 0 to n - 1:
+      push(row, (r * seed + c) % 10)
+    push(rows, row)
+  return rows
+
+fn multiply(a, b, n):
+  mem result = []
+  for r from 0 to n - 1:
+    mem row = []
+    for c from 0 to n - 1:
+      mem sum = 0
+      for k from 0 to n - 1:
+        sum += a[r][k] * b[k][c]
+      push(row, sum)
+    push(result, row)
+  return result
+
+mem a = make_matrix(N, 3)
+mem b = make_matrix(N, 7)
+mem m = multiply(a, b, N)
+mem trace = 0
+for i from 0 to N - 1:
+  trace += m[i][i]
+
+mem records = []
+for i from 1 to N * 200:
+  push(records, {"id": i, "value": i % 17, "ok": false})
+mem flagged = 0
+for rec in records:
+  rec.value = rec.value * 2
+  when rec.value > 20:
+    rec["ok"] = true
+    flagged += 1
+
+show("checksum:", trace, flagged, records[len(records) - 1].value)

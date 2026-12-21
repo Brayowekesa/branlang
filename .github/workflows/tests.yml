@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+env:
+  # tests/check_packaging.py must really build and install the package here, never skip
+  BRANLANG_REQUIRE_PACKAGING: "1"
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,7 +21,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        # setuptools and wheel only build the package in tests/check_packaging.py (pip install .)
+        run: pip install -r requirements.txt setuptools wheel
       - name: Version
         run: python branlang.py --version
       - name: Tests on the VM (default engine)

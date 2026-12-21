@@ -1,0 +1,31 @@
+// vm-only: classes are implemented in the bytecode VM.
+// Benchmark: class instances, method calls, fields and operator overloading (__add__).
+mem N = 30000  // bench-size: tools/bench.py sets this number (quick: 300)
+// quick checksum: 0.3 99.710021 802.539
+
+class Vec:
+  fn init(x, y):
+    self.x = x
+    self.y = y
+  fn __add__(other):
+    return new Vec(self.x + other.x, self.y + other.y)
+  fn scale(k):
+    return new Vec(self.x * k, self.y * k)
+  fn dot(other):
+    return self.x * other.x + self.y * other.y
+
+class Particle:
+  fn init(x, y):
+    self.pos = new Vec(x, y)
+    self.vel = new Vec(1, 0.5)
+  fn advance(dt):
+    self.pos = self.pos + self.vel.scale(dt)
+    self.vel = self.vel + new Vec(0, -9.81 * dt)
+
+mem p = new Particle(0, 100)
+mem energy = 0
+for i from 1 to N:
+  p.advance(0.001)
+  energy += p.vel.dot(p.vel)
+
+show("checksum:", round(p.pos.x, 6), round(p.pos.y, 6), round(energy, 3))
