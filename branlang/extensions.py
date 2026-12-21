@@ -475,7 +475,7 @@ def _guard_member(name, member, function, Error):
     """An extension's function, with a Python exception it does not handle (ImportError, KeyError, OSError, ...)
     turned into Error(fixed text), so a program can catch it and nobody sees a Python traceback. The engines
     already turn PYTHON_RUNTIME_ERRORS and RecursionError into BranLang errors, and the CLI, REPL and web IDE
-    report MemoryError, so those pass through. sys.exit() in an extension must not end the program silently."""
+    report MemoryError, so those pass through."""
     def guarded(args):
         try:
             return function(args)
@@ -514,7 +514,7 @@ def load_extension(name, Error, call, is_callable):
         raise  # a BranLang error the extension raised on purpose (ctx.Error), or a safe-mode limit
     except RecursionError:
         raise
-    except Exception as e:
+    except (Exception, SystemExit) as e:  # sys.exit() in an extension must not end the program silently
         raise Error(failed_message(name, e)) from None
     members = {member: _guard_member(name, member, value, Error) if callable(value) else value
                for member, value in members.items()}

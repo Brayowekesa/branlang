@@ -318,6 +318,10 @@ def main():
     same_on_both("a syntax error in extension.py", 'import "syntaxbad"', "",
                  "BranLang Error (line 1): The 'syntaxbad' extension failed to load: its extension.py raised a Python "
                  "SyntaxError. Check the extension with: python branpkg.py test syntaxbad")
+    make_extension(user_dir / "exits", None, "raise SystemExit(3)\n")
+    same_on_both("sys.exit() in extension.py", 'import "exits"', "",
+                 "BranLang Error (line 1): The 'exits' extension failed to load: its extension.py raised a Python "
+                 "SystemExit. Check the extension with: python branpkg.py test exits")
     make_extension(user_dir / "nobuild", None, "x = 1\n")
     same_on_both("no build()", 'import "nobuild"', "",
                  "BranLang Error (line 1): The 'nobuild' extension failed to load: its extension.py has no build(ctx) "

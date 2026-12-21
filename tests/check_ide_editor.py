@@ -56,6 +56,7 @@ SAMPLES = [
                         ("1", "number"), ("_", "variable")]),
     ("mem énergie = 1", [("mem", "keyword"), ("énergie", "variable"), ("=", "operator"), ("1", "number")]),
     ("returned", [("returned", "variable")]),
+    ('"{f(\n"}")}" # d', [('"{f(', "string"), ('"}")}"', "string"), ("# d", "comment")]),
 ]
 # (code, the text that follows the cursor, the indentation of the line Enter starts), with 2 spaces per step.
 INDENTS = [("fn f(x):", "", 2), ("fn f(x): // why", "", 2), ("  when x:", "", 4), ("  show(1)", "", 2),
@@ -63,6 +64,8 @@ INDENTS = [("fn f(x):", "", 2), ("fn f(x): // why", "", 2), ("  when x:", "", 4)
            # after return, break, continue and throw: one block out
            ("fn f(x):\n  return x", "", 0), ("fn f(x):\n  return x\n", "show(1)", 0), ("return", "", 0),
            ("fn f(x):\n  when x:\n    return x", "", 2), ("for i in a:\n    break // done", "", 0),
+           ("fn f(x):\n  throw x", "", 0), ("fn f(x):\n  yeet x", "", 0), ("loop (x):\n  continue", "", 0),
+           ("fn f(x):\n  when x:\n    when x:\n      show(1)\nshow(2)", "", 0),
            ("fn f(x):\n  returned = x", "", 2), ("fn f(x):\n  return x\nshow(f(1))", "", 0),
            ("fn f(x):\n  when x:\n    show(x)\n  show(1)", "", 2),
            # inside brackets that are still open, and their closing bracket
@@ -71,12 +74,13 @@ INDENTS = [("fn f(x):", "", 2), ("fn f(x): // why", "", 2), ("  when x:", "", 4)
            ("fn f(x):\n  return {", "", 4), ("fn f(x):\n  return {\n  }", "", 0),
            # in a string that goes on: left to the editor (Pass)
            ('  mem s = "two', "", "pass")]
-# (lines, cursor line, cursor column, the lines after Enter, or None: the editor's own Enter)
+# (lines, cursor line, cursor column, the lines after Enter, or None: the editor's own Enter). The cursor must
+# stay in front of the code, one line further down.
 ENTERS = [(["fn f(r):", "  return r", "show(f(2))"], 2, 0, ["fn f(r):", "  return r", "", "show(f(2))"]),
           (["fn f(r):", "  show(r)", "show(f(2))"], 2, 0, ["fn f(r):", "  show(r)", "", "show(f(2))"]),
-          (["when x:", "    show(1)"], 1, 0, ["when x:", "", "    show(1)"]),
-          (["when x:", "    show(1)"], 1, 2, ["when x:", "", "    show(1)"]),
-          (["when x:", "    show(1)"], 1, 4, ["when x:", "", "    show(1)"]),
+          (["when x:", "    show(1)"], 1, 0, ["when x:", "    ", "    show(1)"]),
+          (["when x:", "    show(1)"], 1, 2, ["when x:", "    ", "    show(1)"]),
+          (["when x:", "    show(1)"], 1, 4, ["when x:", "    ", "    show(1)"]),
           (["when x:", "    show(1)"], 1, 11, None), (["when x:", "    "], 1, 4, None), (["show(1) "], 0, 5, None)]
 
 # The few parts of CodeMirror's StringStream that the mode uses.
@@ -117,17 +121,24 @@ const read = ([code, after]) => {
   }
   return { pieces, indent: mode.indent(state, after) };
 };
-const enter = ([lines, line, ch]) => {
+const enter = ([lines, line, ch], cursors = 1, selected = false) => {
   lines = lines.slice();
   const cursor = { line, ch };
+  let moved = null;
   const result = branlangEnter('pass')({
-    listSelections: () => [{ head: cursor, anchor: cursor }], somethingSelected: () => false, getLine: (n) => lines[n],
+    listSelections: () => Array(cursors).fill({ head: cursor, anchor: cursor }), somethingSelected: () => selected,
+    setCursor: (to) => { moved = to; }, getLine: (n) => lines[n],
     replaceRange: (text, at) => lines.splice(at.line, 1, ...(lines[at.line].slice(0, at.ch) + text + lines[at.line].slice(at.ch)).split('\n')),
   });
-  return result === 'pass' ? null : lines;
+  if (result === 'pass') return null;
+  const code = lines[line + 1];
+  if (!moved || moved.line !== line + 1 || code.slice(0, moved.ch).trim() || code[moved.ch] === ' ') return 'cursor ' + JSON.stringify(moved);
+  return lines;
 };
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-process.stdout.write(JSON.stringify({ read: input.read.map(read), enter: input.enter.map(enter) }));
+process.stdout.write(JSON.stringify({ read: input.read.map(read), enter: input.enter.map((c) => enter(c)),
+  others: [enter(input.enter[0], 2), enter(input.enter[0], 1, true)],
+  electric: ['  }', ']', ' )', '}x', 'a}'].map((text) => mode.electricInput.test(text)) }));
 """
 
 
@@ -158,6 +169,7 @@ page = app.test_client().get("/").get_data(as_text=True)
 script = re.search(r"// editor-mode:start\n(.*?)// editor-mode:end", page, re.S)
 words = re.search(r"const BRANLANG_WORDS = (\{.*?\});", page)
 check(script and words, "the page has no editor-mode:start ... editor-mode:end part with BRANLANG_WORDS")
+check("Enter: branlangEnter(CodeMirror.Pass)," in page and '"Shift-Tab": "indentLess"' in page, "the editor's keys")
 check('mode: "branlang"' in page and "mode/python" not in page, "the editor does not use the branlang mode")
 if script and words:
     listed = json.loads(words.group(1))
@@ -185,6 +197,8 @@ if node and script:
     if result.returncode == 0:
         everything = json.loads(result.stdout)
         answers = everything["read"]
+        check(everything["others"] == [None, None], "Enter with several cursors or a selection is the editor's own")
+        check(everything["electric"] == [True, True, True, False, False], "a closing bracket typed first on a line")
         for (lines, line, ch, expected), got in zip(ENTERS, everything["enter"]):
             check(got == expected, f"Enter in {lines} at line {line}, column {ch} gives {got}, expected {expected}")
         for (code, expected), answer in zip(SAMPLES, answers):

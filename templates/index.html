@@ -243,14 +243,16 @@ plot.show()
                 lineComment: '//',
             };
         };
-        // Enter in front of a line's code only adds an empty line above it. Indentation is meaning in BranLang, so
-        // the code itself must not move into (or out of) a block.
+        // Enter in front of a line's code only adds a line above it, with the same indentation. Indentation is meaning
+        // in BranLang, so the code itself must not move into (or out of) a block.
         const branlangEnter = (Pass) => (cm) => {
             const ranges = cm.listSelections();
             const { line, ch } = ranges[0].head;
             const text = cm.getLine(line);
             if (ranges.length > 1 || cm.somethingSelected() || text.slice(0, ch).trim() || !text.slice(ch).trim()) return Pass;
-            cm.replaceRange('\n', { line, ch: 0 }, undefined, '+input');
+            const indentation = text.match(/^\s*/)[0];
+            cm.replaceRange(indentation + '\n', { line, ch: 0 }, undefined, '+input');
+            cm.setCursor({ line: line + 1, ch: indentation.length });
         };
         // editor-mode:end
         CodeMirror.defineMode('branlang', (config) => branlangMode(BRANLANG_WORDS, config.indentUnit, CodeMirror.Pass));
@@ -648,6 +650,7 @@ plot.show()
 
         editor.setOption("extraKeys", {
             Enter: branlangEnter(CodeMirror.Pass),
+            "Shift-Tab": "indentLess",  // CodeMirror's own Shift-Tab re-indents, which can move code into a block
             "Ctrl-Enter": () => runCode(),
             "Cmd-Enter": () => runCode(),
             Tab: function(cm) {
