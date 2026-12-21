@@ -30,7 +30,7 @@ for name in prices:
     prices[name + "_pack"] = prices[name] * 10
 show(prices)
 
-show("--- deep recursion: 998 calls work, 999 stop with a catchable error ---")
+show("--- deep recursion: depth(998) is 999 calls and works, one more stops with a catchable error ---")
 fn depth(n):
     when n == 0:
         return 0
@@ -69,3 +69,12 @@ try:
     n.size = 3
 catch e:
     show(e)
+
+show("--- an array nested too deeply to show ---")
+mem deep = []
+for i from 1 to 1500:
+    deep = [deep]
+try:
+    show(deep)
+catch e:
+    show("caught:", e)

@@ -38,18 +38,18 @@ class BranFunction(Callable):
         env = Environment(enclosing=self.closure)
         if len(self.declaration.params) != len(arguments): raise InterpreterError(f"Expected {len(self.declaration.params)} arguments but got {len(arguments)}.")
         # The VM's frame limit, counted the same way (the main program is the first frame).
-        if interpreter._depth + 1 >= MAX_FRAMES: raise InterpreterError(RECURSION_MESSAGE)
+        if interpreter._calls[0] + 1 >= MAX_FRAMES: raise InterpreterError(RECURSION_MESSAGE)
         for param, arg_val in zip(self.declaration.params, arguments):
             env.define(param.name, arg_val)
         if interpreter._limits is not None: interpreter._limits.tick()  # safe mode: time limit
-        interpreter._depth += 1
+        interpreter._depth += 1; interpreter._calls[0] += 1
         try:
             interpreter.execute_block(self.declaration.body, env)
         except ReturnValue as ret: return ret.value
         except RecursionError:  # same error as the VM's frame limit, so try/catch can handle it
             raise InterpreterError(RECURSION_MESSAGE) from None
         finally:
-            interpreter._depth -= 1
+            interpreter._depth -= 1; interpreter._calls[0] -= 1
         return None
     def __repr__(self): return f"<fn {self.declaration.name_node.name}>"
 class BuiltInFunction(Callable):
@@ -72,7 +72,8 @@ class Interpreter:
         self._stdin_lines = stdin_text.splitlines() if stdin_text is not None else []
         self._stdin_index = 0
         self._limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
-        self._depth = 0  # BranLang function calls running now
+        self._depth = 0  # BranLang function calls running now on this interpreter (for `return`)
+        self._calls = [0]  # the same, shared with the interpreters of imported files (for MAX_FRAMES)
         self._define_builtins()
     def _define_builtins(self):
         call = lambda fn, args: fn.__call__(self, args)  # hook for map/filter/reduce and stdlib modules
@@ -94,6 +95,9 @@ class Interpreter:
                     raise note_location(e, getattr(statement, 'line', None), getattr(statement, 'file', None))
                 except PYTHON_RUNTIME_ERRORS as e:
                     raise note_location(InterpreterError(from_python_error(e)), getattr(statement, 'line', None),
+                                        getattr(statement, 'file', None)) from None
+                except RecursionError:  # e.g. showing a too deeply nested array: catchable, as on the VM
+                    raise note_location(InterpreterError(RECURSION_MESSAGE), getattr(statement, 'line', None),
                                         getattr(statement, 'file', None)) from None
         finally: self.globals = previous_env
         return last_value
@@ -276,6 +280,7 @@ class Interpreter:
             except FileNotFoundError: raise InterpreterError(f"Module not found: '{filename}'")
             
             module_interpreter = Interpreter()
+            module_interpreter._calls = self._calls  # calls through the module (e.g. its map) count too
             # Use the same stdin context for the module
             module_interpreter._stdin_lines = self._stdin_lines
             module_interpreter._stdin_index = self._stdin_index

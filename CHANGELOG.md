@@ -48,9 +48,11 @@ against a small MQTT broker started on this computer).
   message, which changes between Python versions; they now give fixed text.
 - **Objects in loops:** adding keys to an object inside `for key in obj` crashed both engines with a Python
   traceback. The loop now goes through the keys the object had when it started.
-- **Recursion depth:** the AST interpreter stopped at about 140 calls deep and the VM at 999. Both now allow 998
-  calls running inside each other and give the same catchable error at the next one. Recursion through `map`,
-  `filter` or `reduce` on the VM used to stop at about 250 calls with an error `try`/`catch` couldn't catch.
+- **Recursion depth:** the AST interpreter stopped at about 140 calls deep. Both engines now allow 999 calls
+  running inside each other, as the VM did, and give the same catchable error at the next one (code nested many
+  blocks deep can stop a little earlier on the AST interpreter). Recursion through `map`, `filter` or `reduce` on
+  the VM used to stop at about 250 calls with an error `try`/`catch` couldn't catch. Showing an array nested more
+  than 1,000 levels deep is now the same catchable error on every Python version.
 - **`break` and `continue` outside a loop:** the AST interpreter crashed with a Python traceback at the top
   level, and in a function it silently left the loop of the code that called the function, where the VM
   refused to run. Both are now an error before the program starts, with the right line number (a word that

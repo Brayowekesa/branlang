@@ -227,8 +227,11 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
     So a worker that misbehaves still cannot fill the server's memory.
   - **Recursion**: both engines report "Maximum recursion depth exceeded." as a catchable error with a line number
     at the same depth: `common.MAX_FRAMES` calls, counting the main program (the VM's frame limit; the AST
-    interpreter counts its calls the same way). `common.allow_deep_recursion()` raises Python's own recursion
-    limit so it never stops a program first; a `RecursionError` that still happens becomes the same error.
+    interpreter counts its calls the same way, shared with the interpreters of imported files).
+    `common.allow_deep_recursion()` raises Python's own recursion limit (less on Python 3.11, where that limit
+    also guards C code that could overflow a thread's stack) so it doesn't stop ordinary code first; a
+    `RecursionError` that still happens (code nested many blocks deep on the AST interpreter, an array nested
+    more than `common.MAX_TEXT_DEPTH` levels) becomes the same catchable error on both engines.
   - `ask()` has no keyboard on the server: it gets empty input and raises "No more input available.".
 - What safe mode is **not**: an operating-system jail. The worker runs as the same OS user as the server, and is
   limited by BranLang having no way to reach files, the network or Python internals from a program. Any new

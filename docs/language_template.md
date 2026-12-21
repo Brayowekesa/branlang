@@ -631,7 +631,7 @@ Hi, Bran
 null
 ```
 
-Functions can call themselves (recursion). Up to 998 calls can be running inside each other; one more
+Functions can call themselves (recursion). Up to 999 calls can be running inside each other; one more
 stops with "Maximum recursion depth exceeded.", which `try`/`catch` can catch.
 
 ```branlang
