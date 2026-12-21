@@ -707,7 +707,8 @@ class VM:
                 raise VMError(f"Module not found: '{filename}'")
             try:
                 script = Compiler().compile(Parser(Lexer(source).get_tokens(), file=filename).parse())
-                module_vm = VM(script, input_state=self.input, module_cache=self.module_cache)
+                # Its own cache, as in the AST interpreter: a file that two files import runs once for each.
+                module_vm = VM(script, input_state=self.input)
                 module_vm.run()
             except BranError as e:
                 raise note_location(e, file=filename)

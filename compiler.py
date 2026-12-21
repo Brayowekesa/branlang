@@ -3,7 +3,7 @@ from parser_ast import *
 from lexer import TokenType
 from common import CompileError, note_location
 from bytecode import Op, ObjFunction, ASK_KINDS, UNSET, DynamicName
-from stdlib import looks_like_module_name
+from stdlib import looks_like_module_name, is_module
 
 BINARY_OPS = {
     TokenType.PLUS: Op.ADD, TokenType.MINUS: Op.SUB, TokenType.MUL: Op.MUL,
@@ -36,7 +36,7 @@ def declared_name(stmt):
     """The name a statement declares in its block, or None."""
     if isinstance(stmt, (VarDecl, ConstDecl, FnDef, ClassDef)):
         return stmt.name_node.name
-    if isinstance(stmt, ImportNode) and looks_like_module_name(stmt.filename):
+    if isinstance(stmt, ImportNode) and looks_like_module_name(stmt.filename) and is_module(stmt.filename):
         return stmt.filename  # inside a block, `import "math"` declares a local constant `math`
     return None
 
@@ -52,16 +52,14 @@ def _ast_children(node):
 
 
 def names_used_in_functions(node, cache, inside=False):
-    """Names read or assigned inside the functions (fn, lambdas, methods) nested in node, in order."""
+    """Names read or assigned inside the functions (fn, lambdas, methods) nested in node."""
     key = (id(node), inside)
     if key in cache:
         return cache[key]
     inside = inside or isinstance(node, (FnDef, Lambda, ClassDef))
-    names = [node.name] if inside and isinstance(node, VarAccess) else []
+    names = {node.name} if inside and isinstance(node, VarAccess) else set()
     for child in _ast_children(node):
-        for name in names_used_in_functions(child, cache, inside):
-            if name not in names:
-                names.append(name)
+        names |= names_used_in_functions(child, cache, inside)
     cache[key] = names
     return names
 
@@ -224,7 +222,7 @@ class Compiler:
         seen = set()
         hoisted = []
         for stmt, own in zip(statements, declared_here):
-            for name in names_used_in_functions(stmt, self.name_cache):
+            for name in sorted(names_used_in_functions(stmt, self.name_cache) & later):
                 if (name in later and name not in seen and name not in hoisted
                         and not (name == own and isinstance(stmt, (FnDef, ClassDef)))  # declared before its body
                         and self.find_in_current_scope(name) == -1):

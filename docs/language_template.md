@@ -1044,8 +1044,9 @@ extensions is explained in [EXTENSIONS.md](EXTENSIONS.md); the bundled ones are 
 `import "file.bl"` runs another BranLang file and makes its variables, constants and functions available.
 The file's functions keep using the file's own variables; your program gets a copy of each one.
 The path is relative to the folder you run BranLang from; if the file is not there, BranLang also looks in
-`~/.branlang/libs` (where `python branpkg.py install file.bl` puts libraries). A file is only run once,
-however many times it is imported. For example, with this file saved as `shapes.bl`:
+`~/.branlang/libs` (where `python branpkg.py install file.bl` puts libraries). A program runs a file only
+once, however many times it imports it; a file that another imported file also imports runs again there,
+with its own variables. For example, with this file saved as `shapes.bl`:
 
 <!-- check: file shapes.bl -->
 ```branlang

@@ -16,6 +16,7 @@ outside: 5
 counter 1
 counter 2
 copy imported here: 0
+scope_user.bl ran its own copy, and its names replace ours: counter 1 counter 2
 --- import inside a function makes a local constant ---
 9.0
 Undefined variable 'math'.

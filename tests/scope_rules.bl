@@ -67,6 +67,8 @@ fn label():
 show(bump())
 show(bump())
 show("copy imported here:", count)
+import "tests/modules/scope_user.bl"
+show("scope_user.bl ran its own copy, and its names replace ours:", bump_here(), bump())
 
 show("--- import inside a function makes a local constant ---")
 fn root_of(n):
