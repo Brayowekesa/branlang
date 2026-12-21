@@ -4,6 +4,13 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
+**Fixes for extensions and the web IDE.** Programs that import the same extension at the same moment (several runs
+in the web IDE's full mode) no longer sometimes fail with "has no build(ctx) function". When an extension's code
+raises a Python error while a program runs (a missing package, a `KeyError`, ...), the program gets a BranLang error
+with a line number that `try`/`catch` can catch, never a Python traceback, on both engines. The web IDE's editor now
+colours BranLang as BranLang instead of Python: `//` comments are comments, and `mem`, `fn`, `when`, `show` and every
+other keyword and built-in function have their colours. The word lists come from the lexer and `natives.py`.
+
 **Ready for PyPI: one `branlang` package.** BranLang's Python code is now one package, `branlang/`
 (`branlang/vm.py`, `branlang/stdlib/`, ...), instead of 18 top-level modules with generic names (`app`, `common`,
 `vm`, `stdlib`, ...) that could clash with other packages. The wheel installs only `branlang` (the bundled

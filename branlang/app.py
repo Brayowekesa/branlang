@@ -353,9 +353,19 @@ def request_too_large(_error):
                                           f"(up to {MAX_REQUEST_BYTES:,} bytes)."}), 413
 
 
+def editor_words():
+    """The words the page's editor colours, from the language itself, so the two cannot drift apart."""
+    from .lexer import KEYWORDS
+    from .natives import make_builtins
+    atoms = {"true", "false", "null"}
+    return {"keywords": sorted(set(KEYWORDS) - atoms), "atoms": sorted(atoms),
+            "builtins": sorted(make_builtins(Exception, lambda f, a: None, lambda v: False))}
+
+
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return render_template('index.html', editor_words=editor_words())
+
 
 @app.route('/run', methods=['POST'])
 def run_code():

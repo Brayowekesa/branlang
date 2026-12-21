@@ -133,6 +133,10 @@ def build(ctx):
 - If importing or building fails with a Python error, the user sees
   `The 'my_device' extension failed to load: its extension.py raised a Python KeyError. ...`
   Run `python branpkg.py test my_device` to find the problem.
+- If a member raises a Python error that BranLang has no words for (an `ImportError`, `KeyError`, `OSError`, ...)
+  while the program runs, the user sees `my_device.read() failed: the code of the 'my_device' extension raised a
+  Python KeyError. ...` with the line number, and `try`/`catch` can catch it. Catch such errors yourself and raise
+  `ctx.Error` with a message that says what to do.
 
 Both engines (the VM and the AST interpreter) load the extension the same way, so an extension works in both
 without doing anything special.

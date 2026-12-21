@@ -26,9 +26,10 @@ import json
 import os
 import re
 import sys
+import threading
 from pathlib import Path
 
-from .common import BranError
+from .common import BranError, PYTHON_RUNTIME_ERRORS
 
 PACKAGE_DIR = Path(__file__).resolve().parent   # the branlang/ package
 ROOT = PACKAGE_DIR.parent                       # the top of a checkout (site-packages when installed)
@@ -414,8 +415,19 @@ def _allow_old_names(module):
 
 
 # ---- loading ----------------------------------------------------------------
+# The web IDE's full mode runs programs in threads, which can import the same extension at the same moment.
+# The lock makes the others wait until extension.py has run to its end, so none of them sees a half-loaded
+# module. (Reentrant, so code in extension.py may itself load an extension.)
+_import_lock = threading.RLock()
+
+
 def _import_entry(info):
-    """Import <folder>/extension.py under a module name no other extension uses."""
+    """Import <folder>/extension.py (once) under a module name no other extension uses."""
+    with _import_lock:
+        return _import_entry_locked(info)
+
+
+def _import_entry_locked(info):
     folder = Path(info["path"])
     entry = folder / ENTRY
     module_name = f"branlang_ext_{info['name']}"
@@ -443,6 +455,26 @@ def _import_entry(info):
 def failed_message(name, error):
     return (f"The '{name}' extension failed to load: its {ENTRY} raised a Python "
             f"{type(error).__name__}. Check the extension with: {BRANPKG} test {name}")
+
+
+def member_failed_message(name, member, error):
+    return (f"{name}.{member}() failed: the code of the '{name}' extension raised a Python "
+            f"{type(error).__name__}. Check the extension with: {BRANPKG} test {name}")
+
+
+def _guard_member(name, member, function, Error):
+    """An extension's function, with a Python exception it does not handle (ImportError, KeyError, OSError, ...)
+    turned into Error(fixed text), so a program can catch it and nobody sees a Python traceback. The engines
+    already turn PYTHON_RUNTIME_ERRORS and RecursionError into BranLang errors, and the sandbox reports
+    MemoryError itself, so those pass through."""
+    def guarded(args):
+        try:
+            return function(args)
+        except (Error, BranError, RecursionError, MemoryError, *PYTHON_RUNTIME_ERRORS):
+            raise
+        except Exception as e:
+            raise Error(member_failed_message(name, member, e)) from None
+    return guarded
 
 
 def load_extension(name, Error, call, is_callable):
@@ -475,7 +507,8 @@ def load_extension(name, Error, call, is_callable):
         raise
     except Exception as e:
         raise Error(failed_message(name, e)) from None
-    members = dict(members)
+    members = {member: _guard_member(name, member, value, Error) if callable(value) else value
+               for member, value in members.items()}
     for alias, original in info["aliases"].items():
         if original not in members:
             raise Error(f"The '{name}' extension failed to load: its alias '{alias}' points to "

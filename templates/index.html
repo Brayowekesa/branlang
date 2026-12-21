@@ -46,6 +46,7 @@
         #example-about { margin: 0 0 10px; font-size: 13px; color: var(--muted-color); }
         #example-about:empty { display: none; }
         .editor-pane .CodeMirror { flex: 1; min-height: 240px; height: auto; border: 1px solid var(--border-color); border-radius: 6px; }
+        .cm-s-material-darker span.cm-comment { color: #8b949e; }  /* the theme's grey is too dim to read */
         .editor-hint { margin-top: 8px; font-size: 12px; color: var(--muted-color); }
         kbd { font-family: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid var(--border-color); border-bottom-width: 2px; border-radius: 4px; background: var(--secondary-bg-color); }
         .io-box { display: flex; flex-direction: column; }
@@ -104,7 +105,6 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/material-darker.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/python/python.min.js"></script>
 </head>
 <body>
     <header class="header">
@@ -159,7 +159,68 @@ plot.show()
         <div id="ref-list"><div class="ref-empty">Opening the cheat sheet…</div></div>
     </aside>
     <script>
-        var editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), { lineNumbers: true, mode: "python", theme: "material-darker", indentUnit: 2 });
+        // ---- BranLang's colours in the editor. The words come from the lexer and natives.py (app.index), and the
+        // rules follow branlang/lexer.py. tests/check_ide_editor.py runs the part between the two markers.
+        // editor-mode:start
+        const BRANLANG_WORDS = {{ editor_words | tojson }};
+        const branlangMode = (words, indentUnit, Pass) => {
+            const keywords = new Set(words.keywords), atoms = new Set(words.atoms), builtins = new Set(words.builtins);
+            // A string may run over several lines and hold {expressions} with strings of their own:
+            // state.string is null outside a string, else { depth: open braces, inner: in a string inside {...} }.
+            const readString = (stream, state) => {
+                const s = state.string;
+                while (!stream.eol()) {
+                    const c = stream.next();
+                    if (c === '\\' && (s.depth === 0 || s.inner)) stream.next();
+                    else if (c === '"') {
+                        if (s.depth === 0) { state.string = null; break; }
+                        s.inner = !s.inner;
+                    }
+                    else if (c === '{' && !s.inner) s.depth++;
+                    else if (c === '}' && !s.inner && s.depth > 0) s.depth--;
+                }
+                return 'string';
+            };
+            const readCode = (stream, state) => {
+                const lineStart = stream.sol();
+                if (stream.eatSpace()) return null;
+                if (stream.match('//') || stream.match('#')) { stream.skipToEnd(); return 'comment'; }
+                if (lineStart || stream.column() === stream.indentation()) state.indent = stream.indentation();
+                const previous = state.previous;
+                state.previous = null;
+                state.opensBlock = false;
+                if (stream.match(/^(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d+)?/)) return 'number';
+                const word = stream.match(/^[\p{L}_][\p{L}\p{N}_]*/u);
+                if (word) {
+                    if (previous === '.') return 'property';  // a member name, even if it is a keyword: plot.show()
+                    state.previous = word[0];
+                    if (atoms.has(word[0])) return 'atom';
+                    if (keywords.has(word[0])) return 'keyword';
+                    if (previous === 'fn' || previous === 'class') return 'def';
+                    return builtins.has(word[0]) ? 'builtin' : 'variable';
+                }
+                const c = stream.next();
+                if (c === '"') { state.string = { depth: 0, inner: false }; return readString(stream, state); }
+                if (c === '.') state.previous = '.';
+                if (c === ':') state.opensBlock = true;
+                if (c === '>' && lineStart) return 'keyword';  // > value: short for show(value)
+                return '+-*/%<>=!&|?'.includes(c) ? 'operator' : null;
+            };
+            return {
+                startState: () => ({ string: null, previous: null, indent: 0, opensBlock: false }),
+                copyState: (state) => ({ ...state, string: state.string && { ...state.string } }),
+                token: (stream, state) => {
+                    if (stream.sol() && !state.string) state.previous = null;
+                    return state.string ? readString(stream, state) : readCode(stream, state);
+                },
+                // Enter keeps the indentation of the last line of code, one step deeper after a ':'.
+                indent: (state) => state.string ? Pass : state.indent + (state.opensBlock ? indentUnit : 0),
+                lineComment: '//',
+            };
+        };
+        // editor-mode:end
+        CodeMirror.defineMode('branlang', (config) => branlangMode(BRANLANG_WORDS, config.indentUnit, CodeMirror.Pass));
+        var editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), { lineNumbers: true, mode: "branlang", theme: "material-darker", indentUnit: 2 });
         const runButton = document.getElementById('run-button');
         const outputElement = document.getElementById('output');
         const plotsElement = document.getElementById('plots');
