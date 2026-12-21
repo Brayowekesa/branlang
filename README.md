@@ -1,8 +1,8 @@
 # BranLang™ 🚀
 
-![The BranLang IDE: lab data fitted with a straight line and charted](docs/images/ide-light.png)
+![The BranLang IDE: lab data fitted with a straight line and charted](https://raw.githubusercontent.com/Brayowekesa/branlang/master/docs/images/ide-light.png)
 
-**Version 0.6.0** (see [CHANGELOG.md](CHANGELOG.md)).
+**Version 0.6.0** (see [CHANGELOG.md](https://github.com/Brayowekesa/branlang/blob/master/CHANGELOG.md)).
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
@@ -54,7 +54,7 @@ plot.graph(fn(x) => math.cos(x), 0, 2 * math.pi, "cos")
 plot.name("Waves")
 plot.show()      // in the IDE: drawn under the output. In the terminal: saved as plot1.svg
 ```
-<img src="docs/images/waves.svg" alt="Sine and cosine chart" width="480">
+<img src="https://raw.githubusercontent.com/Brayowekesa/branlang/master/docs/images/waves.svg" alt="Sine and cosine chart" width="480">
 
 Optional Gen Z mode:
 ```
@@ -64,11 +64,11 @@ vibecheck(speed < 200, "way too fast fr")    // throws the message if the check 
 yeet "something broke"                        // yeet = throw
 ```
 
-**3. Stuck?** The [language reference](docs/LANGUAGE.md) describes every statement, operator and built-in,
+**3. Stuck?** The [language reference](https://github.com/Brayowekesa/branlang/blob/master/docs/LANGUAGE.md) describes every statement, operator and built-in,
 with an example for each. In the IDE, open **📖 Cheat sheet**. It lists every function in plain English, has a
 search box, and clicking a function puts it into your code.
 
-![Dark mode with the cheat sheet open](docs/images/ide-dark-cheatsheet.png)
+![Dark mode with the cheat sheet open](https://raw.githubusercontent.com/Brayowekesa/branlang/master/docs/images/ide-dark-cheatsheet.png)
 
 ## 📦 Install
 
@@ -76,11 +76,12 @@ You can use BranLang straight from a checkout (above), or install it with pip to
 (Python 3.11 or newer; the language itself installs no other packages):
 
 ```bash
-pip install branlang          # from PyPI, once it is published there
+pip install branlang          # from PyPI
 pip install "branlang[ide]"   # the same, plus Flask etc. for the web IDE
 pip install .                 # from a checkout of this repository (or ".[ide]")
 ```
-BranLang is not on PyPI yet: until the first release is published there, install it from a checkout.
+If `pip install branlang` says it cannot find a version, BranLang has not been published on PyPI yet:
+install it from a checkout instead.
 
 Everything is installed as one Python package, `branlang`, so it does not clash with other packages; a virtual
 environment (`python -m venv .venv`) or `pipx install branlang` still keeps it tidy. Besides the commands below,
@@ -94,7 +95,7 @@ The install adds these commands:
 | `branlang my_program.bl` (or `python -m branlang my_program.bl`) | `python branlang.py my_program.bl` | Runs a file on the VM; `--ast` uses the AST interpreter, `--dis` prints the bytecode. |
 | `branlang` | `python branlang.py` | Starts the interactive prompt (REPL). |
 | `branlang --version` | `python branlang.py --version` | Prints the BranLang version. |
-| `branpkg list` (and `install`, `info`, `remove`, `new`, `test`) | `python branpkg.py ...` | Manages extensions and `.bl` libraries (see [Extensions and branpkg](#extensions-and-branpkg)). |
+| `branpkg list` (and `install`, `info`, `remove`, `new`, `test`) | `python branpkg.py ...` | Manages extensions and `.bl` libraries (see [Extensions and branpkg](https://github.com/Brayowekesa/branlang/blob/master/README.md#extensions-and-branpkg)). |
 | `branlang-ide` | `python app.py` | Starts the web IDE at http://127.0.0.1:5000. Needs the `[ide]` extra; without it, it says how to install it. It reads `.env` (for `GOOGLE_API_KEY`) from the current folder. |
 
 The bundled extensions (`import "control"`, `import "monitor"`, ...), the IDE's examples menu and the extension
@@ -120,16 +121,16 @@ BranLang is a fully-featured scripting language that supports:
     *   `for item in my_list` for easy iteration over arrays.
 *   **First-Class Functions:** Define functions with `fn`, accept parameters, and `return` values.
 *   **Closures:** Nested functions capture and update variables from the scope they were defined in.
-*   **Errors:** `try`/`catch` and `throw` with any value (see [Errors](#errors-try-catch-and-throw)).
+*   **Errors:** `try`/`catch` and `throw` with any value (see [Errors](https://github.com/Brayowekesa/branlang/blob/master/README.md#errors-try-catch-and-throw)).
 *   **Classes:** `class`, `new`, `self`, inheritance with `super`, private `_properties` and operator overloading (see below).
 *   **Strings:** escape sequences (`\n`, `\t`, `\"`, `\\`) and interpolation: `"Hello {name}, next year you'll be {age + 1}"`.
 *   **Logic:** `not` (or `!`), `&&`, `||` and `??`: `when not done && tries < 3:`. Values print the BranLang way: `true`, `false`, `null`.
 *   **Compound assignment:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=` on variables, object properties and array items.
-*   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](#built-in-functions)).
-*   **Plotting:** line, scatter, bar and function charts as SVG with `import "plot"` (see [Plotting](#plotting)).
-*   **Math and engineering modules:** `math` (with complex numbers), `solve`, `stats` and `matrix` (see [Math and engineering](#math-and-engineering)).
-*   **Engineering helpers:** constants, circuits, decibels and unit conversion with `import "eng"` (see [Engineering helpers](#engineering-helpers-eng)).
-*   **Extensions:** more modules with `import "name"`, managed with `python branpkg.py` (see [Extensions and branpkg](#extensions-and-branpkg)).
+*   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](https://github.com/Brayowekesa/branlang/blob/master/README.md#built-in-functions)).
+*   **Plotting:** line, scatter, bar and function charts as SVG with `import "plot"` (see [Plotting](https://github.com/Brayowekesa/branlang/blob/master/README.md#plotting)).
+*   **Math and engineering modules:** `math` (with complex numbers), `solve`, `stats` and `matrix` (see [Math and engineering](https://github.com/Brayowekesa/branlang/blob/master/README.md#math-and-engineering)).
+*   **Engineering helpers:** constants, circuits, decibels and unit conversion with `import "eng"` (see [Engineering helpers](https://github.com/Brayowekesa/branlang/blob/master/README.md#engineering-helpers-eng)).
+*   **Extensions:** more modules with `import "name"`, managed with `python branpkg.py` (see [Extensions and branpkg](https://github.com/Brayowekesa/branlang/blob/master/README.md#extensions-and-branpkg)).
 *   **AI-Augmented Web IDE:**
     *   A beautiful web-based editor with syntax highlighting.
     *   A menu of ready-to-run examples, a searchable cheat sheet, and charts you can download as SVG or PNG.
@@ -188,7 +189,7 @@ or 100,000 characters of output (the rest is cut off with a note). Plots are sho
 sets the port. The Flask debugger is off unless `FLASK_DEBUG=1`, and never runs on an address other than localhost.
 Safe mode also limits how many programs run at once and how many runs one visitor can start per minute,
 and turns AI autocomplete off (it would spend your Gemini quota) unless `BRANLANG_AUTOCOMPLETE=1`.
-To host the IDE for other people, follow [DEPLOY.md](DEPLOY.md): a ready Docker image runs it in safe mode as a
+To host the IDE for other people, follow [DEPLOY.md](https://github.com/Brayowekesa/branlang/blob/master/DEPLOY.md): a ready Docker image runs it in safe mode as a
 user with no rights.
 
 On your own computer (full mode) the IDE answers only its own page at `http://127.0.0.1:5000` or
@@ -294,7 +295,7 @@ does not accept tabs). It has no build step and no dependencies. Install it from
 cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.6.0
 ```
 
-Both ways are described in [editors/vscode/README.md](editors/vscode/README.md). The grammar's keyword, built-in and module lists are
+Both ways are described in [editors/vscode/README.md](https://github.com/Brayowekesa/branlang/blob/master/editors/vscode/README.md). The grammar's keyword, built-in and module lists are
 generated from the language by `python tools/gen_vscode_grammar.py`, and the tests fail if they fall behind.
 
 ## Error messages
@@ -567,7 +568,7 @@ python branpkg.py remove my_device
 ```
 
 An extension that uses files, the network or hardware says so in its manifest, and is turned off in the web
-playground's safe mode. How to write, test and install one: [docs/EXTENSIONS.md](docs/EXTENSIONS.md).
+playground's safe mode. How to write, test and install one: [docs/EXTENSIONS.md](https://github.com/Brayowekesa/branlang/blob/master/docs/EXTENSIONS.md).
 
 ## Friendly names
 
@@ -670,25 +671,25 @@ Bundled extensions are tested the same way: every `extensions/<name>/tests/*.bl`
 `tests/check_packaging.py` builds the sdist and, from it, the wheel (`pyproject.toml`, `MANIFEST.in`), checks what is in
 them (only the `branlang` package in the wheel, never `.env` in the sdist), installs the wheel into a fresh virtual
 environment and runs the installed `branlang` and `branpkg` commands and `python -m branlang` there (it is skipped,
-and passes, when setuptools is not installed). Publishing to PyPI is described in [docs/RELEASING.md](docs/RELEASING.md).
+and passes, when setuptools is not installed). Publishing to PyPI is described in [docs/RELEASING.md](https://github.com/Brayowekesa/branlang/blob/master/docs/RELEASING.md).
 
 `tests/check_bench.py` runs the benchmark programs in `benchmarks/` at a small size on both engines and
-checks their answers. To time them, run `python tools/bench.py` (results in [docs/BENCHMARKS.md](docs/BENCHMARKS.md)).
+checks their answers. To time them, run `python tools/bench.py` (results in [docs/BENCHMARKS.md](https://github.com/Brayowekesa/branlang/blob/master/docs/BENCHMARKS.md)).
 
 GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
-The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
+The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](https://github.com/Brayowekesa/branlang/blob/master/docs/TEST_RESULTS.md).
 
 ## Project direction and contributing
 
-- [docs/LANGUAGE.md](docs/LANGUAGE.md): the language reference. Every statement, operator and built-in, with a
+- [docs/LANGUAGE.md](https://github.com/Brayowekesa/branlang/blob/master/docs/LANGUAGE.md): the language reference. Every statement, operator and built-in, with a
   working example for each. It is generated by `python tools/gen_language_doc.py` from `docs/language_template.md`
   (the hand-written part) and `branlang/stdlib/reference.py` (the built-ins); edit those, not LANGUAGE.md.
-- [ROADMAP.md](ROADMAP.md): the long-term plan. It covers **BranLang Core** (the language) and **BranLang Engineering**
+- [ROADMAP.md](https://github.com/Brayowekesa/branlang/blob/master/ROADMAP.md): the long-term plan. It covers **BranLang Core** (the language) and **BranLang Engineering**
   (extensions for instruments, Modbus, sensors, PLCs and IoT), the milestones, and a log of decisions.
-- [ARCHITECTURE.md](ARCHITECTURE.md): how the code is built, and the rules that must always hold.
-- [AGENTS.md](AGENTS.md): rules for AI coding assistants. Assistants must read the architecture and roadmap
+- [ARCHITECTURE.md](https://github.com/Brayowekesa/branlang/blob/master/ARCHITECTURE.md): how the code is built, and the rules that must always hold.
+- [AGENTS.md](https://github.com/Brayowekesa/branlang/blob/master/AGENTS.md): rules for AI coding assistants. Assistants must read the architecture and roadmap
   before changing anything, and must ask before changing the direction.
 
 ## License
 
-BranLang is released under the [MIT license](LICENSE).
+BranLang is released under the [MIT license](https://github.com/Brayowekesa/branlang/blob/master/LICENSE).

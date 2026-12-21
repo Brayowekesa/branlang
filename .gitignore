@@ -22,6 +22,8 @@ test_data.txt
 
 # Image files
 *.png
+# ... except the README's IDE screenshots (made with Playwright against the local IDE)
+!/docs/images/ide-*.png
 
 # Miscellaneous test files
 character.txt

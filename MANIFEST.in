@@ -29,3 +29,5 @@ global-exclude *.py[cod] *.so .DS_Store
 global-exclude *.png output.txt test_output.txt my_test_file.txt test_data.txt character.txt
 exclude plot[0-9]*.svg waves.svg tests/_plot_test.svg
 global-exclude _monitor_*.svg _daq_*.csv
+# ... except the README's screenshots, which git tracks (.gitignore makes the same exception)
+include docs/images/ide-*.png

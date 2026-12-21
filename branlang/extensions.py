@@ -40,7 +40,7 @@ ROOT = PACKAGE_DIR.parent                       # the top of a checkout (site-pa
 INSTALLED = (PACKAGE_DIR / "_data").is_dir()
 # How the user runs branpkg, for messages: the installed command, or the script in a checkout.
 BRANPKG = "branpkg" if INSTALLED else "python branpkg.py"
-EXTENSIONS_GUIDE = ("https://github.com/Brayowekesa/branlang/blob/main/docs/EXTENSIONS.md" if INSTALLED
+EXTENSIONS_GUIDE = ("https://github.com/Brayowekesa/branlang/blob/master/docs/EXTENSIONS.md" if INSTALLED
                     else "docs/EXTENSIONS.md")
 
 

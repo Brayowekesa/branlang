@@ -12,7 +12,8 @@
 #   "import-module-names"  the same names inside import "name"
 # It also sets "version" in editors/vscode/package.json, and the version in the install commands
 # (branlang-X.Y.Z) of editors/vscode/README.md and of the "## Editor support" section of README.md (only
-# there), to VERSION from branlang/version.py. So a version bump there needs a rerun of this script.
+# there), and the "**Version X.Y.Z**" line at the top of README.md (the PyPI page), to VERSION from
+# branlang/version.py. So a version bump there needs a rerun of this script.
 #
 # Identifiers in the grammar must start with an ASCII letter or _ ([A-Za-z_]\w*), while the lexer also accepts
 # names that start with other Unicode letters. Such names still work; they just get no function, class or member
@@ -120,7 +121,13 @@ def build():
     section = re.search(r"^## Editor support\n.*?(?=^## |\Z)", text, flags=re.MULTILINE | re.DOTALL)
     if section is None:
         raise SystemExit('README.md: the "## Editor support" section is missing')
-    files[ROOT_README] = text[:section.start()] + VERSIONED.sub(new, section.group()) + text[section.end():]
+    text = text[:section.start()] + VERSIONED.sub(new, section.group()) + text[section.end():]
+    # The "**Version X.Y.Z**" line near the top of README.md (also the PyPI page).
+    text, found = re.subn(r"^\*\*Version \d+\.\d+\.\d+\S*\*\*", f"**Version {VERSION}**", text, count=1,
+                          flags=re.MULTILINE)
+    if not found:
+        raise SystemExit('README.md: the "**Version X.Y.Z**" line is missing')
+    files[ROOT_README] = text
     return files
 
 
