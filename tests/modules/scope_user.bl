@@ -1,0 +1,4 @@
+// Imported by tests/scope_rules.bl. It imports scope_counter.bl too, and gets its own copy of it.
+import "tests/modules/scope_counter.bl"
+fn bump_here():
+    return bump()

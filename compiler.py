@@ -2,7 +2,8 @@
 from parser_ast import *
 from lexer import TokenType
 from common import CompileError, note_location
-from bytecode import Op, ObjFunction, ASK_KINDS
+from bytecode import Op, ObjFunction, ASK_KINDS, UNSET, DynamicName
+from stdlib import looks_like_module_name, is_module
 
 BINARY_OPS = {
     TokenType.PLUS: Op.ADD, TokenType.MINUS: Op.SUB, TokenType.MUL: Op.MUL,
@@ -23,9 +24,44 @@ MAX_U16 = 0xFFFF
 
 
 class Local:
-    def __init__(self, name, depth, is_const=False):
+    def __init__(self, name, depth, is_const=False, declared=True):
         self.name, self.depth, self.is_const = name, depth, is_const
         self.captured = False  # set when a nested function closes over this local
+        # False for a local made early (hoisted) because a nested function defined before its
+        # declaration uses it; its slot holds UNSET until the declaration runs.
+        self.declared = declared
+
+
+def declared_name(stmt):
+    """The name a statement declares in its block, or None."""
+    if isinstance(stmt, (VarDecl, ConstDecl, FnDef, ClassDef)):
+        return stmt.name_node.name
+    if isinstance(stmt, ImportNode) and looks_like_module_name(stmt.filename) and is_module(stmt.filename):
+        return stmt.filename  # inside a block, `import "math"` declares a local constant `math`
+    return None
+
+
+def _ast_children(node):
+    for value in vars(node).values():
+        if isinstance(value, AST):
+            yield value
+        elif isinstance(value, list):
+            yield from (item for item in value if isinstance(item, AST))
+        elif isinstance(value, dict):
+            yield from (item for item in value.values() if isinstance(item, AST))
+
+
+def names_used_in_functions(node, cache, inside=False):
+    """Names read or assigned inside the functions (fn, lambdas, methods) nested in node."""
+    key = (id(node), inside)
+    if key in cache:
+        return cache[key]
+    inside = inside or isinstance(node, (FnDef, Lambda, ClassDef))
+    names = {node.name} if inside and isinstance(node, VarAccess) else set()
+    for child in _ast_children(node):
+        names |= names_used_in_functions(child, cache, inside)
+    cache[key] = names
+    return names
 
 
 class UpvalueRef:
@@ -67,6 +103,7 @@ class Compiler:
         self.upvalues = []
         self.loops = []
         self.try_depth = 0
+        self.name_cache = enclosing.name_cache if enclosing else {}  # for names_used_in_functions
         self.current_line = None  # line of the statement being compiled
 
     # ---- entry point -------------------------------------------------
@@ -133,25 +170,69 @@ class Compiler:
         return len(self.locals) - 1
 
     def resolve_local(self, name):
+        """The slot of `name` for code in this function. A hoisted local whose declaration comes
+        later is skipped: in one function, code runs in the order it is written (a block that runs
+        again starts with new locals), so the declaration hasn't run yet."""
         # Slot 0 is 'self' in methods and unnamed ("") otherwise.
         for i in range(len(self.locals) - 1, -1, -1):
-            if self.locals[i].name == name:
+            if self.locals[i].name == name and self.locals[i].declared:
                 return i
         return -1
 
-    def resolve_upvalue(self, name):
-        """Find `name` in an enclosing function's locals (capturing it) or upvalues."""
+    def child_candidates(self, name):
+        """Where a function nested in this one finds `name`: ([(index, is_local, is_const)], complete).
+        Innermost first. A hoisted local may still be unset when the nested function runs (as in
+        the AST interpreter, where it doesn't exist yet), so the search goes on past it. complete:
+        the last candidate is always set; otherwise the global of that name comes after them."""
+        candidates = []
+        for i in range(len(self.locals) - 1, -1, -1):
+            local = self.locals[i]
+            if local.name == name:
+                local.captured = True
+                candidates.append((i, True, local.is_const))
+                if local.declared:
+                    return candidates, True
         if self.enclosing is None:
-            return -1
-        slot = self.enclosing.resolve_local(name)
-        if slot != -1:
-            local = self.enclosing.locals[slot]
-            local.captured = True
-            return self.add_upvalue(slot, True, local.is_const)
-        index = self.enclosing.resolve_upvalue(name)
-        if index != -1:
-            return self.add_upvalue(index, False, self.enclosing.upvalues[index].is_const)
-        return -1
+            return candidates, False
+        outer, complete = self.enclosing.child_candidates(name)
+        for index, is_local, is_const in outer:
+            candidates.append((self.add_upvalue(index, is_local, is_const), False, is_const))
+        return candidates, complete
+
+    def resolve_outer(self, name):
+        """`name` in enclosing functions, for code in this one: ([(upvalue index, is_const)], complete)."""
+        if self.enclosing is None:
+            return [], False
+        candidates, complete = self.enclosing.child_candidates(name)
+        return [(self.add_upvalue(index, is_local, is_const), is_const)
+                for index, is_local, is_const in candidates], complete
+
+    def dynamic_name(self, name, ups, complete):
+        return self.chunk.add_constant(DynamicName(
+            name, tuple(index for index, _ in ups), tuple(is_const for _, is_const in ups), not complete))
+
+    def hoist_names(self, statements):
+        """Names this block declares that a function nested in it uses before the declaration,
+        e.g. an inner fn calling one defined after it, or a lambda in `mem f = fn() => f()`.
+        In the AST interpreter such a function finds the name once its declaration has run,
+        because it looks names up while it runs. So the VM makes these locals when the block
+        starts (holding UNSET), and the function looks them up with GET_DYNAMIC."""
+        declared_here = [declared_name(stmt) for stmt in statements]
+        later = set(name for name in declared_here if name)
+        seen = set()
+        hoisted = []
+        for stmt, own in zip(statements, declared_here):
+            for name in sorted(names_used_in_functions(stmt, self.name_cache) & later):
+                if (name in later and name not in seen and name not in hoisted
+                        and not (name == own and isinstance(stmt, (FnDef, ClassDef)))  # declared before its body
+                        and self.find_in_current_scope(name) == -1):
+                    hoisted.append(name)
+            if own:
+                seen.add(own)
+        # A constant only if every declaration of the name in this block makes one.
+        consts = {name: all(isinstance(stmt, (ConstDecl, ImportNode)) for stmt, own in zip(statements, declared_here)
+                            if own == name) for name in hoisted}
+        return [(name, consts[name]) for name in hoisted]
 
     def add_upvalue(self, index, is_local, is_const):
         for i, up in enumerate(self.upvalues):
@@ -169,10 +250,11 @@ class Compiler:
             op = Op.DEFINE_CONST if is_const else Op.DEFINE_GLOBAL
             self.emit_u16(op, self.name_constant(name))
             return
-        # Re-declaring in the same scope overwrites, as in the interpreter.
+        # Re-declaring in the same scope overwrites, as in the interpreter (also a hoisted local).
         slot = self.find_in_current_scope(name)
         if slot != -1:
             self.locals[slot].is_const = is_const
+            self.locals[slot].declared = True
             self.emit(Op.SET_LOCAL, slot, Op.POP)
         else:
             self.add_local(name, is_const)
@@ -211,6 +293,11 @@ class Compiler:
             self.chunk.mark_line(outer_line)
 
     def visit_Block(self, node):
+        if self.scope_depth > 0:  # (script globals are looked up by name while running anyway)
+            for name, is_const in self.hoist_names(node.statements):
+                self.emit_constant(UNSET)
+                self.add_local(name, is_const)
+                self.locals[-1].declared = False
         for stmt in node.statements:
             self.statement(stmt)
 
@@ -294,27 +381,32 @@ class Compiler:
         if slot != -1:
             self.emit(Op.GET_LOCAL, slot)
             return
-        index = self.resolve_upvalue(name)
-        if index != -1:
-            self.emit(Op.GET_UPVALUE, index)
-        else:
+        ups, complete = self.resolve_outer(name)
+        if not ups:
             self.emit_u16(Op.GET_GLOBAL, self.name_constant(name))
+        elif complete and len(ups) == 1:
+            self.emit(Op.GET_UPVALUE, ups[0][0])
+        else:
+            self.emit_u16(Op.GET_DYNAMIC, self.dynamic_name(name, ups, complete))
 
     def visit_VarAssign(self, node):
         name = node.name_node.name
         self.visit(node.expr)
         slot = self.resolve_local(name)
-        index = self.resolve_upvalue(name) if slot == -1 else -1
+        ups, complete = self.resolve_outer(name) if slot == -1 else ([], False)
+        dynamic = bool(ups) and not (complete and len(ups) == 1)
         is_const = ((slot != -1 and self.locals[slot].is_const) or
-                    (index != -1 and self.upvalues[index].is_const))
+                    (bool(ups) and not dynamic and ups[0][1]))
         if is_const:
             self.emit(Op.POP)
             self.emit_raise(f"Cannot assign to constant '{name}'.")
             self.emit(Op.NULL)  # keeps the stack balanced; never reached
         elif slot != -1:
             self.emit(Op.SET_LOCAL, slot)
-        elif index != -1:
-            self.emit(Op.SET_UPVALUE, index)
+        elif dynamic:
+            self.emit_u16(Op.SET_DYNAMIC, self.dynamic_name(name, ups, complete))
+        elif ups:
+            self.emit(Op.SET_UPVALUE, ups[0][0])
         else:
             self.emit_u16(Op.SET_GLOBAL, self.name_constant(name))
 
@@ -466,6 +558,11 @@ class Compiler:
         self.emit(Op.THROW)
 
     def visit_ImportNode(self, node):
+        if self.scope_depth > 0 and declared_name(node):
+            # Inside a block, as in the AST interpreter, the module is a local constant of the block.
+            self.emit_u16(Op.IMPORT_VALUE, self.name_constant(node.filename))
+            self.declare_variable(node.filename, is_const=True)
+            return
         self.emit_u16(Op.IMPORT, self.name_constant(node.filename))
 
     # ---- functions ---------------------------------------------------
@@ -476,6 +573,10 @@ class Compiler:
         redeclared = self.scope_depth > 0 and self.find_in_current_scope(name) != -1
         if self.scope_depth > 0 and not redeclared:
             self.add_local(name)
+        elif redeclared:
+            # A hoisted local: the body can use the name for recursion, which runs only after
+            # the declaration below has set it.
+            self.locals[self.find_in_current_scope(name)].declared = True
 
         self.compile_function(node, 'function')
 

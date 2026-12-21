@@ -1,14 +1,14 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
-from natives import make_builtins, type_name, not_callable_message
+from natives import (make_builtins, type_name, not_callable_message, string_index_message,
+                     MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE)
 import stdlib
 from common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
-from common import undefined_variable_message, undeclared_assignment_message, to_text
-from bytecode import Op, NativeFunction, Closure, Upvalue
+from common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
+from common import allow_deep_recursion
+from bytecode import Op, NativeFunction, Closure, Upvalue, UNSET
 from compiler import Compiler
 
 __all__ = ['VM', 'VMError', 'CompileError', 'Compiler']
-
-MAX_FRAMES = 1000
 
 # Opcode values unpacked into locals at the top of VM._execute (same order as there).
 _OPCODE_VALUES = tuple(int(Op[name]) for name in (
@@ -18,7 +18,8 @@ _OPCODE_VALUES = tuple(int(Op[name]) for name in (
     'JUMP_IF_FALSE', 'LOOP', 'LT', 'LTE', 'MOD', 'MUL', 'NE', 'NEGATE', 'NULL', 'OR', 'POP',
     'POP_TRY', 'POW', 'PRINT_N', 'RAISE', 'RANGE_COND', 'RETURN', 'SETUP_TRY', 'SET_GLOBAL',
     'SET_INDEX', 'SET_LOCAL', 'SUB', 'TRUE', 'CLOSURE', 'GET_UPVALUE', 'SET_UPVALUE',
-    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2', 'THROW', 'NOT'))
+    'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2', 'THROW', 'NOT',
+    'GET_DYNAMIC', 'SET_DYNAMIC', 'IMPORT_VALUE'))
 
 
 class CallFrame:
@@ -177,6 +178,9 @@ class BoundMethod:
     def __init__(self, obj, method_name):
         self.obj, self.method_name = obj, method_name
 
+    def __repr__(self):  # what show() prints: the same as for other built-in functions
+        return f"<builtin fn {self.method_name}>"
+
     def __call__(self, args):
         s, name = self.obj, self.method_name
         if name == "upper": return s.upper()
@@ -206,13 +210,13 @@ BUILTINS = make_builtins(VMError, _call_value, _is_callable)
 
 class VM:
     def __init__(self, script, stdin_text=None, input_state=None, module_cache=None):
-        script = Closure(script)
+        self.globals = {}
+        self.const_globals = set()
+        script = Closure(script, (), self.globals, self.const_globals)
         self.stack = [script]  # slot 0 of the script frame holds the script itself
         self.frames = [CallFrame(script, 0)]
         self.open_upvalues = {}  # stack slot -> open Upvalue pointing at it
         self.handlers = []
-        self.globals = {}
-        self.const_globals = set()
         self.input = input_state or InputState(stdin_text)
         self.module_cache = module_cache if module_cache is not None else {}
         self.limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
@@ -222,13 +226,14 @@ class VM:
 
     def reset(self, script):
         """Prepare to run another script with the same globals (used by the REPL)."""
-        script = Closure(script)
+        script = Closure(script, (), self.globals, self.const_globals)
         self.stack = [script]
         self.frames = [CallFrame(script, 0)]
         self.open_upvalues = {}
         self.handlers = []
 
     def run(self):
+        allow_deep_recursion()  # calls made from Python (map, ...) nest Python frames; see common.py
         _ACTIVE_VMS.append(self)
         try:
             self._run_frames(0)
@@ -258,7 +263,7 @@ class VM:
         if len(args) != closure.function.arity:
             raise VMError(f"Expected {closure.function.arity} arguments but got {len(args)}.")
         if len(self.frames) >= MAX_FRAMES:
-            raise VMError("Maximum recursion depth exceeded.")
+            raise VMError(RECURSION_MESSAGE)
         if self.limits is not None: self.limits.tick()
         base = len(self.stack)
         self.stack.append(receiver)
@@ -302,9 +307,12 @@ class VM:
         GT, GTE, HALT, IMPORT, JUMP, JUMP_IF_FALSE, LOOP, LT, LTE, MOD, MUL, NE, NEGATE, NULL,
         OR, POP, POP_TRY, POW, PRINT_N, RAISE, RANGE_COND, RETURN, SETUP_TRY, SET_GLOBAL,
         SET_INDEX, SET_LOCAL, SUB, TRUE, CLOSURE, GET_UPVALUE, SET_UPVALUE,
-        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2, THROW, NOT) = _OPCODE_VALUES
-        stack, frames, globals_ = self.stack, self.frames, self.globals
+        CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2, THROW, NOT,
+        GET_DYNAMIC, SET_DYNAMIC, IMPORT_VALUE) = _OPCODE_VALUES
+        stack, frames = self.stack, self.frames
         frame = frames[-1]
+        # The globals of the program or imported file the running function comes from.
+        globals_, consts_ = frame.closure.globals, frame.closure.consts
         code, constants = frame.function.chunk.code, frame.function.chunk.constants
         base, ip = frame.base, frame.ip
         upvalues = frame.closure.upvalues
@@ -331,14 +339,14 @@ class VM:
                     name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     if name not in globals_:
                         raise VMError(undeclared_assignment_message(name))
-                    if name in self.const_globals:
+                    if name in consts_:
                         raise VMError(f"Cannot assign to constant '{name}'.")
                     globals_[name] = stack[-1]
                 elif op == DEFINE_GLOBAL or op == DEFINE_CONST:
                     name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     globals_[name] = stack.pop()
-                    if op == DEFINE_CONST: self.const_globals.add(name)
-                    else: self.const_globals.discard(name)
+                    if op == DEFINE_CONST: consts_.add(name)
+                    else: consts_.discard(name)
                 elif op == POP:
                     stack.pop()
                 elif op == NULL: stack.append(None)
@@ -359,7 +367,7 @@ class VM:
                 elif op == GET_ITER:
                     obj = stack[-1]
                     if isinstance(obj, list): stack[-1] = iter(obj)
-                    elif isinstance(obj, dict): stack[-1] = iter(obj.keys())
+                    elif isinstance(obj, dict): stack[-1] = iter(list(obj))  # keys at the start; the body may add more
                     elif isinstance(obj, ObjInstance): stack[-1] = self._iter_instance(obj)
                     else: raise VMError("ForEach only works on arrays and objects.")
                 elif op == FOR_ITER:
@@ -396,7 +404,7 @@ class VM:
                     if argc != callee.function.arity:
                         raise VMError(f"Expected {callee.function.arity} arguments but got {argc}.")
                     if len(frames) >= MAX_FRAMES:
-                        raise VMError("Maximum recursion depth exceeded.")
+                        raise VMError(RECURSION_MESSAGE)
                     if limits is not None: limits.tick()
                     frame.ip = ip
                     frame = CallFrame(callee, len(stack) - argc - 1)
@@ -404,6 +412,7 @@ class VM:
                     ip = 0
                     chunk = callee.function.chunk
                     code, constants, base, upvalues = chunk.code, chunk.constants, frame.base, callee.upvalues
+                    globals_, consts_ = callee.globals, callee.consts
                 elif op == RETURN:
                     result = stack.pop()
                     frames.pop()
@@ -419,6 +428,7 @@ class VM:
                     frame = frames[-1]
                     code, constants, base, ip = frame.function.chunk.code, frame.function.chunk.constants, frame.base, frame.ip
                     upvalues = frame.closure.upvalues
+                    globals_, consts_ = frame.closure.globals, frame.closure.consts
 
                 elif op == ADD:
                     b = stack.pop(); a = stack.pop()
@@ -466,13 +476,40 @@ class VM:
                     up = upvalues[code[ip]]; ip += 1
                     if up.is_open: stack[up.slot] = stack[-1]
                     else: up.value = stack[-1]
+                elif op == GET_DYNAMIC:
+                    dyn = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    for index in dyn.upvalues:
+                        up = upvalues[index]
+                        value = stack[up.slot] if up.is_open else up.value
+                        if value is not UNSET:
+                            stack.append(value)
+                            break
+                    else:  # no enclosing declaration has run yet: the global
+                        if dyn.name not in globals_:
+                            raise VMError(undefined_variable_message(dyn.name))
+                        stack.append(globals_[dyn.name])
+                elif op == SET_DYNAMIC:
+                    dyn = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    for index, is_const in zip(dyn.upvalues, dyn.consts):
+                        up = upvalues[index]
+                        if (stack[up.slot] if up.is_open else up.value) is not UNSET:
+                            if is_const: raise VMError(f"Cannot assign to constant '{dyn.name}'.")
+                            if up.is_open: stack[up.slot] = stack[-1]
+                            else: up.value = stack[-1]
+                            break
+                    else:
+                        if dyn.name not in globals_:
+                            raise VMError(undeclared_assignment_message(dyn.name))
+                        if dyn.name in consts_:
+                            raise VMError(f"Cannot assign to constant '{dyn.name}'.")
+                        globals_[dyn.name] = stack[-1]
                 elif op == CLOSURE:
                     function = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     captured = []
                     for _ in range(function.upvalue_count):
                         is_local, index = code[ip], code[ip + 1]; ip += 2
                         captured.append(self._capture_upvalue(base + index) if is_local else upvalues[index])
-                    stack.append(Closure(function, captured))
+                    stack.append(Closure(function, captured, globals_, consts_))
                 elif op == CLOSE_UPVALUE:
                     self._close_upvalues(len(stack) - 1)
                     stack.pop()
@@ -530,7 +567,14 @@ class VM:
                     stack.append(self._ask(stack.pop(), kind))
                 elif op == IMPORT:
                     filename = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                    self._import(filename)
+                    self._import(filename, globals_, consts_)
+                elif op == IMPORT_VALUE:
+                    filename = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    if stdlib.is_module(filename):
+                        stack.append(self._module(filename))
+                    else:  # a bare name that is no module: as at the top level (usually "Module not found")
+                        self._import(filename, globals_, consts_)
+                        stack.append(None)
 
                 elif op == SETUP_TRY:
                     offset = (code[ip] << 8) | code[ip + 1]; ip += 2
@@ -551,6 +595,9 @@ class VM:
         except PYTHON_RUNTIME_ERRORS as e:
             frame.ip = ip
             raise VMError(from_python_error(e)) from None
+        except RecursionError:  # Python's limit, deep inside calls made from Python: same error as MAX_FRAMES
+            frame.ip = ip
+            raise VMError(RECURSION_MESSAGE) from None
 
     # ---- helpers -----------------------------------------------------
     def _capture_upvalue(self, slot):
@@ -588,6 +635,7 @@ class VM:
                 raise VMError(obj.missing_member_message(key))
             return obj.get(key)
         if isinstance(obj, str):
+            if not isinstance(key, str): raise VMError(string_index_message(key))
             return BoundMethod(obj, key)
         if isinstance(obj, ObjClass):
             if key in obj.statics:
@@ -595,7 +643,7 @@ class VM:
                     raise VMError(f"Cannot access private static method '{key}' outside of a class.")
                 return obj.statics[key]
             raise VMError(f"Use 'new {obj.name}(...)' to create an instance before accessing '{key}'.")
-        raise VMError("Can only access members of arrays, objects, strings and class instances.")
+        raise VMError(MEMBER_ACCESS_MESSAGE)
 
     @staticmethod
     def _set_member(obj, key, value, in_class):
@@ -612,7 +660,7 @@ class VM:
             if not (0 <= key < len(obj)): raise VMError(f"Array index out of bounds: {key}")
             obj[key] = value
         else:
-            raise VMError("Can only assign to members of arrays, objects and class instances.")
+            raise VMError(MEMBER_ASSIGN_MESSAGE)
 
     def _iter_instance(self, obj):
         """Iterator for `for item in instance`, from the class's __iter__ method."""
@@ -621,7 +669,7 @@ class VM:
             raise VMError(f"Cannot loop over a '{obj.klass.name}' instance: its class has no __iter__ method.")
         items = self.call_method(obj, method, [])
         if isinstance(items, list): return iter(items)
-        if isinstance(items, dict): return iter(items.keys())
+        if isinstance(items, dict): return iter(list(items))
         raise VMError(f"__iter__ of class '{obj.klass.name}' must return an array or object, "
                       f"but returned {type_name(items)}.")
 
@@ -635,13 +683,18 @@ class VM:
             type_name = {1: 'int', 2: 'float'}.get(kind, 'string')
             raise VMError(f"Invalid {type_name} input: '{text}'")
 
-    def _import(self, filename):
+    @staticmethod
+    def _module(filename):
+        members = stdlib.load_module(filename, VMError, _call_value, _is_callable)
+        return stdlib.Module(filename, {
+            key: NativeFunction(f"{filename}.{key}", value) if callable(value) else value
+            for key, value in members.items()})
+
+    def _import(self, filename, globals_, consts_):
+        """`import` at the top level of the program or imported file whose globals these are."""
         if stdlib.is_module(filename):  # import "math" or an extension: one global object named math
-            members = stdlib.load_module(filename, VMError, _call_value, _is_callable)
-            self.globals[filename] = stdlib.Module(filename, {
-                key: NativeFunction(f"{filename}.{key}", value) if callable(value) else value
-                for key, value in members.items()})
-            self.const_globals.add(filename)
+            globals_[filename] = self._module(filename)
+            consts_.add(filename)
             return
         exports = self.module_cache.get(filename)
         if exports is None:
@@ -654,14 +707,16 @@ class VM:
                 raise VMError(f"Module not found: '{filename}'")
             try:
                 script = Compiler().compile(Parser(Lexer(source).get_tokens(), file=filename).parse())
-                module_vm = VM(script, input_state=self.input, module_cache=self.module_cache)
+                # Its own cache, as in the AST interpreter: a file that two files import runs once for each.
+                module_vm = VM(script, input_state=self.input)
                 module_vm.run()
             except BranError as e:
                 raise note_location(e, file=filename)
             exports = (module_vm.globals, module_vm.const_globals)
             self.module_cache[filename] = exports
+        # Copies, as in the AST interpreter: the file's own functions keep using the file's globals.
         module_globals, module_consts = exports
         for name, value in module_globals.items():
-            self.globals[name] = value
-            if name in module_consts: self.const_globals.add(name)
-            else: self.const_globals.discard(name)
+            globals_[name] = value
+            if name in module_consts: consts_.add(name)
+            else: consts_.discard(name)

@@ -1,0 +1,3 @@
+// break must be inside a loop; this is reported before the program starts
+show("never printed")
+break

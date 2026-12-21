@@ -1,0 +1,2 @@
+show("before")
+return 1 / 0

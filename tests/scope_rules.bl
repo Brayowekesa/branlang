@@ -1,0 +1,81 @@
+// How a function finds a name: when it runs, in the blocks around its definition (innermost
+// first), then the globals of the file it was defined in. The VM and the AST interpreter agree.
+
+show("--- an inner function can call one defined after it ---")
+fn outer():
+    fn even(n):
+        when n == 0:
+            return true
+        return odd(n - 1)
+    fn odd(n):
+        when n == 0:
+            return false
+        return even(n - 1)
+    return even(10)
+show(outer())
+
+show("--- a function sees a variable declared after it, once the declaration has run ---")
+mem unit = "global unit"
+fn describe():
+    fn label():
+        return unit
+    show(label())
+    mem unit = "local unit"
+    show(label())
+    unit = "changed unit"
+    show(label())
+describe()
+show(unit)
+
+show("--- assigning through a function before and after the declaration ---")
+mem total = 0
+fn tally():
+    fn add(n):
+        total = total + n
+    add(5)
+    mem total = 100
+    add(1)
+    show("inside:", total)
+tally()
+show("outside:", total)
+
+show("--- a lambda can use a name declared on a later line ---")
+fn area_text():
+    mem area = fn(r) => scale * r * r
+    mem scale = 3
+    return area(2)
+show(area_text())
+
+show("--- functions made in a loop, each pass with its own block ---")
+fn makers():
+    mem readers = []
+    for i from 1 to 4:
+        push(readers, fn() => value)
+        when i == 2:
+            continue
+        when i == 4:
+            break
+        mem value = i * 10
+    mem value = "outer value"
+    return map(readers, fn(read) => read())
+show(makers())
+
+show("--- an imported file keeps its own variables ---")
+import "tests/modules/scope_counter.bl"
+fn label():
+    return "this program's label"
+show(bump())
+show(bump())
+show("copy imported here:", count)
+import "tests/modules/scope_user.bl"
+show("scope_user.bl ran its own copy, and its names replace ours:", bump_here(), bump())
+
+show("--- import inside a function makes a local constant ---")
+fn root_of(n):
+    import "math"
+    return math.sqrt(n)
+show(root_of(81))
+try:
+    show(math)
+catch e:
+    show(e)
