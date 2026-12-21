@@ -29,7 +29,7 @@ is added once to the lexer and parser, then given meaning in each engine.
 | `lexer.py` | Turns text into tokens. Handles keywords (including aliases such as `yeet` for `throw`), indentation (INDENT/DEDENT), string escapes, `{expr}` interpolation (TEMPLATE tokens), and numbers with `_` separators or scientific notation. |
 | `parser_ast.py` | Turns tokens into AST nodes. It stamps `node.line` and `node.file` on every statement for error messages. String interpolation becomes `"" + ...` additions here, so the engines never see it. |
 | `interpreter.py` | Tree-walking engine (`python branlang.py --ast file.bl`). It is simple and acts as the reference for what the language means. |
-| `compiler.py` | Turns the AST into bytecode, and records a line table (`mark_line`) for error messages. |
+| `compiler.py` | Turns the AST into bytecode, and records a line table (`mark_line`) for error messages. Names are found as in the AST interpreter, which looks them up while running: a local is found at compile time, but a name that a nested function uses before its block declares it is hoisted (a local holding `UNSET` from the block's start, `hoist_names`) and looked up with `GET_DYNAMIC`/`SET_DYNAMIC`. Each closure keeps the globals of the file it was made in (`Closure.globals`). |
 | `bytecode.py` | Opcodes, `Chunk`, and VM value types (closures, classes, instances, `NativeFunction`). |
 | `vm.py` | Stack-based bytecode engine, the default (`python branlang.py file.bl`). |
 | `natives.py` | `make_builtins(Error, call, is_callable)`, the built-in functions shared by both engines (`len`, `map`, `range`, `vibe`, ...). |
@@ -230,7 +230,12 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
     stream line over it kills the worker and gives "The program's results were too large for the web playground".
     So a worker that misbehaves still cannot fill the server's memory.
   - **Recursion**: both engines report "Maximum recursion depth exceeded." as a catchable error with a line number
-    (the VM's frame limit; the AST interpreter turns Python's `RecursionError` into the same error).
+    at the same depth: `common.MAX_FRAMES` calls, counting the main program (the VM's frame limit; the AST
+    interpreter counts its calls the same way, shared with the interpreters of imported files).
+    `common.allow_deep_recursion()` raises Python's own recursion limit (less on Python 3.11, where that limit
+    also guards C code that could overflow a thread's stack) so it doesn't stop ordinary code first; a
+    `RecursionError` that still happens (code nested many blocks deep on the AST interpreter, an array nested
+    more than `common.MAX_TEXT_DEPTH` levels) becomes the same catchable error on both engines.
   - `ask()` has no keyboard on the server: it gets empty input and raises "No more input available.".
 - What safe mode is **not**: an operating-system jail. The worker runs as the same OS user as the server, and is
   limited by BranLang having no way to reach files, the network or Python internals from a program. Any new

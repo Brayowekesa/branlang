@@ -26,11 +26,17 @@ def to_text(value):
     return str(value)
 
 
+# Arrays nested deeper than this can't be shown: the same limit on every Python version (Python's own
+# limit gave different results), and a RecursionError, which both engines report as BranLang's error.
+MAX_TEXT_DEPTH = 1000
+
+
 def _nested_text(value, seen):
     if isinstance(value, str): return repr(value)
     if isinstance(value, (list, dict)):
         if id(value) in seen:  # an array that contains itself
             return "[...]" if isinstance(value, list) else "{...}"
+        if len(seen) >= MAX_TEXT_DEPTH: raise RecursionError
         seen = seen | {id(value)}
         if isinstance(value, list):
             return "[" + ", ".join(_nested_text(item, seen) for item in value) + "]"
@@ -88,6 +94,30 @@ def undeclared_assignment_message(name):
     """Error text for `x = value` when x was never declared with mem."""
     return f"Undefined variable '{name}'. Declare it first with: mem {name} = ..."
 
+
+# ---- limits shared by both engines ----------------------------------------
+# Function calls that can be running at once, counting the main program: the VM's
+# frame limit, which the AST interpreter counts the same way, so deep recursion
+# stops at the same depth with the same error on both engines.
+MAX_FRAMES = 1000
+RECURSION_MESSAGE = "Maximum recursion depth exceeded."
+
+# Python's own recursion limit must not stop a program first: one BranLang call takes about
+# 10 Python frames in the AST interpreter, and a VM call made from Python (map, filter, reduce,
+# operator methods) a few, so Python's default limit of 1000 stopped them at about 100 to 250
+# calls. With this limit MAX_FRAMES is what stops deep recursion, with the same catchable error.
+# (BranLang calls are plain Python method calls, which use no C stack on Python 3.11+.)
+# On Python 3.12+ C code (comparing or sorting deeply nested arrays) has its own fixed limit, so a
+# high limit here is safe. On 3.11 the same limit also guards that C code, which runs out of a 1 MB
+# thread stack (and crashes) at about 13,000 levels, so 3.11 gets a limit just below that: enough for
+# MAX_FRAMES calls of ordinary code (about 10 frames each), less for code nested many blocks deep.
+import sys as _sys
+PYTHON_RECURSION_LIMIT = 50_000 if _sys.version_info >= (3, 12) else 12_000
+
+def allow_deep_recursion():
+    import sys
+    if sys.getrecursionlimit() < PYTHON_RECURSION_LIMIT:
+        sys.setrecursionlimit(PYTHON_RECURSION_LIMIT)
 
 # ---- error locations and messages ---------------------------------------
 # Python errors that BranLang code can trigger (e.g. "a" - 1, 5 % 0, sqrt(-1)).

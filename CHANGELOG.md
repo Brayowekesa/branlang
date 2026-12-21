@@ -29,7 +29,7 @@ the lexer and stdlib (`python tools/gen_vscode_grammar.py`), and `tests/check_vs
 installed with it, and `tests/check_packaging.py` builds the wheel and tries it in a fresh virtual environment.
 
 **Faster VM**: the bytecode VM is now 1.5–2.2x faster than the AST interpreter (it was 0.8–1.5x), 25–54% faster
-than in v0.5.0. Numbered `for` loops use two new opcodes (58 `FOR_RANGE`, 59 `FOR_STEP`, added at the end; 52
+than in v0.5.0. Numbered `for` loops use two new opcodes (61 `FOR_RANGE`, 62 `FOR_STEP`, added at the end; 52
 `RANGE_COND` is kept but no longer emitted). Behaviour is unchanged on both engines. Benchmarks are in
 `benchmarks/`, timed with `python tools/bench.py`; results in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
@@ -64,6 +64,40 @@ than in v0.5.0. Numbered `for` loops use two new opcodes (58 `FOR_RANGE`, 59 `FO
   forced on another address) unless `BRANLANG_ALLOW_REMOTE=1`. `BRANLANG_ALLOWED_HOSTS` allows more names.
 
 **Tests:** `tests/check_server_limits.py` reproduces each of the four and checks the fix.
+
+**Engine fixes (the VM and the AST interpreter now agree; found by the same review):**
+- **Built-ins:** `sqrt()`, `pow(2)` and `round()` with a missing argument showed a Python traceback; they now
+  give a BranLang error that `try`/`catch` can catch. `max()` and `min()` with no values gave Python's own
+  message, which changes between Python versions; they now give fixed text.
+- **Objects in loops:** adding keys to an object inside `for key in obj` crashed both engines with a Python
+  traceback. The loop now goes through the keys the object had when it started.
+- **Recursion depth:** the AST interpreter stopped at about 140 calls deep. Both engines now allow 999 calls
+  running inside each other, as the VM did, and give the same catchable error at the next one (code nested many
+  blocks deep can stop a little earlier on the AST interpreter). Recursion through `map`, `filter` or `reduce` on
+  the VM used to stop at about 250 calls with an error `try`/`catch` couldn't catch. Showing an array nested more
+  than 1,000 levels deep is now the same catchable error on every Python version.
+- **`break` and `continue` outside a loop:** the AST interpreter crashed with a Python traceback at the top
+  level, and in a function it silently left the loop of the code that called the function, where the VM
+  refused to run. Both are now an error before the program starts, with the right line number (a word that
+  ended a line, like a lone `break`, used to report the next line).
+- **`return` outside a function:** the AST interpreter's error had no line number; it now has one, as on the VM.
+- **Error text:** reading or setting a member of a number gave different messages on the two engines; showing
+  a string method like `"abc".upper` printed a Python object with a memory address (it now shows
+  `<builtin fn upper>`); and `"abc"[0]` returned that object (it is now an error).
+
+- **Variable scope (the owner's decision: the VM follows the AST interpreter):** a function looks names up
+  when it runs, in the blocks around its definition and then its own file's variables. On the VM, an inner
+  function couldn't call one defined after it, or use a variable its block declared on a later line (it
+  looked for a global instead), and the functions of an imported `.bl` file used the importing program's
+  variables instead of the file's own. `import "math"` inside a function or block is now a constant of that
+  block, as on the AST interpreter. A file imported by two files now runs once for each on the VM too, each
+  with its own variables (the VM used to share one copy). Still different: `import "file.bl"` inside a
+  function or block puts the file's names in the program's globals on the VM, where the AST interpreter keeps
+  them in the block; and a name declared both with `mem` and with `const` in one block can be constant on
+  one engine and not on the other when a function assigns to it.
+
+**Tests:** `tests/engine_parity.bl`, `tests/scope_rules.bl` (with `tests/modules/scope_counter.bl`),
+`tests/break_outside_loop.bl`, `tests/continue_in_function.bl` and `tests/return_outside_function.bl`.
 
 ## v0.5.0 (2026-12-12), live charts: the monitor extension
 

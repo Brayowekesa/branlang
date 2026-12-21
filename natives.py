@@ -33,6 +33,15 @@ def not_callable_message(name, value):
     return f"'{name}' is {type_name(value)}, not a function, so it can't be called."
 
 
+def string_index_message(key):
+    """Error for text[key] when key isn't a method name, e.g. "abc"[0]."""
+    return f"A string can't be indexed with {type_name(key)}: use a method name, like text.upper()."
+
+
+MEMBER_ACCESS_MESSAGE = "Can only access members of arrays, objects, strings and class instances."
+MEMBER_ASSIGN_MESSAGE = "Can only assign to members of arrays, objects and class instances."
+
+
 def make_builtins(Error, call, is_callable):
     def is_number(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
 
@@ -162,13 +171,35 @@ def make_builtins(Error, call, is_callable):
             raise Error(to_text(args[1]) if len(args) == 2 else "vibe check failed")
         return True
 
+    # ---- math ------------------------------------------------------------
+    # Wrong argument counts get fixed BranLang text here: indexing a short args list
+    # would raise a Python IndexError (a traceback), and an empty max() gives Python's
+    # own message, which differs between Python versions.
+    def _sqrt(args):
+        if len(args) != 1: raise Error("sqrt() takes exactly one argument.")
+        return math.sqrt(args[0])
+
+    def _pow(args):
+        if len(args) != 2: raise Error("pow() takes two arguments: a base and an exponent.")
+        return math.pow(args[0], args[1])
+
+    def _round(args):
+        if not 1 <= len(args) <= 2: raise Error("round() takes a number and an optional number of decimal places.")
+        return round(args[0], args[1] if len(args) > 1 else 0)
+
+    def extreme(name, pick, args):
+        values = args[0] if len(args) == 1 and isinstance(args[0], list) else args
+        if not values:
+            raise Error(f"{name}() needs at least one value: {name}(a, b, ...) or {name}(array).")
+        return pick(values)
+
     return {
         "vibe": _vibe, "vibecheck": _vibecheck,
-        "sqrt": lambda args: math.sqrt(args[0]),
-        "pow": lambda args: math.pow(args[0], args[1]),
-        "max": lambda args: max(args[0] if len(args) == 1 and isinstance(args[0], list) else args),
-        "min": lambda args: min(args[0] if len(args) == 1 and isinstance(args[0], list) else args),
-        "round": lambda args: round(args[0], args[1] if len(args) > 1 else 0),
+        "sqrt": _sqrt,
+        "pow": _pow,
+        "max": lambda args: extreme("max", max, args),
+        "min": lambda args: extreme("min", min, args),
+        "round": _round,
         "abs": _abs,
         "len": _len, "push": _push, "pop": _pop,
         "read_file": _read_file, "write_file": _write_file,

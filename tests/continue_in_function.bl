@@ -1,0 +1,7 @@
+// continue in a function does not reach a loop in the code that calls it
+fn skip_odd(n):
+    when n % 2 == 1:
+        continue
+    show(n)
+for i from 1 to 4:
+    skip_odd(i)

@@ -93,6 +93,7 @@ class Parser:
         self.tokens, self.pos = tokens, 0; self.current_token = self.tokens[self.pos]
         self.file = file  # source file name, reported with runtime errors (None for the main script)
         self.in_class_body = False  # 'static fn' is only allowed directly in a class body
+        self.loop_depth = 0  # loops around the statement being parsed, inside the current function
     def error(self, message):
         raise note_location(ParserError(f"{message} (at {self.current_token})"), self.current_token.line, self.file)
     def advance(self):
@@ -148,8 +149,7 @@ class Parser:
         if token_type == TokenType.LOOP: return self.loop_statement()
         if token_type == TokenType.FOR: return self.for_statement()
         if token_type == TokenType.TRY: return self.try_statement()
-        if token_type == TokenType.BREAK: self.eat(TokenType.BREAK); return BreakNode()
-        if token_type == TokenType.CONTINUE: self.eat(TokenType.CONTINUE); return ContinueNode()
+        if token_type in (TokenType.BREAK, TokenType.CONTINUE): return self.break_or_continue()
         if token_type == TokenType.FN and self.peek_type() != TokenType.LPAREN: return self.fn_definition()
         if token_type == TokenType.CLASS: return self.class_definition()
         if token_type == TokenType.STATIC: return self.static_method()
@@ -176,6 +176,20 @@ class Parser:
             after = self.tokens[start + 1] if start + 1 < len(self.tokens) else None
             next_name = after.value if after is not None and after.type == TokenType.ID else None
             raise note_location(ParserError(foreign_keyword_message(token.value, next_name)), token.line, self.file)
+
+    def break_or_continue(self):
+        # Checked here, before anything runs, so both engines give the same error. Like the VM, a
+        # loop in the code that calls a function doesn't count: break can't leave a function.
+        token = self.current_token; self.advance()
+        word = 'break' if token.type == TokenType.BREAK else 'continue'
+        if self.loop_depth == 0:
+            raise note_location(ParserError(f"'{word}' used outside of a loop."), token.line, self.file)
+        return BreakNode() if word == 'break' else ContinueNode()
+
+    def loop_body(self):
+        self.loop_depth += 1
+        try: return self.block()
+        finally: self.loop_depth -= 1
 
     def try_statement(self):
         self.eat(TokenType.TRY)
@@ -218,15 +232,15 @@ class Parser:
             if self.current_token.type == TokenType.WHEN: false_block = self.when_statement()
             else: false_block = self.block()
         return When(condition, true_block, false_block)
-    def loop_statement(self): self.eat(TokenType.LOOP); self.eat(TokenType.LPAREN); condition = self.expression(); self.eat(TokenType.RPAREN); body = self.block(); return Loop(condition, body)
+    def loop_statement(self): self.eat(TokenType.LOOP); self.eat(TokenType.LPAREN); condition = self.expression(); self.eat(TokenType.RPAREN); body = self.loop_body(); return Loop(condition, body)
     def for_statement(self):
         self.eat(TokenType.FOR); var_name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
         if self.current_token.type == TokenType.IN:
-            self.eat(TokenType.IN); iterable = self.expression(); body = self.block(); return ForEach(var_name_node, iterable, body)
+            self.eat(TokenType.IN); iterable = self.expression(); body = self.loop_body(); return ForEach(var_name_node, iterable, body)
         elif self.current_token.type == TokenType.FROM:
             self.eat(TokenType.FROM); start = self.expression(); self.eat(TokenType.TO); end = self.expression(); step = Number(Token(TokenType.NUMBER, 1))
             if self.current_token.type == TokenType.STEP: self.eat(TokenType.STEP); step = self.expression()
-            body = self.block(); return For(var_name_node, start, end, step, body)
+            body = self.loop_body(); return For(var_name_node, start, end, step, body)
         else: self.error("Expected 'in' or 'from' after for loop variable.")
     def class_definition(self):
         self.eat(TokenType.CLASS)
@@ -253,8 +267,9 @@ class Parser:
         self.eat(TokenType.FN); name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
         params = self.fn_params()
         outer, self.in_class_body = self.in_class_body, False  # 'static' isn't allowed inside a method body
+        outer_loops, self.loop_depth = self.loop_depth, 0  # a loop around the definition doesn't count
         body = self.block()
-        self.in_class_body = outer
+        self.in_class_body, self.loop_depth = outer, outer_loops
         return FnDef(name_node, params, body)
     def fn_params(self):
         self.eat(TokenType.LPAREN); params = []

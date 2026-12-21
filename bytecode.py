@@ -73,11 +73,15 @@ class Op(IntEnum):
     THROW = 56          # pop a value and throw it (catch receives the value itself)
     # Logic
     NOT = 57            # replace the top value with true when it is false-like, else false
+    # Names a nested function looks up while it runs (see Compiler.hoist_names)
+    GET_DYNAMIC = 58    # u16 DynamicName constant: push the first set candidate, else the global
+    SET_DYNAMIC = 59    # u16 DynamicName constant: assign to the first set candidate, else the global
+    IMPORT_VALUE = 60   # u16 name constant: push the module `import "name"` loads (inside a block)
     # Counting loops (for i from a to b step s), fused for speed (docs/BENCHMARKS.md). The counter,
     # end and step are three neighbouring local slots: counter, counter + 1, counter + 2.
-    FOR_RANGE = 58      # u8 counter slot, u16 forward offset: push the counter (the loop variable)
+    FOR_RANGE = 61      # u8 counter slot, u16 forward offset: push the counter (the loop variable)
                         # while it has not passed the end, else jump out of the loop
-    FOR_STEP = 59       # u8 counter slot, u16 backward offset: add the step to the counter and
+    FOR_STEP = 62       # u8 counter slot, u16 backward offset: add the step to the counter and
                         # jump back to the FOR_RANGE (a loop iteration, like LOOP)
 
 
@@ -89,10 +93,35 @@ OPERAND_SIZE = {
     Op.CALL: 1, Op.BUILD_LIST: 2, Op.BUILD_MAP: 2, Op.PRINT_N: 1, Op.ASK: 1, Op.IMPORT: 2,
     Op.CLOSURE: 2, Op.GET_UPVALUE: 1, Op.SET_UPVALUE: 1, Op.CLOSE_FROM: 1,
     Op.CLASS: 2, Op.METHOD: 2, Op.GET_SUPER: 2,
+    Op.GET_DYNAMIC: 2, Op.SET_DYNAMIC: 2, Op.IMPORT_VALUE: 2,
     Op.FOR_RANGE: 3, Op.FOR_STEP: 3,
 }
 
 ASK_KINDS = {None: 0, 'int': 1, 'float': 2}
+
+
+class _Unset:
+    """The value of a local whose declaration hasn't run yet (see Compiler.hoist_names)."""
+    __slots__ = ()
+
+    def __repr__(self):
+        return "<unset>"
+
+
+UNSET = _Unset()
+
+
+class DynamicName:
+    """How a nested function finds a name that an enclosing block declares after the function is
+    defined, as the AST interpreter does: the innermost candidate (an upvalue) whose declaration has
+    run, else the next one, and after the last one the global of that name if global_fallback."""
+    __slots__ = ('name', 'upvalues', 'consts', 'global_fallback')
+
+    def __init__(self, name, upvalues, consts, global_fallback):
+        self.name, self.upvalues, self.consts, self.global_fallback = name, upvalues, consts, global_fallback
+
+    def __repr__(self):
+        return f"<dynamic {self.name}: upvalues {list(self.upvalues)}{' then global' if self.global_fallback else ''}>"
 
 
 class Chunk:
@@ -160,11 +189,14 @@ class Upvalue:
 
 
 class Closure:
-    __slots__ = ('function', 'upvalues')
+    # globals/consts: the global variables (and the names of the constant ones) of the program or
+    # imported file that made the closure. Its code uses them wherever it is called from.
+    __slots__ = ('function', 'upvalues', 'globals', 'consts')
     bran_type = "function"
 
-    def __init__(self, function, upvalues=()):
+    def __init__(self, function, upvalues=(), globals=None, consts=None):
         self.function, self.upvalues = function, list(upvalues)
+        self.globals, self.consts = globals, consts
 
     def __repr__(self):
         return f"<fn {self.function.name}>"
@@ -201,7 +233,7 @@ def disassemble(function, out=print):
             ip += 1 + size + 2 * fn.upvalue_count
             continue
         if op in (Op.CONST, Op.DEFINE_GLOBAL, Op.DEFINE_CONST, Op.GET_GLOBAL, Op.SET_GLOBAL, Op.IMPORT,
-                  Op.CLASS, Op.METHOD, Op.GET_SUPER):
+                  Op.CLASS, Op.METHOD, Op.GET_SUPER, Op.GET_DYNAMIC, Op.SET_DYNAMIC, Op.IMPORT_VALUE):
             value = chunk.constants[operand]
             line += f"{operand:>4}  {value!r}"
             if isinstance(value, ObjFunction):

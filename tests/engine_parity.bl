@@ -1,0 +1,80 @@
+// Places where the VM and the AST interpreter used to differ, or crashed with a Python traceback.
+// Every line here must print the same on both engines.
+
+show("--- built-ins with a wrong number of arguments ---")
+try:
+    sqrt()
+catch e:
+    show(e)
+try:
+    pow(2)
+catch e:
+    show(e)
+try:
+    round()
+catch e:
+    show(e)
+try:
+    max([])
+catch e:
+    show(e)
+try:
+    min()
+catch e:
+    show(e)
+show(sqrt(16), pow(2, 3), round(2.567, 2), max(3, 9), min([4, 1]))
+
+show("--- adding keys to an object while looping over it ---")
+mem prices = {"bolt": 2, "nut": 1}
+for name in prices:
+    prices[name + "_pack"] = prices[name] * 10
+show(prices)
+
+show("--- deep recursion: depth(998) is 999 calls and works, one more stops with a catchable error ---")
+fn depth(n):
+    when n == 0:
+        return 0
+    return 1 + depth(n - 1)
+show(depth(998))
+try:
+    depth(999)
+catch e:
+    show("caught:", e)
+
+show("--- deep recursion through map ---")
+fn nested(n):
+    when n == 0:
+        return 0
+    return map([n], fn(x) => 1 + nested(x - 1))[0]
+show(nested(490))
+try:
+    nested(600)
+catch e:
+    show("caught:", e)
+
+show("--- string methods as values, and indexing a string ---")
+show("abc".upper, "abc".upper())
+try:
+    show("abc"[0])
+catch e:
+    show(e)
+
+show("--- members of a value that has none ---")
+mem n = 5
+try:
+    show(n.size)
+catch e:
+    show(e)
+try:
+    n.size = 3
+catch e:
+    show(e)
+
+show("--- an array nested too deeply to show ---")
+mem deep = []
+for i from 1 to 1500:
+    deep = [deep]
+try:
+    show(deep)
+catch e:
+    show("caught:", e)

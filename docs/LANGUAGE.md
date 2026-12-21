@@ -344,6 +344,31 @@ outside: 1
 after assignment: 3
 ```
 
+A function looks names up each time it runs: first in the blocks around the place where it was defined,
+innermost first, then in the variables of its own file. So a function can use a variable, or call a
+function, that the same block declares on a later line, as long as that line has run by then:
+
+```branlang
+mem unit = "m"
+fn report():
+    fn label(value):
+        return str(value) + " " + unit
+    show(label(5))
+    mem unit = "cm"
+    show(label(5))
+    fn twice(n):
+        return half(n) * 4
+    fn half(n):
+        return n / 2
+    show(twice(3))
+report()
+```
+```output
+5 m
+5 cm
+6.0
+```
+
 ## Text (strings)
 
 Text is written in double quotes: `"hello"`. Join pieces with `+`; when one side of `+` is text, the other
@@ -615,7 +640,8 @@ t = 1.0
 
 ### Over items: `for x in items`
 
-Goes through the items of an array in order. On an object it goes through the keys.
+Goes through the items of an array in order. On an object it goes through the keys it has when the loop
+starts, so the loop can add keys without changing which ones it visits.
 
 ```branlang
 for colour in ["red", "green"]:
@@ -623,12 +649,15 @@ for colour in ["red", "green"]:
 mem ages = {"Ada": 36, "Alan": 41}
 for person in ages:
     show(person, "is", ages[person])
+    ages[person + " next year"] = ages[person] + 1
+show(ages)
 ```
 ```output
 red
 green
 Ada is 36
 Alan is 41
+{'Ada': 36, 'Alan': 41, 'Ada next year': 37, 'Alan next year': 42}
 ```
 
 ### While a condition holds: `loop (condition):`
@@ -648,7 +677,8 @@ show(n)
 ### `break` and `continue`
 
 `break` leaves the innermost loop at once. `continue` skips the rest of this pass and starts the next one.
-Both work in every kind of loop.
+Both work in every kind of loop. Outside a loop they are an error, found before the program starts. A loop
+around a function's definition or call doesn't count: `break` can't leave a function.
 
 ```branlang
 for i from 1 to 10:
@@ -692,7 +722,8 @@ Hi, Bran
 null
 ```
 
-Functions can call themselves (recursion):
+Functions can call themselves (recursion). Up to 999 calls can be running inside each other; one more
+stops with "Maximum recursion depth exceeded.", which `try`/`catch` can catch.
 
 ```branlang
 fn factorial(n):
@@ -1035,7 +1066,7 @@ BranLang Error (line 1): 'if' is not a BranLang keyword. Conditions use 'when', 
 ### Built-in modules: `import "name"`
 
 `import "name"`, without `.bl`, loads a built-in module. It creates one constant named after the module,
-and you use its members with a dot. The built-in modules are: `import "math"`, `import "solve"`, `import "stats"`, `import "matrix"`, `import "plot"`, `import "genz"`, `import "eng"`. Their members are listed in
+and you use its members with a dot. Inside a function or a block, that constant belongs to the block. The built-in modules are: `import "math"`, `import "solve"`, `import "stats"`, `import "matrix"`, `import "plot"`, `import "genz"`, `import "eng"`. Their members are listed in
 [Built-in functions and modules](#built-in-functions-and-modules).
 
 ```branlang
@@ -1077,9 +1108,11 @@ extensions is explained in [EXTENSIONS.md](EXTENSIONS.md); the bundled ones are 
 ### Your own files: `import "file.bl"`
 
 `import "file.bl"` runs another BranLang file and makes its variables, constants and functions available.
+The file's functions keep using the file's own variables; your program gets a copy of each one.
 The path is relative to the folder you run BranLang from; if the file is not there, BranLang also looks in
-`~/.branlang/libs` (where `python branpkg.py install file.bl` puts libraries). A file is only run once,
-however many times it is imported. For example, with this file saved as `shapes.bl`:
+`~/.branlang/libs` (where `python branpkg.py install file.bl` puts libraries). A program runs a file only
+once, however many times it imports it; a file that another imported file also imports runs again there,
+with its own variables. For example, with this file saved as `shapes.bl`:
 
 <!-- check: file shapes.bl -->
 ```branlang

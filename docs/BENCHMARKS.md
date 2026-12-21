@@ -142,7 +142,7 @@ Step 1, without touching opcodes:
   `_get_member` / `_set_member`, which keep the full rules and messages.
 - `Chunk.finish()` turns a finished function's code into a tuple.
 
-Step 2, two new opcodes (appended as 58 and 59; nothing renumbered or reused):
+Step 2, two new opcodes (appended as 61 and 62, after the 58-60 that the scope change added; nothing renumbered or reused):
 
 - `FOR_RANGE slot, offset` tests the counter against the end and step (the same expression `RANGE_COND`
   uses) and pushes the loop variable, or jumps out of the loop. `FOR_STEP slot, offset` adds the step to the
