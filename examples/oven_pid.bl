@@ -1,0 +1,52 @@
+// PID tuning: an oven controller, step by step
+// Finds where a simple controller starts to swing, applies the Ziegler-Nichols rules, then tunes by hand for less overshoot.
+import "control"
+import "math"
+import "plot"
+
+// The oven: heater, air and sensor each react with a delay of 1 minute: G(s) = 1 / (s + 1)^3
+mem lag = control.first_order(1, 1)
+mem oven = control.series(lag, lag, lag)
+show("Oven: {oven.text}, time in minutes")
+
+// The closed loop: the controller compares the target with the measured temperature and drives the oven
+fn loop_with(controller):
+  return control.closed_loop(control.series(controller, oven))
+
+// Step 1: use only kp and raise it until the oven swings for ever.
+// By hand: (s + 1)^3 + kp = 0 has a solution with no damping at kp = 8, s = j sqrt(3).
+mem ku = 8
+mem tu = 2 * math.pi / math.sqrt(3)     // time of one swing (minutes)
+for kp in [7.9, 8.1]:
+  show("kp = {kp}: stable is {control.stable(loop_with(control.pid(kp, 0, 0)))}")
+show("The limit is ku = {ku}, with one swing every tu = {round(tu, 2)} minutes")
+
+// Step 2: the Ziegler-Nichols rules give a first guess: kp = 0.6 ku, ki = 2 kp / tu, kd = kp tu / 8
+mem kp = 0.6 * ku
+mem ki = 2 * kp / tu
+mem kd = kp * tu / 8
+
+// Step 3: that guess is lively. Tune by hand: a smaller ki pushes less, a bigger kd brakes harder.
+// The last number (20) filters the kd part, so noise and jumps don't upset it.
+mem tries = {
+  "kp only": control.pid(2, 0, 0),
+  "Ziegler-Nichols": control.pid(kp, ki, kd, 20),
+  "tuned by hand": control.pid(3, 1, 2.5, 20)
+}
+show("Ziegler-Nichols: kp = {round(kp, 2)}, ki = {round(ki, 2)}, kd = {round(kd, 2)}")
+
+// Ask for 1 degree more and watch the temperature for 20 minutes
+for name in tries:
+  mem result = control.step_response(loop_with(tries[name]), 20, 400)
+  mem info = control.step_summary(result)
+  show("{name}: overshoot {round(info.overshoot, 1)}%, settles in {round(info.settling_time, 1)} min, ends at {round(info.final_value, 3)}")
+  plot.line(result.t, result.y, name)
+
+// With kp only the oven stops short of the target, at kp / (1 + kp). The ki part removes that gap.
+show("kp = 2 alone ends at 2 / 3 = {round(2 / 3, 3)}")
+
+plot.graph(fn(t) => 1, 0, 20, "target")
+plot.name("Oven temperature after a 1 degree step")
+plot.xlabel("time (minutes)")
+plot.ylabel("temperature change (degrees)")
+plot.show()

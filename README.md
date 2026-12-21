@@ -232,6 +232,11 @@ All in the `examples/` folder, all in the IDE's Examples menu, and all runnable 
 | `damped_spring.bl` | A mass on a spring settling down for three amounts of damping |
 | `lab_data.bl` | Measured points, `stats.best_fit`, a chart of the points with the fitted line, and a bar chart of the gaps |
 | `genz_mode.bl` | The Gen Z layer: `vibe`, `vibecheck`, `yeet` with `try`/`catch`, `genz.rate` and `genz.hype` |
+| `beam_bending.bl` | A wooden floor beam: bending moment, stress and sag from the textbook formulas, checked by simulation, for three beam depths |
+| `best_launch_angle.bl` | A baseball with real air drag: tries many launch angles and finds the best one is no longer 45 degrees |
+| `unit_converter.bl` | An American data sheet in metric units with `eng.convert`, extra units of your own, and where Celsius equals Fahrenheit |
+| `wall_heat_loss.bl` | Heat loss through brick, insulation and plasterboard, with the temperature inside the wall |
+| `oven_pid.bl` | Tuning a PID controller for an oven with the `control` extension: Ziegler-Nichols first, then by hand |
 
 To add your own, drop a `.bl` file in `examples/`. Its first comment line is the title shown in the menu and
 the second is the short description. The test suite runs every example, so a broken one is caught.

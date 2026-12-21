@@ -1,0 +1,64 @@
+// Beam bending: a floor beam under an even load
+// How hard is a wooden beam working, and how far does it sag? Compares three beam depths and charts the bending.
+import "solve"
+import "plot"
+
+// The beam rests on a support at each end and carries the same load on every metre
+mem L = 4            // length between the supports (m)
+mem w = 2000         // load (N per metre)
+mem E = 11e9         // stiffness of the wood, Young's modulus (Pa)
+mem width = 0.05     // beam width (m)
+mem depth = 0.25     // beam depth, top to bottom (m)
+
+// How well a rectangle resists bending (second moment of area): I = width x depth^3 / 12
+fn inertia(d):
+  return width * d ** 3 / 12
+
+// Bending moment at x metres from the left support: M(x) = w x (L - x) / 2
+fn moment(x):
+  return w * x * (L - x) / 2
+
+// Sag at x (textbook formula): w x (L^3 - 2 L x^2 + x^3) / (24 E I)
+fn sag(x, d):
+  return w * x * (L ** 3 - 2 * L * x ** 2 + x ** 3) / (24 * E * inertia(d))
+
+// The largest moment is in the middle: w L^2 / 8. It gives the stress M (depth / 2) / I
+mem peak = moment(L / 2)
+mem stress = peak * (depth / 2) / inertia(depth)
+show("Each support carries {w * L / 2} N (half the load, w L / 2)")
+show("Largest bending moment: {peak} N m, in the middle")
+show("Largest stress in the wood: {round(stress / 1e6, 2)} MPa")
+
+// The largest sag is in the middle too: 5 w L^4 / (384 E I)
+mem largest_sag = 5 * w * L ** 4 / (384 * E * inertia(depth))
+show("Largest sag: {round(largest_sag * 1000, 2)} mm")
+
+// Check it another way: the beam curves by M / (E I) at every point. The state is [sag, slope].
+// Start flat in the middle and follow the curve to a support: the beam climbs by exactly the sag.
+fn curve(x, s):
+  return [s[1], moment(x) / (E * inertia(depth))]
+mem half = solve.simulate(curve, [0, 0], [L / 2, L], 100)
+show("Simulated sag:  {round(half.y[100][0] * 1000, 2)} mm")
+
+// A common rule for floors: sag no more than length / 300
+mem limit = L / 300
+show("Allowed sag (length / 300): {round(limit * 1000, 2)} mm")
+for mm in [200, 250, 300]:
+  mem d = mm / 1000
+  mem middle = sag(L / 2, d)
+  mem verdict = "OK"
+  when middle > limit:
+    verdict = "sags too much"
+  show("  {mm} mm deep: {round(middle * 1000, 2)} mm, {verdict}")
+  plot.graph(fn(x) => -1000 * sag(x, d), 0, L, "{mm} mm deep")
+plot.graph(fn(x) => -1000 * limit, 0, L, "allowed")
+plot.name("How the beam sags")
+plot.xlabel("distance from the left support (m)")
+plot.ylabel("height (mm)")
+plot.show()
+
+plot.graph(moment, 0, L)
+plot.name("Bending moment along the beam")
+plot.xlabel("distance from the left support (m)")
+plot.ylabel("bending moment (N m)")
+plot.show()

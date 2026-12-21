@@ -1,0 +1,58 @@
+// Unit converter: a data sheet in metric units
+// Turns an American pump's data sheet into metric units, handles a unit it doesn't know, and finds where C equals F.
+import "eng"
+import "solve"
+import "plot"
+
+// eng.convert(value, from, to) knows length, mass, time, speed, temperature, pressure, energy, power and angle.
+// Here are two units it doesn't know. "size" is what one of them is worth in the metric unit.
+mem extra = {
+  "gpm": {"size": 3.785411784, "metric": "L/min"},
+  "lbf ft": {"size": 1.3558179483, "metric": "N m"}
+}
+
+// Convert to metric: use our own list first, then ask eng.convert
+fn to_metric(value, unit, metric):
+  mem own = extra[unit]
+  when own != null:
+    when own.metric != metric:
+      throw "{unit} converts to {own.metric}, not {metric}"
+    return value * own.size
+  return eng.convert(value, unit, metric)
+
+// The data sheet: what it is, then [value, unit, metric unit]
+mem sheet = {
+  "Pipe size": [2, "in", "mm"],
+  "Pressure": [60, "psi", "bar"],
+  "Motor power": [5, "hp", "kW"],
+  "Flow": [40, "gpm", "L/min"],
+  "Shaft torque": [15, "lbf ft", "N m"],
+  "Weight": [85, "lb", "kg"],
+  "Hottest water": [180, "F", "C"]
+}
+for item in sheet:
+  mem row = sheet[item]
+  show("{item}: {row[0]} {row[1]} = {round(to_metric(row[0], row[1], row[2]), 2)} {row[2]}")
+
+// Three of these by hand: 2 x 25.4 = 50.8 mm, 40 x 3.785 = 151.4 L/min, (180 - 32) x 5 / 9 = 82.2 C
+
+// A wrong or unknown unit is an error, which try and catch can handle
+for bad in [["psi", "kW"], ["gallon", "L"]]:
+  try:
+    show(to_metric(1, bad[0], bad[1]))
+  catch problem:
+    show("Can't convert {bad[0]} to {bad[1]}: {problem}")
+
+// Temperature scales start at different zeros: F = C x 9 / 5 + 32. Where do they show the same number?
+fn fahrenheit(c):
+  return eng.convert(c, "C", "F")
+mem same = solve.zero(fn(c) => fahrenheit(c) - c, -100, 100)
+show("Celsius and Fahrenheit agree at {round(same, 2)} degrees")
+
+plot.graph(fahrenheit, -60, 100, "Fahrenheit")
+plot.graph(fn(c) => c, -60, 100, "Celsius")
+plot.points([same], [same], "same number")
+plot.name("Celsius and Fahrenheit")
+plot.xlabel("temperature (C)")
+plot.ylabel("number on the thermometer")
+plot.show()
