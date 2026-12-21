@@ -5,11 +5,11 @@
 3.5 0.0 5.0
 8 0.0 7.0 3.5 2.2913
 8 -1.0 1.0 0.0 1.0
-{'count': 1, 'min': 5, 'max': 5, 'mean': 5.0, 'std': 0.0}
+{"count": 1, "min": 5, "max": 5, "mean": 5.0, "std": 0.0}
 --- smoothing ---
 [1.0, 1.5, 2.5, 6.5, 7.5]
 [3.0, 4.5, 6.0, 9.0]
-['ramp', 'square'] true 1
+["ramp", "square"] true 1
 [0.0, 0.5, 1.0, 1.5, 2.5, 3.5, 4.5, 5.5]
 [1.0, 1.0, 0.333, 0.0, 0.0, 0.0, 0.0, 0.0]
 window 1 changes nothing: true
@@ -23,9 +23,9 @@ down at t = 1.5
 up at t = 3.5
 down at t = 5.5
 1 2.5 up
-[{'t': 0.5, 'direction': 'up'}, {'t': 1.5, 'direction': 'down'}]
+[{"t": 0.5, "direction": "up"}, {"t": 1.5, "direction": "down"}]
 no crossing: []
-touching the level counts once: [{'t': 1.0, 'direction': 'up'}]
+touching the level counts once: [{"t": 1.0, "direction": "up"}]
 --- mistakes ---
 average of nothing !! daq.average(): there are no values to average.
 summary of nothing !! daq.summary(): there are no values to summarise.

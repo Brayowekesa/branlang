@@ -1,4 +1,4 @@
-{'id': 1, 'kind': 'simulated', 'target': 'sim', 'unit': 1, 'open': true}
+{"id": 1, "kind": "simulated", "target": "sim", "unit": 1, "open": true}
 simulated 1 true
 [750, 80, 900, 100]
 [80]

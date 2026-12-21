@@ -9,6 +9,6 @@
 129
 1234 210 3.25 32
 -2 65535 true true
-{'name': 'speed', 'address': 'MW10', 'type': 'int'} {'name': 'lamp', 'address': 'Q0.3', 'type': 'bool'} {'name': 'raw', 'address': 'MB0', 'type': 'byte'}
-{'count': -7, 'total': 123456, 'ratio': 0.75, 'ready': true, 'code': 9}
+{"name": "speed", "address": "MW10", "type": "int"} {"name": "lamp", "address": "Q0.3", "type": "bool"} {"name": "raw", "address": "MB0", "type": "byte"}
+{"count": -7, "total": 123456, "ratio": 0.75, "ready": true, "code": 9}
 [255, 249, 0, 1, 226, 64, 63, 64, 0, 0, 2, 9]

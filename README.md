@@ -427,7 +427,7 @@ second argument for the *sample* versions (divide by n - 1).
 import "stats"
 mem marks = [62, 75, 75, 81, 90]
 show(stats.mean(marks), stats.median(marks), stats.std(marks))   # 76.6 75 9.13454979734
-show(stats.fit_line([1, 2, 3, 4], [2.1, 3.9, 6.2, 7.8]))         # {'slope': 1.94, 'intercept': 0.15, 'r2': 0.995661375661}
+show(stats.fit_line([1, 2, 3, 4], [2.1, 3.9, 6.2, 7.8]))         # {"slope": 1.94, "intercept": 0.15, "r2": 0.995661375661}
 ```
 
 **matrix** - a matrix is an array of rows, a vector is a plain array. Functions never change their inputs.

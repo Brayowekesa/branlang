@@ -1,5 +1,5 @@
 --- one source ---
-['value'] 8 8 8
+["value"] 8 8 8
 [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875]
 [0.0, 0.707, 1.0, 0.707, 0.0, -0.707, -1.0, -0.707]
 values is the first channel: true
@@ -7,7 +7,7 @@ values is the first channel: true
 [0.0, 0.5, 1.0, 1.5] [1.0, 2.0, 3.0, 4.0]
 rate defaults to 1: [0.0, 1.0, 2.0]
 --- several channels ---
-['temp', 'setpoint']
+["temp", "setpoint"]
 [0.0, 1.0, 2.0, 3.0]
 [21.88, 21.29, 21.77, 21.96]
 [21.0, 23.0, 23.0, 23.0]

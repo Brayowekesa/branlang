@@ -2,6 +2,14 @@
 
 Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
+## Unreleased
+
+**Printing:** text inside arrays and objects now prints in double quotes, the way it is written in BranLang:
+`show({"x": 1, "name": "Ada"})` prints `{"x": 1, "name": "Ada"}` and `show(["a", "b"])` prints `["a", "b"]`
+(before: Python's `{'x': 1, 'name': 'Ada'}`). A quote, backslash or new line inside the text is written
+`\"`, `\\` or `\n`. Same on both engines, and the same for `str()`, `join` and `{...}` in strings.
+Text on its own prints as before, without quotes. Approved by the project owner (decision log, 2026-12-21).
+
 ## v0.6.0 (2026-12-21), PLC and MQTT, VS Code, pip install and a faster VM
 
 **`plc`** (roadmap M5 item 6, PLC links): a Siemens S7 client (S7comm over ISO-on-TCP) written in plain Python.
