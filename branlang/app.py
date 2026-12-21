@@ -1,5 +1,5 @@
 from flask import Flask, Response, render_template, request, jsonify
-import io, contextlib, ipaddress, json, os, socket, threading, time
+import io, contextlib, ipaddress, json, os, re, socket, threading, time
 from urllib.parse import urlsplit
 import requests
 from dotenv import load_dotenv
@@ -12,6 +12,7 @@ load_dotenv(os.path.join(os.getcwd(), '.env') if INSTALLED else None)
 # The same runner as the command line (branlang/cli.py)
 from .cli import run
 from .common import BranError, describe
+from . import extensions
 from . import stdlib
 from . import liverun
 from . import sandbox
@@ -266,7 +267,7 @@ def too_many_requests(limiter, error_text):
     allowed, wait = limiter.check(webguard.visitor_key(request.remote_addr))
     if allowed:
         return None
-    reply = jsonify({**BUSY_JSON, "error": error_text.format(wait=wait)})
+    reply = jsonify({**BUSY_JSON, "error": error_text.format(wait="1 second" if wait == 1 else f"{wait} seconds")})
     reply.headers['Retry-After'] = str(wait)
     return reply, 429
 
@@ -371,7 +372,7 @@ def index():
 def run_code():
     # The rate limit comes before the body is read, so a refused visitor costs no upload time.
     limited = too_many_requests(guard()["runs"], "BranLang Error: Slow down a little: too many runs in a "
-                                                "short time. Try again in {wait} seconds.")
+                                                "short time. Try again in {wait}.")
     if limited:
         return limited
     data = request.get_json() or {}
@@ -463,7 +464,7 @@ def live_reply(events, on_close=None):
 @app.route('/run_live', methods=['POST'])
 def run_live():
     limited = too_many_requests(guard()["runs"], "BranLang Error: Slow down a little: too many runs in a "
-                                                "short time. Try again in {wait} seconds.")
+                                                "short time. Try again in {wait}.")
     if limited:
         return limited
     data = request.get_json() or {}
@@ -537,9 +538,20 @@ def example_info(example_id):
     return {"id": example_id, "title": title, "description": description}
 
 
+def example_runs_here(example_id):
+    """Whether the program can run in the current mode: safe mode turns off extensions that use files, the
+    network or hardware (unless BRANLANG_ALLOW_CAPABILITIES allows them), so the menu leaves those examples out."""
+    if not app.config['SAFE_MODE']:
+        return True
+    with open(example_path(example_id), encoding='utf-8') as f:
+        names = re.findall(r'^\s*import\s+"(\w+)"', f.read(), re.MULTILINE)
+    found = [extensions.find_extension(name, include_user=False) for name in names]
+    return not any(info and extensions.blocked_capabilities(info, safe_mode=True) for info in found)
+
+
 @app.route('/examples')
 def examples():
-    return jsonify([example_info(i) for i in example_ids()])
+    return jsonify([example_info(i) for i in example_ids() if example_runs_here(i)])
 
 
 @app.route('/examples/<example_id>')
@@ -556,7 +568,7 @@ def complete():
     if not app.config['AUTOCOMPLETE']:
         return jsonify({"error": "AI autocomplete is turned off on this server."}), 403
     limited = too_many_requests(guard()["completions"], "Too many autocomplete requests. "
-                                                        "Try again in {wait} seconds.")
+                                                        "Try again in {wait}.")
     if limited:
         return limited
     api_key = os.getenv("GOOGLE_API_KEY")
