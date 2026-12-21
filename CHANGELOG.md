@@ -67,11 +67,11 @@ against a small MQTT broker started on this computer).
   function couldn't call one defined after it, or use a variable its block declared on a later line (it
   looked for a global instead), and the functions of an imported `.bl` file used the importing program's
   variables instead of the file's own. `import "math"` inside a function or block is now a constant of that
-  block, as on the AST interpreter. A file imported by two files now runs once for each on the VM too, each
-  with its own variables (the VM used to share one copy). Still different: `import "file.bl"` inside a
-  function or block puts the file's names in the program's globals on the VM, where the AST interpreter keeps
-  them in the block; and a name declared both with `mem` and with `const` in one block can be constant on
-  one engine and not on the other when a function assigns to it.
+  block, as on the AST interpreter, and so are the names of `import "file.bl"` there (the VM used to put
+  them in the program's globals). A file imported by two files now runs once for each on the VM too, each
+  with its own variables (the VM used to share one copy). A name declared both with `mem` and with `const`
+  in one block is now constant on the VM exactly while it is on the AST interpreter, also when a function
+  assigns to it.
 
 **Tests:** `tests/engine_parity.bl`, `tests/scope_rules.bl` (with `tests/modules/scope_counter.bl`),
 `tests/break_outside_loop.bl`, `tests/continue_in_function.bl` and `tests/return_outside_function.bl`.

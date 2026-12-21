@@ -20,3 +20,12 @@ scope_user.bl ran its own copy, and its names replace ours: counter 1 counter 2
 --- import inside a function makes a local constant ---
 9.0
 Undefined variable 'math'.
+--- import of a file inside a function: its names belong to the function ---
+20 1 2
+40
+Cannot assign to constant 'LIMIT'.
+Undefined variable 'LIMIT'.
+--- a name declared both with mem and with const ---
+changed
+Cannot assign to constant 'mode'.
+changed
