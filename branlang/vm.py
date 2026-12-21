@@ -1,12 +1,12 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
-from natives import (make_builtins, type_name, not_callable_message, string_index_message,
+from .natives import (make_builtins, type_name, not_callable_message, string_index_message,
                      MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE)
-import stdlib
-from common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
-from common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
-from common import allow_deep_recursion
-from bytecode import Op, NativeFunction, Closure, Upvalue, UNSET
-from compiler import Compiler
+from . import stdlib
+from .common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
+from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
+from .common import allow_deep_recursion
+from .bytecode import Op, NativeFunction, Closure, Upvalue, UNSET
+from .compiler import Compiler
 
 __all__ = ['VM', 'VMError', 'CompileError', 'Compiler']
 
@@ -752,8 +752,8 @@ class VM:
         exports = self.module_cache.get(filename)
         if exports is None:
             path = stdlib.import_file_path(filename, VMError)  # also $BRANLANG_HOME/libs
-            from lexer import Lexer
-            from parser_ast import Parser
+            from .lexer import Lexer
+            from .parser_ast import Parser
             try:
                 with open(path, 'r', encoding='utf-8') as f: source = f.read()
             except FileNotFoundError:

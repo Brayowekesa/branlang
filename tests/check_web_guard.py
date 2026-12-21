@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 
-import webguard  # noqa: E402
+from branlang import webguard  # noqa: E402
 
 failures = []
 
@@ -59,7 +59,7 @@ check("Once runs once", once_calls == [1], once_calls)
 
 # ---- through the web IDE --------------------------------------------------------
 try:
-    import app as web
+    from branlang import app as web
 except ImportError:
     print("Flask is not installed: skipping the web IDE part.")
     web = None
@@ -140,7 +140,7 @@ if web is not None:
 
     # Behind a reverse proxy (BRANLANG_PROXY_COUNT=1), visitors are told apart by X-Forwarded-For.
     script = (
-        "import app as web, webguard\n"
+        "from branlang import app as web, webguard\n"
         "c = web.app.test_client()\n"
         "web.guard()['runs'] = webguard.RateLimiter(per_minute=60, burst=1)\n"
         "h = lambda ip: {'X-Forwarded-For': ip}\n"

@@ -32,7 +32,7 @@ jobs:
       - name: Web IDE smoke test
         run: |
           python - <<'EOF'
-          from app import app
+          from branlang.app import app
           c = app.test_client()
           assert c.get('/').status_code == 200
           assert c.get('/reference').status_code == 200

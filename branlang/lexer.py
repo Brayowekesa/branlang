@@ -1,6 +1,6 @@
 # lexer.py
 from enum import Enum
-from common import LexerError
+from .common import LexerError
 
 class TokenType(Enum):
     MEM, CONST, SHOW, FN, RETURN, WHEN, OTHERWISE, LOOP, FOR, FROM, TO, STEP, IMPORT, TRY, CATCH, NULL, BREAK, CONTINUE = 'MEM','CONST','SHOW','FN','RETURN','WHEN','OTHERWISE','LOOP','FOR','FROM','TO','STEP','IMPORT','TRY','CATCH','NULL','BREAK','CONTINUE'

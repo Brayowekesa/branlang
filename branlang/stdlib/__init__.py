@@ -66,7 +66,7 @@ def is_module(name):
     In safe mode only bundled extensions count."""
     if name in MODULE_NAMES:
         return True
-    import extensions
+    from .. import extensions
     return extensions.find_extension(name) is not None
 
 
@@ -75,7 +75,7 @@ def load_module(name, Error, call, is_callable):
     `import "name"`; problems are raised as Error(plain-English text)."""
     if name in MODULE_NAMES:
         return load(name, Error, call, is_callable)
-    import extensions
+    from .. import extensions
     return extensions.load_extension(name, Error, call, is_callable)
 
 
@@ -90,7 +90,7 @@ def module_not_found_message(name):
     message = f"Module not found: '{name}'"
     if not looks_like_module_name(name):
         return message
-    import extensions
+    from .. import extensions
     found = list(MODULE_NAMES) + [n for n in extensions.available_names() if n not in MODULE_NAMES]
     return (message + f". There is no built-in module or extension called '{name}'. "
             "Available: " + ", ".join(found) + f". To import a BranLang file, write its name with .bl, "
@@ -104,7 +104,7 @@ def import_file_path(filename, Error):
         if looks_like_module_name(filename):
             raise Error(module_not_found_message(filename))
         raise Error(blocked_message(f"Importing a file ('{filename}')"))
-    import extensions
+    from .. import extensions
     path = extensions.find_library(filename)
     if path is None:
         raise Error(module_not_found_message(filename))
@@ -113,7 +113,7 @@ def import_file_path(filename, Error):
 
 def load(name, Error, call, is_callable):
     """The members of built-in module `name` (a fresh dict each time)."""
-    module = importlib.import_module(f"stdlib.{name}")
+    module = importlib.import_module(f".{name}", __name__)
     members = dict(module.build(ModuleContext(Error, call, is_callable)))
     for alias, original in ALIASES.get(name, {}).items():
         members.setdefault(alias, members[original])
@@ -213,7 +213,7 @@ def emit_figure(svg, filename=None):
 # that runs too long stops with a LimitError. The CLI and REPL never turn it on.
 import time
 
-from common import LimitError
+from ..common import LimitError
 
 
 def is_safe_mode():

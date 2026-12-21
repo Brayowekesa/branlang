@@ -1,8 +1,8 @@
 # repl.py - interactive BranLang prompt: python branlang.py (no file)
 import sys
-from lexer import Lexer, Token, TokenType
-from parser_ast import Parser, Block, FnCall, VarAccess
-from common import BranError, LexerError, ParserError, describe, to_text
+from .lexer import Lexer, Token, TokenType
+from .parser_ast import Parser, Block, FnCall, VarAccess
+from .common import BranError, LexerError, ParserError, describe, to_text
 
 PROMPT, CONTINUE_PROMPT = "bran> ", "...   "
 ECHO = "__repl_echo"  # built-in the REPL adds to print the value of an expression
@@ -61,13 +61,13 @@ class Session:
     def __init__(self, engine='vm'):
         self.engine = engine
         if engine == 'vm':
-            from vm import VM, Compiler
-            from bytecode import NativeFunction
+            from .vm import VM, Compiler
+            from .bytecode import NativeFunction
             self.compile = lambda tree: Compiler().compile(tree)
             self.vm = VM(self.compile(Block([])))
             self.vm.globals[ECHO] = NativeFunction(ECHO, echo)
         else:
-            from interpreter import Interpreter, BuiltInFunction
+            from .interpreter import Interpreter, BuiltInFunction
             self.interpreter = Interpreter()
             self.interpreter.globals.define(ECHO, BuiltInFunction(ECHO, echo), is_constant=True)
 
@@ -113,7 +113,7 @@ def main(engine='vm'):
             import readline  # noqa: F401  (arrow keys and history, where available)
         except ImportError:
             pass
-        from version import VERSION
+        from .version import VERSION
         print(f"BranLang {VERSION} REPL ({engine} engine). Blocks end with an empty line. Type exit to quit.")
     session = Session(engine)
     while True:

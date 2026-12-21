@@ -1,12 +1,12 @@
-# sandbox.py - run a BranLang program in safe mode (used by the web IDE).
+# branlang/sandbox.py - run a BranLang program in safe mode (used by the web IDE).
 #
 # Two layers:
 #   run_safely(...)        runs the program in this process with stdlib.safe_mode() on:
 #                          no read_file/write_file/file imports, a time limit checked by
 #                          both engines on every loop iteration and call, an output size
 #                          limit, and figures captured (never written to disk).
-#   run_in_subprocess(...) runs run_safely in a fresh Python process (this file run as a
-#                          script) with a memory limit, a CPU limit and a hard kill timeout,
+#   run_in_subprocess(...) runs run_safely in a fresh Python process (_worker_command: a new
+#                          Python running _worker_main) with a memory limit, a CPU limit and a hard kill timeout,
 #                          and without the server's environment variables (no API keys).
 #                          This also stops work the engines cannot interrupt, such as one
 #                          huge calculation like 10 ** 10 ** 9.
@@ -41,7 +41,7 @@ WORKER_ENV_KEYS = ("PATH", "SYSTEMROOT", "PYTHONPATH", "PYTHONHOME", "LANG", "LC
 
 
 def time_limit_error(time_limit):
-    import stdlib
+    from . import stdlib
     return "BranLang Error: " + stdlib.time_limit_message(time_limit)
 
 
@@ -98,9 +98,9 @@ def run_safely(source, stdin_text="", engine=None, time_limit=DEFAULT_TIME_LIMIT
     """Run a program in this process in safe mode and return its result as a dict.
     With send (a function taking one event dict), output and live chart updates are also sent while
     the program runs (see LIVE EVENTS)."""
-    import stdlib
-    from branlang import run
-    from common import BranError, describe
+    from . import stdlib
+    from .cli import run
+    from .common import BranError, describe
 
     output = stdlib.LimitedOutput(output_limit)
     error = None
@@ -149,6 +149,13 @@ def _worker_env():
     return env
 
 
+def _worker_command():
+    """A fresh Python that loads this very branlang package (from its folder, so another `branlang` on
+    PYTHONPATH cannot take its place) and runs _worker_main."""
+    from .extensions import package_bootstrap
+    return [sys.executable, "-c", package_bootstrap("from branlang.sandbox import _worker_main; _worker_main()")]
+
+
 def _failed(error):
     return {"ok": False, "output": "", "error": error, "plots": []}
 
@@ -187,7 +194,7 @@ def run_in_subprocess(source, stdin_text="", engine=None, time_limit=DEFAULT_TIM
 
 
 class _Worker:
-    """A worker process (this file run as a script) in an empty temporary folder, killed after
+    """A worker process (_worker_command) in an empty temporary folder, killed after
     time_limit + HARD_KILL_GRACE seconds. on_exit, if given, is called once when the process has ended,
     from a watcher thread, so it runs even when nobody reads the worker's output any more."""
     def __init__(self, time_limit, on_exit=None):
@@ -199,7 +206,7 @@ class _Worker:
         self.errors = tempfile.TemporaryFile("w+", encoding="utf-8")
         try:
             self.process = subprocess.Popen(
-                [sys.executable, os.path.abspath(__file__)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                _worker_command(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=self.errors, text=True, encoding="utf-8", env=_worker_env(), cwd=self.workdir.name)
         except BaseException:
             self.errors.close()
@@ -348,5 +355,5 @@ def _worker_main():
         sys.stdout.flush()
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # python -m branlang.sandbox: a worker that reads one request from stdin
     _worker_main()

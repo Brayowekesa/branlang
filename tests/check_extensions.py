@@ -6,6 +6,7 @@
 #   - search order: stdlib modules, then bundled extensions, then $BRANLANG_HOME/extensions;
 #     stdlib names cannot be taken; folders starting with _ or . are ignored
 #   - loading: aliases, ctx.extension_dir / ctx.safe_mode, relative imports inside an extension,
+#     the old module names (import stdlib, from common import ...) for extensions written for v0.6.0 and earlier,
 #     two extensions with same-named helper files, fixed text when extension.py fails, a missing
 #     Python package, an unknown import
 #   - safe mode: capabilities are blocked (in this process and in the sandbox worker process),
@@ -31,12 +32,12 @@ os.environ["BRANLANG_HOME"] = str(HOME)
 os.environ.pop("BRANLANG_ALLOW_CAPABILITIES", None)
 os.chdir(TMP)
 
-import branpkg  # noqa: E402
-import extensions  # noqa: E402
-import sandbox  # noqa: E402
-import stdlib  # noqa: E402
+from branlang import branpkg  # noqa: E402
+from branlang import extensions  # noqa: E402
+from branlang import sandbox  # noqa: E402
+from branlang import stdlib  # noqa: E402
 from branlang import run  # noqa: E402
-from common import BranError  # noqa: E402
+from branlang.common import BranError  # noqa: E402
 
 ENGINES = ("vm", "ast")
 SAFE_OFF = "which is turned off in the web playground (safe mode)."
@@ -239,6 +240,61 @@ def main():
     same_on_both("import math still loads stdlib", 'import "math"\nshow(math.sqrt(9))', "3.0\n")
     same_on_both("import the bundled sensor", 'import "sensor"\nshow(sensor.unit(sensor.simulated("pressure")))',
                  "kPa\n")
+
+    # User extensions written for v0.6.0 and earlier import the old top-level names. Inside the extension's
+    # own code (extension.py, its helper files, and imports done later inside functions) those names give the
+    # package's modules (one copy: same objects, same state), even when something unrelated with the same name
+    # is on sys.path. Nothing outside the extension sees the old names, and sys.modules never gets them.
+    shadow = TMP / "shadow"
+    make_extension(shadow, None, None, files={"common.py": "UNRELATED = 'an unrelated common module'\n"})
+    sys.path.insert(0, str(shadow))  # an unrelated `common` on the path, like a PYTHONPATH entry
+    make_extension(user_dir / "old_names", None,
+                   "import stdlib\n"
+                   "import stdlib.plot\n"
+                   "import extensions\n"
+                   "from common import to_text, BranError\n"
+                   "from natives import type_name\n"
+                   "from stdlib import _check as check\n"
+                   "from stdlib._complex import Complex\n"
+                   "from . import common as own_common\n"       # the extension's own helper called common.py
+                   "from . import _helper\n"                    # a helper that uses the old names too
+                   "import branlang.common, branlang.stdlib.plot, branlang.stdlib._complex\n\n"
+                   "def build(ctx):\n"
+                   "    from stdlib import plot\n"
+                   "    def later(args):\n"
+                   "        import version\n"                    # imported only when the member is called
+                   "        from common import to_text as t\n"
+                   "        return t(version.VERSION == branlang.version.VERSION)\n"
+                   "    same = (stdlib is branlang.stdlib and plot is branlang.stdlib.plot\n"
+                   "            and stdlib.plot is plot and extensions is branlang.extensions\n"
+                   "            and BranError is branlang.common.BranError and _helper.SAME\n"
+                   "            and Complex is branlang.stdlib._complex.Complex)\n"
+                   "    return {'text': lambda args: to_text(args[0]), 'kind': lambda args: type_name(args[0]),\n"
+                   "            'same': same, 'name': stdlib.__spec__.name, 'safe': stdlib.is_safe_mode(),\n"
+                   "            'own': own_common.WHO, 'later': later}\n",
+                   files={"common.py": "WHO = 'own helper'\n",
+                          "_helper.py": "import branlang.common\nfrom common import BranError\n"
+                                        "SAME = BranError is branlang.common.BranError\n"})
+    old_keys = ("stdlib", "common", "natives", "extensions", "version", "stdlib.plot")
+    try:
+        same_on_both("old module names in a user extension (import stdlib, from common import to_text)",
+                     'import "old_names"\nshow(old_names.text([1, "a"]), old_names.kind(2.5), old_names.same)\n'
+                     'show(old_names.name, old_names.safe, old_names.own, old_names.later())',
+                     '[1, "a"] float true\nbranlang.stdlib false own helper true\n')
+        import common as unrelated  # code outside the extension still gets the unrelated module
+        check("other code keeps the unrelated common", getattr(unrelated, "UNRELATED", None) is not None,
+              repr(unrelated))
+    finally:
+        sys.path.remove(str(shadow))
+        sys.modules.pop("common", None)
+    leaked = [k for k in old_keys if k in sys.modules and k != "common"]
+    check("old names never enter sys.modules", not leaked, repr(leaked))
+    try:
+        import version  # noqa: F401
+        check("no leak: import version outside an extension fails", False, repr(version))
+    except ModuleNotFoundError:
+        pass
+    sys.modules.pop("version", None)
 
     available = ", ".join(list(stdlib.MODULE_NAMES) + extensions.available_names())
     same_on_both("unknown import", 'import "nosuch"', "",

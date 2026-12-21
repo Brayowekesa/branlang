@@ -1,12 +1,12 @@
 # interpreter.py
-from lexer import Lexer, TokenType
-from parser_ast import Parser, VarAccess, MemberAccess
-from common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
-from common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
-from common import allow_deep_recursion
-from natives import make_builtins, not_callable_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
-from parser_ast import callee_label
-import stdlib
+from .lexer import Lexer, TokenType
+from .parser_ast import Parser, VarAccess, MemberAccess
+from .common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
+from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
+from .common import allow_deep_recursion
+from .natives import make_builtins, not_callable_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
+from .parser_ast import callee_label
+from . import stdlib
 
 class ReturnValue(Exception):
     def __init__(self, value): self.value = value

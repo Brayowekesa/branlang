@@ -1,6 +1,6 @@
 # parser_ast.py
-from lexer import Lexer, TokenType, Token
-from common import ParserError, BranError, note_location, FOREIGN_KEYWORD_HINTS, foreign_keyword_message
+from .lexer import Lexer, TokenType, Token
+from .common import ParserError, BranError, note_location, FOREIGN_KEYWORD_HINTS, foreign_keyword_message
 
 class AST: pass
 class BinOp(AST):

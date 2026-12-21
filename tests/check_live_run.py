@@ -17,8 +17,8 @@ os.chdir(ROOT)
 os.environ.pop("BRANLANG_ALLOW_CAPABILITIES", None)
 os.environ["BRANLANG_SAFE_MODE"] = "1"
 
-import liverun  # noqa: E402
-import sandbox  # noqa: E402
+from branlang import liverun  # noqa: E402
+from branlang import sandbox  # noqa: E402
 
 failures = []
 
@@ -134,7 +134,7 @@ check(results.get("a") == "".join(f"A{i}\n" for i in range(1, 31))
       f"[full] two live runs mixed their output: {results}")
 
 # The /run_live endpoint.
-import app as ide  # noqa: E402
+from branlang import app as ide  # noqa: E402
 
 client = ide.app.test_client()
 for safe in (True, False):

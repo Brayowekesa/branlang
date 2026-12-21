@@ -27,8 +27,8 @@ import struct
 import time
 from collections import deque
 
-import stdlib
-from common import BranError, to_text
+from branlang import stdlib
+from branlang.common import BranError, to_text
 
 OPTIONS = ("client_id", "username", "password", "keepalive", "timeout", "seed")
 MAX_WAITING = 10_000            # messages kept per client; when more arrive, the oldest are dropped

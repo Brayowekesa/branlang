@@ -7,15 +7,20 @@ To see where the project is going, read [ROADMAP.md](ROADMAP.md). Rules for AI c
 ## 1. The big picture
 
 ```
+All code is in one Python package, branlang/ (paths below are inside it unless they start with a folder name).
+
 source.bl ──► Lexer ──► tokens ──► Parser ──► AST ─┬─► Interpreter (tree-walking, --ast)
- (lexer.py)            (parser_ast.py)            │
+ (lexer.py)            (parser_ast.py)            │   (interpreter.py)
                                                   └─► Compiler ──► bytecode Chunk ──► VM (default)
                                                      (compiler.py)  (bytecode.py)      (vm.py)
 
 Shared by both engines:  natives.py (built-in functions)
-                         stdlib/    (import "math", "plot", ...)
+                         stdlib/    (import "math", "plot", ...; branlang/stdlib/)
                          common.py  (errors, line numbers, error messages)
-Front ends:              branlang.py (CLI + REPL), repl.py, app.py (web IDE; liverun.py, sandbox.py), run_tests.py
+Front ends:              cli.py (CLI; python -m branlang), repl.py, app.py (web IDE; liverun.py, sandbox.py),
+                         branpkg.py; checkout launchers at the top: branlang.py, app.py, branpkg.py, run_tests.py
+Data (not code):         extensions/, templates/, examples/ at the top of the repository
+                         (installed inside the package, in branlang/_data/)
 ```
 
 BranLang has **one language and two engines**. The VM is the default. The AST interpreter is the
@@ -24,34 +29,41 @@ is added once to the lexer and parser, then given meaning in each engine.
 
 ## 2. Files
 
+BranLang's Python code is one package, `branlang/`, so `pip install branlang` adds a single top-level name.
+Inside it, modules import each other with relative imports (`from .common import BranError`); code outside it
+(tests, tools, extensions) uses `from branlang import stdlib`, `from branlang.common import ...`.
+
 | File | Job |
 |---|---|
-| `lexer.py` | Turns text into tokens. Handles keywords (including aliases such as `yeet` for `throw`), indentation (INDENT/DEDENT), string escapes, `{expr}` interpolation (TEMPLATE tokens), and numbers with `_` separators or scientific notation. |
-| `parser_ast.py` | Turns tokens into AST nodes. It stamps `node.line` and `node.file` on every statement for error messages. String interpolation becomes `"" + ...` additions here, so the engines never see it. |
-| `interpreter.py` | Tree-walking engine (`python branlang.py --ast file.bl`). It is simple and acts as the reference for what the language means. |
-| `compiler.py` | Turns the AST into bytecode, and records a line table (`mark_line`) for error messages. Names are found as in the AST interpreter, which looks them up while running: a local is found at compile time, but a name that a nested function uses before its block declares it is hoisted (a local holding `UNSET` from the block's start, `hoist_names`) and looked up with `GET_DYNAMIC`/`SET_DYNAMIC`. Each closure keeps the globals of the file it was made in (`Closure.globals`). |
-| `bytecode.py` | Opcodes, `Chunk`, and VM value types (closures, classes, instances, `NativeFunction`). |
-| `vm.py` | Stack-based bytecode engine, the default (`python branlang.py file.bl`). |
-| `natives.py` | `make_builtins(Error, call, is_callable)`, the built-in functions shared by both engines (`len`, `map`, `range`, `vibe`, ...). |
-| `common.py` | `BranError` and its subclasses, `note_location`, `describe` (the user-facing error text, including the Gen Z wording), and `from_python_error` (turns Python exceptions into BranLang errors). |
-| `stdlib/` | Built-in modules loaded with `import "name"`: `math`, `solve`, `stats`, `matrix`, `plot`, `eng`, `genz`, plus `reference.py` (cheat-sheet data). Files starting with `_` are private helpers. `stdlib.is_module`/`load_module` are what both engines call for `import "name"`; they also load extensions. |
-| `extensions.py` | The extension loader (section 6): finds, lists, validates and loads extensions, checks capabilities and required packages, and finds `.bl` libraries in `$BRANLANG_HOME/libs`. |
-| `extensions/` | Bundled extensions, one folder each (`extensions/sensor/` is the simulated sensor and the template for new extensions). |
-| `branpkg.py` | The package tool: `python branpkg.py install / list / info / remove / new / test` for extensions and `.bl` libraries. |
-| `branlang.py` | Command line: `run(source, engine)`, `python branlang.py [--ast] [file.bl]`. Without a file it starts the REPL. |
-| `version.py` | The BranLang version (`VERSION`), shown by `python branlang.py --version` and the REPL banner. It is also the package version in `pyproject.toml`. |
-| `pyproject.toml` | Packaging (setuptools): `pip install .` installs the top-level modules and `stdlib/` as they are, plus `extensions/`, `templates/` and `examples/` as data in a `branlang_data/` folder next to them (`extensions.data_dir(name)` finds a folder there or at the top of a checkout). Commands: `branlang` (`branlang.main`), `branpkg` (`branpkg.main`), `branlang-ide` (`branlang.ide_main`, needs the `[ide]` extra: Flask, python-dotenv, requests). The core has no dependencies. |
-| `repl.py` | Interactive prompt. It keeps state between inputs and prints the value of a bare expression. |
-| `app.py`, `templates/index.html` | Flask web IDE: `/run`, `/run_live` (what the Run button uses: output and live charts streamed while the program runs, section 7), `/reference`, `/examples`, `/complete` (optional Gemini autocomplete). |
-| `sandbox.py` | Safe mode for the web IDE (section 7): `run_safely` (in-process, both engines), `run_in_subprocess` (a limited worker process) and `stream_in_subprocess` (the same worker, streaming live events). |
-| `liverun.py` | The live run in full mode: `stream_in_process` runs the program in a server thread and yields the same live events as `stream_in_subprocess`. |
-| `webguard.py` | Limits for a shared web IDE (safe mode only): programs running at once, requests per visitor. |
+| `branlang/lexer.py` | Turns text into tokens. Handles keywords (including aliases such as `yeet` for `throw`), indentation (INDENT/DEDENT), string escapes, `{expr}` interpolation (TEMPLATE tokens), and numbers with `_` separators or scientific notation. |
+| `branlang/parser_ast.py` | Turns tokens into AST nodes. It stamps `node.line` and `node.file` on every statement for error messages. String interpolation becomes `"" + ...` additions here, so the engines never see it. |
+| `branlang/interpreter.py` | Tree-walking engine (`python branlang.py --ast file.bl`). It is simple and acts as the reference for what the language means. |
+| `branlang/compiler.py` | Turns the AST into bytecode, and records a line table (`mark_line`) for error messages. Names are found as in the AST interpreter, which looks them up while running: a local is found at compile time, but a name that a nested function uses before its block declares it is hoisted (a local holding `UNSET` from the block's start, `hoist_names`) and looked up with `GET_DYNAMIC`/`SET_DYNAMIC`. Each closure keeps the globals of the file it was made in (`Closure.globals`). |
+| `branlang/bytecode.py` | Opcodes, `Chunk`, and VM value types (closures, classes, instances, `NativeFunction`). |
+| `branlang/vm.py` | Stack-based bytecode engine, the default (`python branlang.py file.bl`). |
+| `branlang/natives.py` | `make_builtins(Error, call, is_callable)`, the built-in functions shared by both engines (`len`, `map`, `range`, `vibe`, ...). |
+| `branlang/common.py` | `BranError` and its subclasses, `note_location`, `describe` (the user-facing error text, including the Gen Z wording), and `from_python_error` (turns Python exceptions into BranLang errors). |
+| `branlang/stdlib/` | Built-in modules loaded with `import "name"`: `math`, `solve`, `stats`, `matrix`, `plot`, `eng`, `genz`, plus `reference.py` (cheat-sheet data). Files starting with `_` are private helpers. `stdlib.is_module`/`load_module` are what both engines call for `import "name"`; they also load extensions. |
+| `branlang/extensions.py` | The extension loader (section 6): finds, lists, validates and loads extensions, checks capabilities and required packages, finds `.bl` libraries in `$BRANLANG_HOME/libs`, and lets user extensions written before the package keep importing the old module names (`import stdlib`, `from common import ...`; `old_name_builtins`). `data_dir(name)` finds a data folder (`extensions`, `templates`, `examples`) at the top of a checkout or in `branlang/_data/` when installed. |
+| `extensions/` | Bundled extensions, one folder each (`extensions/sensor/` is the simulated sensor and the template for new extensions). Data, not part of the package's code: installed as `branlang/_data/extensions/`. |
+| `branlang/branpkg.py` | The package tool: `python branpkg.py install / list / info / remove / new / test` (the `branpkg` command) for extensions and `.bl` libraries. |
+| `branlang/testing.py` | Runs golden tests and examples, each in its own process (`run_single_test`, `run_example`, `golden_tests`); used by `run_tests.py` and `branpkg test`. |
+| `branlang/cli.py`, `branlang/__main__.py` | Command line: `run(source, engine)`, `main()` (`python branlang.py [--ast] [file.bl]`, `python -m branlang`, the `branlang` command; without a file it starts the REPL) and `ide_main()` (`branlang-ide`). `branlang/__init__.py` gives `branlang.run`, `branlang.main` and `branlang.__version__`. |
+| `branlang/version.py` | The BranLang version (`VERSION`, also `branlang.__version__`), shown by `python branlang.py --version` and the REPL banner. It is also the package version in `pyproject.toml`. |
+| `branlang.py`, `app.py`, `branpkg.py` | Launchers for a checkout (`python branlang.py`, `python app.py`, `python branpkg.py`): each calls into the package. Not installed by pip. `import app` / `import branpkg` next to them give `branlang.app` / `branlang.branpkg`. |
+| `pyproject.toml`, `MANIFEST.in` | Packaging (setuptools): the wheel installs only the `branlang` package (with `branlang.stdlib`), plus `extensions/`, `templates/` and `examples/` as data in `branlang/_data/`. Commands: `branlang` (`branlang.cli:main`), `branpkg` (`branlang.branpkg:main`), `branlang-ide` (`branlang.cli:ide_main`, needs the `[ide]` extra: Flask, python-dotenv, requests). The sdist (`MANIFEST.in`) has the whole project needed to build the wheel and run the tests, never `.env`. The core has no dependencies. |
+| `.github/workflows/publish.yml`, `docs/RELEASING.md` | Publishing to PyPI from a GitHub Release with Trusted Publishing (no tokens), and the release steps. |
+| `branlang/repl.py` | Interactive prompt. It keeps state between inputs and prints the value of a bare expression. |
+| `branlang/app.py`, `templates/index.html` | Flask web IDE: `/run`, `/run_live` (what the Run button uses: output and live charts streamed while the program runs, section 7), `/reference`, `/examples`, `/complete` (optional Gemini autocomplete). |
+| `branlang/sandbox.py` | Safe mode for the web IDE (section 7): `run_safely` (in-process, both engines), `run_in_subprocess` (a limited worker process) and `stream_in_subprocess` (the same worker, streaming live events). |
+| `branlang/liverun.py` | The live run in full mode: `stream_in_process` runs the program in a server thread and yields the same live events as `stream_in_subprocess`. |
+| `branlang/webguard.py` | Limits for a shared web IDE (safe mode only): programs running at once, requests per visitor. |
 | `Dockerfile`, `requirements-deploy.txt`, `DEPLOY.md` | Hosting the web IDE for other people (gunicorn, a user with no rights). |
-| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, `tests/check_live_run.py`, `tests/check_server_limits.py`, `tests/check_vscode.py`, `tests/check_packaging.py` (builds and installs the wheel in a fresh virtual environment), `tests/check_bench.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl`, `tests/check_*.py` and `examples/*.bl`. |
+| `run_tests.py`, `tests/` | Golden-file tests (`x.bl` → `x.out` / `x.err`), `tests/check_reference.py`, `tests/check_language_doc.py`, `tests/check_language_examples.py`, `tests/check_safe_mode.py`, `tests/check_web_guard.py`, `tests/check_extensions.py`, `tests/check_live_run.py`, `tests/check_server_limits.py`, `tests/check_vscode.py`, `tests/check_packaging.py` (builds the sdist, then the wheel from it, checks both, and installs the wheel in a fresh virtual environment), `tests/check_bench.py`, every `examples/*.bl`, and every bundled extension's `tests/*.bl`, `tests/check_*.py` and `examples/*.bl`. |
 | `examples/` | Engineering and math demos, also shown in the IDE's Examples menu. All of them must run without errors. |
 | `benchmarks/` | Benchmark programs for both engines (`tools/bench.py`, results in `docs/BENCHMARKS.md`). Not golden tests: `tests/check_bench.py` runs each at a small size and checks its checksum. |
 | `docs/` | The language reference `docs/LANGUAGE.md` (generated; its hand-written source is `docs/language_template.md`), images and generated reports (for example `docs/TEST_RESULTS.md`). |
-| `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. `bench.py` times `benchmarks/*.bl` on both engines (`--quick`, `--profile`). `gen_vscode_grammar.py` writes the keyword, built-in and module lists of the VS Code grammar from `lexer.KEYWORDS`, `natives.py`, `stdlib.MODULE_NAMES` and the bundled extensions, and the version in `editors/vscode/package.json` and in the install commands of both READMEs from `version.py`. |
+| `tools/` | Developer scripts, standard library only. `gen_language_doc.py` writes `docs/LANGUAGE.md` from `docs/language_template.md`, `branlang/stdlib/reference.py`, `stdlib.ALIASES` and the lexer's keywords. `bench.py` times `benchmarks/*.bl` on both engines (`--quick`, `--profile`). `gen_vscode_grammar.py` writes the keyword, built-in and module lists of the VS Code grammar from `lexer.KEYWORDS`, `natives.py`, `stdlib.MODULE_NAMES` and the bundled extensions, and the version in `editors/vscode/package.json`, in the install commands of both READMEs and in README's "**Version X.Y.Z**" line from `branlang/version.py`. |
 | `editors/vscode/` | VS Code extension for `.bl` files, with no code and no build step: `package.json`, the TextMate grammar `syntaxes/branlang.tmLanguage.json` (hand-written, except the lists `tools/gen_vscode_grammar.py` fills in), `language-configuration.json` (comments, brackets, indentation after `:`) and `snippets/branlang.json`. `tests/check_vscode.py` checks it is up to date, that every lexer keyword is highlighted, that its regexes compile, that sample lines highlight as expected, and that every snippet parses. A change to the lexer's keywords needs `python tools/gen_vscode_grammar.py`. |
 
 ## 3. Invariants (rules that must always hold)
@@ -61,9 +73,9 @@ These are the rules the project relies on. Breaking one is a bug, even if the ch
 1. **Both engines behave the same.** For every program, the VM and the AST interpreter print the same
    output and the same error text. Any behaviour change is made in both engines in the same change.
    The only exception is a test marked `// vm-only` on its first line, for things the AST engine cannot do.
-2. **One parser.** Syntax lives only in `lexer.py` and `parser_ast.py`. Syntax sugar (interpolation,
+2. **One parser.** Syntax lives only in `branlang/lexer.py` and `branlang/parser_ast.py`. Syntax sugar (interpolation,
    compound assignment, aliases) is removed in the parser where possible, so the engines stay small.
-3. **Built-ins live in one place.** A built-in function goes in `natives.py`, or in a stdlib module, never in only one engine.
+3. **Built-ins live in one place.** A built-in function goes in `branlang/natives.py`, or in a stdlib module, never in only one engine.
    Built-ins take a single `args` list and raise the `Error` class they are given, so `try/catch` works.
 4. **Users never see a Python traceback.** Python exceptions become BranLang errors with a line number
    (`common.from_python_error`, `note_location`). Error messages are fixed text that does not change between Python versions.
@@ -73,11 +85,13 @@ These are the rules the project relies on. Breaking one is a bug, even if the ch
    only the Python standard library. Flask and requests are needed only by the web IDE. Hardware, network
    and third-party libraries belong in extensions (section 6), never in the core.
 7. **Everything is tested and documented.** A new built-in or module member gets: an entry in
-   `stdlib/reference.py` (the cheat sheet), a use in at least one test, and a line in the README if a user will see it.
+   `branlang/stdlib/reference.py` (the cheat sheet), a use in at least one test, and a line in the README if a user will see it.
    `tests/check_reference.py` fails the run when a documented name is missing or has no test.
 8. **Examples always run.** `run_tests.py` runs every `examples/*.bl`, so a broken example fails the run.
 
 ## 4. How a feature is added (the checklist)
+
+All paths here are in the `branlang/` package.
 
 1. **Syntax** (if any): tokens in `lexer.py`, an AST node and parse rule in `parser_ast.py` (stamp `line`/`file`).
 2. **AST engine**: a `visit_<Node>` method in `interpreter.py`.
@@ -94,7 +108,7 @@ These are the rules the project relies on. Breaking one is a bug, even if the ch
 ## 5. The stdlib module contract
 
 ```python
-# stdlib/<name>.py
+# branlang/stdlib/<name>.py
 def build(ctx):
     # ctx.Error            raise ctx.Error("message"); try/catch can catch it
     # ctx.call(fn, args)   call a BranLang function (lambda, fn, built-in)
@@ -102,7 +116,7 @@ def build(ctx):
     return {"member": python_function_taking_args_list, "constant": 3.14}
 ```
 
-- Register the name in `MODULE_NAMES` in `stdlib/__init__.py`, and add plain-English aliases to `ALIASES`.
+- Register the name in `MODULE_NAMES` in `branlang/stdlib/__init__.py`, and add plain-English aliases to `ALIASES`.
 - `import "name"` (without `.bl`) creates one constant global `name` holding a `stdlib.Module`. Reading a missing
   member gives an error with a "Did you mean ...?" suggestion.
 - Figures go through `stdlib.emit_figure(svg)`: the CLI writes SVG files, and the web IDE captures them with
@@ -129,7 +143,7 @@ TCP/RTU, sensor data acquisition, PLC links, real-time monitoring, control simul
   It needs no change to the lexer, parser or engines. If an extension seems to need new syntax, that is a
   Core proposal and goes through the roadmap first.
 - Extensions live **outside the core**, in the `extensions/` folder or in the user's folder, and are found and
-  loaded only by `extensions.py`. Core code never imports an extension.
+  loaded only by `branlang/extensions.py`. Core code never imports an extension.
 - Extension dependencies (pyserial, pymodbus, ...) are installed only with the extension, never in the core `requirements.txt`.
 - Every hardware extension ships a **simulated backend** (a fake device), so its tests and examples run in CI
   and in the web IDE with no hardware attached.
@@ -151,7 +165,7 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
 - **Names** match `^[a-z][a-z0-9_]*$` and may not be a stdlib module, a keyword or a built-in function
   (validation rejects them). The folder name must equal `"name"`.
 - **Search order** for `import "name"` (no `.bl`): 1) stdlib `MODULE_NAMES`, 2) bundled `extensions/<name>/`
-  (`branlang_data/extensions/<name>/` in a pip-installed BranLang),
+  (`branlang/_data/extensions/<name>/` in a pip-installed BranLang),
   3) the user folder `$BRANLANG_HOME/extensions/<name>/` (`BRANLANG_HOME` defaults to `~/.branlang`). The first
   match wins, so a user extension can never replace a stdlib or bundled one. Folders starting with `_` or `.` are
   ignored. An unknown bare name gives "Module not found: 'x'. There is no built-in module or extension called 'x'.
@@ -161,7 +175,15 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   "Did you mean" error). `extension.py` is imported with `importlib` under its own module name
   (`branlang_ext_<name>`, as a package, so it can use relative imports of its own helper files), so two
   extensions never clash. `ctx` is the stdlib `ModuleContext` plus `ctx.extension_dir` (the folder) and
-  `ctx.safe_mode`. `"aliases"` are applied like stdlib `ALIASES`.
+  `ctx.safe_mode`. `"aliases"` are applied like stdlib `ALIASES`. An extension imports BranLang's own modules
+  as `from branlang import stdlib`, `from branlang.common import to_text`. User extensions written before the
+  package import the old top-level names (`stdlib`, `common`, `natives`, `extensions`, `sandbox`, ...): their
+  code (`extension.py`, and each helper file in their folder, through a finder that answers only for
+  `branlang_ext_<name>.*` modules) runs with its own `__builtins__`, whose `__import__` maps an absolute import of
+  an old name to the package module (`extensions.old_name_builtins`). BranLang's module always wins there, there
+  is one copy with one state, `sys.modules` never gets the old names, and imports anywhere else in the process
+  are untouched. `importlib.import_module("stdlib")` and `exec`'d code are not mapped. Bundled extensions use
+  the new names.
 - **Errors**: a broken manifest gives its plain-English validation message; a missing package in `"requires"`
   (`"pip-name"` or `"pip-name:import_name"`, checked with `importlib.util.find_spec` before `extension.py` runs)
   gives "The 'x' extension needs the Python package 'p'. Install it with: pip install p"; any Python exception
@@ -178,7 +200,7 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
 - **Cheat sheet**: each bundled extension's `"reference"` entries are a section of the web IDE's `/reference`
   and of `docs/LANGUAGE.md` (`tools/gen_language_doc.py`). `tests/check_reference.py` checks that every member
   and alias is listed there and used in the extension's own tests.
-- **`branpkg.py`** (standard library only): `install <folder | https:// or git@ URL | file.bl> [--force]` validates
+- **`branlang/branpkg.py`** (standard library only): `install <folder | https:// or git@ URL | file.bl> [--force]` validates
   the manifest and copies the folder to `$BRANLANG_HOME/extensions/<name>` (a git URL is cloned with
   `git clone --depth 1` into a temporary folder first; `.bl` files go to `$BRANLANG_HOME/libs`). It never runs code
   from the package, never installs Python packages (it prints the `pip install` command), refuses stdlib and
@@ -300,14 +322,19 @@ python run_tests.py < /dev/null          # all tests + reference check + example
 python run_tests.py --ast < /dev/null    # same on the AST engine
 python tools/gen_language_doc.py         # regenerate docs/LANGUAGE.md after editing its template or the cheat sheet
 python tools/gen_vscode_grammar.py       # update the VS Code grammar after changing keywords, built-ins, modules or version.py
+python -m branlang file.bl               # the same as python branlang.py (needs branlang importable: installed, or run here)
 pip install .                            # or pip install ".[ide]": the branlang, branpkg and branlang-ide commands
+python -m build                          # the sdist and wheel in dist/ (what .github/workflows/publish.yml uploads)
 python tools/bench.py                    # time benchmarks/*.bl on both engines (docs/BENCHMARKS.md); --quick for a smoke test
 ```
 
-After `pip install .` the commands `branlang`, `branpkg` and `branlang-ide` do the same as `python branlang.py`,
-`python branpkg.py` and `python app.py`. Running the files from a checkout keeps working as before; a new data folder
-that the code reads at run time must be added to `pyproject.toml` and found with `extensions.data_dir`, and
-`tests/check_packaging.py` checks the installed copy (it needs setuptools, which CI installs, and skips without it).
+After `pip install .` (or `pip install branlang`, once published) the commands `branlang`, `branpkg` and
+`branlang-ide` do the same as `python branlang.py`, `python branpkg.py` and `python app.py`. Running the files from a
+checkout keeps working as before. A new module goes in `branlang/` (a new subpackage also in `packages` in
+`pyproject.toml`); a new data folder that the code reads at run time must be added to `pyproject.toml` and
+`MANIFEST.in` and found with `extensions.data_dir`. `tests/check_packaging.py` checks the sdist, the wheel and the
+installed copy (it needs setuptools, which CI installs, and skips without it). Releasing is in
+[docs/RELEASING.md](docs/RELEASING.md).
 
 Supported Python versions: 3.11, 3.12 and 3.13 (CI runs all three). Files the tests write (such as `output.txt`)
 are git-ignored, so a test run leaves the working tree clean.

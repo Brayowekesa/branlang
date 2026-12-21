@@ -26,7 +26,7 @@ import math
 import random
 import time
 
-import stdlib
+from branlang import stdlib
 
 KINDS = ["sine", "square", "ramp", "step", "noise", "temperature"]
 OPTIONS = ["amplitude", "frequency", "offset", "noise", "seed", "delay"]

@@ -11,9 +11,9 @@
 import math
 from fractions import Fraction
 
-from stdlib import _check as check
-from stdlib._complex import clean
-from stdlib.solve import gauss_solve
+from . import _check as check
+from ._complex import clean
+from .solve import gauss_solve
 
 
 def shape_text(m):

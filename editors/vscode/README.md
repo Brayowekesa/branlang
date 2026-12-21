@@ -77,8 +77,8 @@ the snippets insert spaces. If you override these settings for BranLang, keep `i
 ## For BranLang developers
 
 The keyword, built-in and module lists in `syntaxes/branlang.tmLanguage.json` and the `version` in
-`package.json` are generated from the language itself (`lexer.py`, `natives.py`, `stdlib.MODULE_NAMES`, the
-bundled extensions and `version.py`). After changing any of those, or after editing the grammar by hand, run
+`package.json` are generated from the language itself (`branlang/lexer.py`, `branlang/natives.py`,
+`stdlib.MODULE_NAMES`, the bundled extensions and `branlang/version.py`). After changing any of those, or after editing the grammar by hand, run
 from the repository root:
 
 ```bash

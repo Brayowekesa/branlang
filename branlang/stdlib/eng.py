@@ -10,8 +10,8 @@
 import difflib
 import math
 
-from stdlib import _check as check
-from stdlib._complex import clean
+from . import _check as check
+from ._complex import clean
 
 # name -> (value, unit). Exact values where the SI defines them (CODATA 2022 otherwise).
 CONSTANTS = {

@@ -24,9 +24,9 @@ EXT = Path(__file__).resolve().parent.parent
 ROOT = EXT.parent.parent
 sys.path.insert(0, str(ROOT))
 
-import extensions  # noqa: E402
-import sandbox  # noqa: E402
-from common import BranError  # noqa: E402
+from branlang import extensions  # noqa: E402
+from branlang import sandbox  # noqa: E402
+from branlang.common import BranError  # noqa: E402
 
 
 class Error(BranError):
@@ -415,7 +415,7 @@ try:
         same(f"{label}: device closed", bad["open"], False)
 
     # Stop in the web IDE ends a wait at once, even with a long timeout.
-    import stdlib  # noqa: E402
+    from branlang import stdlib  # noqa: E402
     waiting = call("connect", WHERE, {"timeout": 20})
     stop = threading.Event()
     threading.Timer(0.3, stop.set).start()

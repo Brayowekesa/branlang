@@ -18,8 +18,8 @@ os.chdir(ROOT)
 import contextlib  # noqa: E402
 import io  # noqa: E402
 
-import sandbox  # noqa: E402
-import stdlib  # noqa: E402
+from branlang import sandbox  # noqa: E402
+from branlang import stdlib  # noqa: E402
 from branlang import run  # noqa: E402
 
 TIME_LIMIT = 1.0
@@ -115,7 +115,7 @@ except ImportError:
 
 if flask is not None:
     os.environ.pop("BRANLANG_SAFE_MODE", None)
-    import app as web  # noqa: E402
+    from branlang import app as web  # noqa: E402
 
     if web.env_flag("BRANLANG_SAFE_MODE") is None:  # (a local .env file could set it)
         check("safe mode is on when the app is served by an unknown server", web.app.config["SAFE_MODE"] is True,
@@ -168,6 +168,23 @@ if flask is not None:
         os.environ.pop("GOOGLE_API_KEY", None)
     check("/complete hides the key", secret not in response.get_data(as_text=True), response.get_data(as_text=True))
     check("/complete keeps the key out of the URL", secret not in seen.get("url", ""), seen.get("url"))
+
+# The worker process loads this very branlang package: another `branlang` on PYTHONPATH cannot take its place.
+import tempfile  # noqa: E402
+with tempfile.TemporaryDirectory() as fake:
+    os.makedirs(os.path.join(fake, "branlang"))
+    with open(os.path.join(fake, "branlang", "__init__.py"), "w", encoding="utf-8") as f:
+        f.write("raise SystemExit('the wrong branlang package was loaded')\n")
+    saved = os.environ.get("PYTHONPATH")
+    os.environ["PYTHONPATH"] = fake
+    try:
+        result = sandbox.run_in_subprocess("show(40 + 2)")
+    finally:
+        if saved is None:
+            os.environ.pop("PYTHONPATH", None)
+        else:
+            os.environ["PYTHONPATH"] = saved
+    check("worker ignores another branlang on PYTHONPATH", result["ok"] and result["output"] == "42\n", repr(result))
 
 if failures:
     print("Safe mode check failed:")

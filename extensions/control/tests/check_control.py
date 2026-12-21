@@ -12,7 +12,7 @@ EXT = Path(__file__).resolve().parent.parent
 ROOT = EXT.parent.parent
 sys.path.insert(0, str(ROOT))
 
-import stdlib  # noqa: E402
+from branlang import stdlib  # noqa: E402
 
 
 class Error(Exception):

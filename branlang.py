@@ -1,102 +1,16 @@
+# branlang.py - runs BranLang from a checkout: python branlang.py [--vm | --ast] [--dis] [file.bl]
+# (no file starts the REPL). The code is in the branlang/ package (branlang/cli.py). This launcher is not
+# installed by pip, which gives the `branlang` command and `python -m branlang` instead.
+# `import branlang` below finds the branlang/ package folder next to this file, not this file: a package
+# folder wins over a module of the same name.
 import os
 import sys
-from lexer import Lexer, LexerError
-from parser_ast import Parser, ParserError
-from interpreter import Interpreter, InterpreterError
-from vm import Compiler, VM, VMError
-from common import BranError, describe, RECURSION_MESSAGE
 
-ENGINES = ('ast', 'vm')
-# Default engine; override with --ast / --vm or the BRANLANG_ENGINE env var.
-DEFAULT_ENGINE = os.environ.get('BRANLANG_ENGINE', 'vm')
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if not sys.path or os.path.abspath(sys.path[0] or os.curdir) != _HERE:
+    sys.path.insert(0, _HERE)
 
-def run(source_code, stdin_text=None, engine=None, disassemble=False):
-    engine = engine or DEFAULT_ENGINE
-    if engine not in ENGINES:
-        raise ValueError(f"Unknown engine '{engine}' (expected one of {ENGINES})")
-    import stdlib
-    stdlib.reset_run_state()
-    try:
-        lexer = Lexer(source_code)
-        tokens = lexer.get_tokens()
-        parser = Parser(tokens)
-        ast = parser.parse()
-        if engine == 'vm' or disassemble:
-            script = Compiler().compile(ast)
-            if disassemble:
-                from bytecode import disassemble as dis
-                dis(script); return
-            VM(script, stdin_text=stdin_text).run()
-        else:
-            Interpreter(stdin_text=stdin_text).interpret(ast)
-    except RecursionError:
-        e = InterpreterError(RECURSION_MESSAGE)
-        print(f"BranLang Error: {e}", file=sys.stderr); raise e
-    except (LexerError, ParserError, InterpreterError, VMError) as e:
-        print(describe(e), file=sys.stderr)
-        raise
-
-def run_file(filename, stdin_text=None, engine=None, disassemble=False):
-    try:
-        with open(filename, 'r', encoding='utf-8') as f:
-            source_code = f.read()
-    except FileNotFoundError:
-        print(f"Error: File not found '{filename}'", file=sys.stderr)
-        sys.exit(1)
-    run(source_code, stdin_text=stdin_text, engine=engine, disassemble=disassemble)
-
-def main(argv=None):
-    """`python branlang.py ...` and the `branlang` command: run a file, or start the REPL without one."""
-    args = list(sys.argv[1:] if argv is None else argv)
-    if args in (['--version'], ['-V']):
-        from version import VERSION
-        print(f"BranLang {VERSION}")
-        sys.exit(0)
-    engine = None
-    for flag in ('--ast', '--vm'):
-        if flag in args:
-            engine = flag[2:]
-            args.remove(flag)
-    disassemble = '--dis' in args
-    if disassemble:
-        args.remove('--dis')
-    if not args and not disassemble:
-        import repl
-        repl.main(engine or DEFAULT_ENGINE)  # no file: interactive prompt
-        sys.exit(0)
-    if len(args) != 1:
-        from extensions import INSTALLED
-        prog = "branlang" if INSTALLED else "python branlang.py"
-        print(f"Usage: {prog} [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)\n"
-              f"       {prog} --version")
-        sys.exit(1)
-    filename = args[0]
-    stdin_text = None
-    if not sys.stdin.isatty():
-        piped = sys.stdin.read()
-        if piped is not None:
-            stdin_text = piped
-    try:
-        run_file(filename, stdin_text=stdin_text, engine=engine, disassemble=disassemble)
-    except BranError:
-        sys.exit(1)  # run() has already printed the BranLang error
-    except Exception:
-        import traceback
-        traceback.print_exc()
-        sys.exit(1)
-
-
-def ide_main():
-    """The `branlang-ide` command: the web IDE (app.py), which needs `pip install "branlang[ide]"`."""
-    try:
-        import flask, dotenv, requests  # noqa: F401
-    except ImportError as e:
-        print(f"The BranLang web IDE needs the Python package '{e.name}'. Install the IDE extras with:\n"
-              '    pip install "branlang[ide]"', file=sys.stderr)
-        sys.exit(1)
-    import app  # an installed app.py reads .env (GOOGLE_API_KEY) from the current folder only
-    app.main()
-
+from branlang.cli import main  # noqa: E402
 
 if __name__ == '__main__':
     main()

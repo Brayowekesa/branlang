@@ -9,8 +9,8 @@
 # 12 significant digits to hide floating-point noise.
 import math
 
-from stdlib import _check as check
-from stdlib._complex import Complex, clean
+from . import _check as check
+from ._complex import Complex, clean
 
 MAX_ITERATIONS = 200
 
