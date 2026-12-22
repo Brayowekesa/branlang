@@ -62,7 +62,13 @@ with tempfile.TemporaryDirectory() as tmp:
 
         cli("a last line without a line break", [program('show("Hello!"')],
             (1, "", "BranLang Error (line 1): Expected ')', but found the end of the program.\n"))
-        cli("a missing file", ["none.bl"], (1, "", "Error: File not found 'none.bl'\n"))
+        cli("a missing file", ["none.bl"], (1, "", "Error: File not found 'none.bl'\nBranLang looks in the folder the terminal is in. Go to the folder of your file first "
+                                     "(cd folder), or give the whole path.\n"))
+        (folder / "typed.bl").write_text("show(1)", encoding="utf-8")
+        (folder / "notepad.bl.txt").write_text("show(1)", encoding="utf-8")
+        cli("a file name without .bl", ["typed"], (1, "", "Error: File not found 'typed'\nDid you mean 'typed.bl'?\n"))
+        cli("a file that Notepad saved as .txt", ["notepad.bl"], (1, "", "Error: File not found 'notepad.bl'\nThere is a file "
+                                                                 "'notepad.bl.txt' here: rename it to 'notepad.bl'.\n"))
         cli("a folder", ["folder.bl"], (1, "", "Error: Cannot run 'folder.bl': it is a folder, not a file.\n"))
         cli("a file that is not UTF-8", ["latin.bl"], (1, "", "Error: Cannot run 'latin.bl': it is not a UTF-8 text file.\n"))
         cli("a file with a byte order mark", ["bom.bl"], (0, "5\n", ""))
@@ -100,13 +106,32 @@ with tempfile.TemporaryDirectory() as tmp:
                 check(f"[{engine}] started without an output (>&-): {name}", (ended.returncode, ended.stderr.decode()),
                       expected)
 
+        for option in ("--help", "-h"):
+            code, output, errors = run(engine, option, cwd=tmp) if engine == "vm" else (0, "Usage: hello.bl --version", "")
+            check(f"[{engine}] {option}", (code, output[:7], "hello.bl" in output and "--version" in output, errors),
+                  (0, "Usage: ", True, ""))
+        code, output, errors = run(engine, "--verison", cwd=tmp)
+        check(f"[{engine}] an unknown option", (code, output, errors.split("\n")[0]), (1, "", "Error: Unknown option '--verison'"))
+
+        # A pipe that stays open, as an editor's Run button may leave it: a program that asks for nothing doesn't wait.
+        process = subprocess.Popen(command(engine, "bom.bl"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, cwd=tmp)
+        try: ended = process.wait(timeout=30)
+        except subprocess.TimeoutExpired: ended = "still waiting"; process.kill()
+        check(f"[{engine}] input left open", (ended, process.stdout.read().replace(b"\r", b""), process.stderr.read()), (0, b"5\n", b""))
+        for pipe in (process.stdin, process.stdout, process.stderr): pipe.close()
+        cli("two answers from a pipe", [program('show(ask("a? "), askInt("b? "))\nshow(ask())')],
+            (1, "one 2\n", "BranLang Error (line 2): No more input available.\n"), text="one\n2\n")
+
+        code, output, errors = run(engine, text="help\nshow(1)\n", cwd=tmp)
+        check(f"[{engine}] REPL: help", (code, "exit" in output, output.endswith("\n1\n"), errors), (0, True, True, ""))
         repl("a comment after the ':' of a block", "fn twice(x):  // doubles x\n    return x * 2\n\ntwice(4)\n", "8\n")
         repl("a '#' in a string before the ':'", 'when "#" == "#":\n    show("yes")\n\n', "yes\n")
         repl("ask() at the end of the input", 'mem name = ask("Name? ")\n', "Name? ",
              "BranLang Error (line 1): No more input available.\n")
         repl("a prompt that is not text", "mem a = ask(true)\nx\nmem b = ask(null)\ny\na + b\n", "truexy\n")
         repl("the REPL goes on after a mistake", "2²\n" + "9" * 5000 + "\n1 + 1\n", "2\n",
-             "BranLang Error: Unexpected character '²' at line 1:2\n"
+             "BranLang Error: Unexpected character '²' at line 1:2. For powers, use '**', like: x ** 2\n"
              "BranLang Error: This whole number has too many digits (the most is 4300) at line 1:1\n")
         repl("a long expression as the first input", " + ".join(["1"] * 600) + "\n", "600\n")
 

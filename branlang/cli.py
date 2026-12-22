@@ -39,12 +39,40 @@ def run(source_code, stdin_text=None, engine=None, disassemble=False):
         print(describe(e), file=sys.stderr)
         raise
 
+class _PipedInput:
+    """The program's piped input, read only when the program first asks for some. Reading it before the program
+    starts would wait for ever where a pipe is left open (an editor's Run button, a scheduled job).
+    Used as stdin_text: both engines call splitlines() and then use the result as a list of lines."""
+    def __init__(self): self._lines = None
+
+    def splitlines(self): return self
+
+    def _read(self):
+        if self._lines is None: self._lines = (sys.stdin.read() or "").splitlines()
+        return self._lines
+
+    def __len__(self): return len(self._read())
+
+    def __getitem__(self, index): return self._read()[index]
+
+
+def _file_not_found(filename):
+    print(f"Error: File not found '{filename}'", file=sys.stderr)
+    if not filename.endswith('.bl') and os.path.isfile(filename + '.bl'):
+        print(f"Did you mean '{filename}.bl'?", file=sys.stderr)
+    elif os.path.isfile(filename + '.txt'):  # Notepad adds .txt, and Windows hides it
+        print(f"There is a file '{filename}.txt' here: rename it to '{filename}'.", file=sys.stderr)
+    elif not os.path.isabs(filename):
+        print("BranLang looks in the folder the terminal is in. Go to the folder of your file first (cd folder), "
+              "or give the whole path.", file=sys.stderr)
+
+
 def run_file(filename, stdin_text=None, engine=None, disassemble=False):
     try:
         with open(filename, 'r', encoding='utf-8-sig') as f:  # -sig: Notepad may add a BOM
             source_code = f.read()
     except FileNotFoundError:
-        print(f"Error: File not found '{filename}'", file=sys.stderr)
+        _file_not_found(filename)
         sys.exit(1)
     except (OSError, ValueError) as e:
         from .natives import file_problem
@@ -70,11 +98,31 @@ def main(argv=None):
         sys.exit(1)
 
 
+def _usage():
+    from .extensions import INSTALLED
+    prog = "branlang" if INSTALLED else "python branlang.py"
+    return (f"Usage: {prog} [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)\n"
+            f"       {prog} --version")
+
+
+HELP = """
+  hello.bl    run the program in the file hello.bl
+  (no file)   start the prompt, where you can try one line at a time
+  --ast       use the simpler, slower engine instead of the VM (the results are the same)
+  --vm        use the VM, the default
+  --dis       print the program's bytecode instead of running it
+  --version   show the version
+  --help      show this text"""
+
+
 def _main(argv):
     args = list(sys.argv[1:] if argv is None else argv)
     if args in (['--version'], ['-V']):
         from .version import VERSION
         print(f"BranLang {VERSION}")
+        sys.exit(0)
+    if '--help' in args or '-h' in args:
+        print(_usage() + "\n" + HELP)
         sys.exit(0)
     engine = None
     for flag in ('--ast', '--vm'):
@@ -88,18 +136,14 @@ def _main(argv):
         from . import repl
         repl.main(engine or DEFAULT_ENGINE)  # no file: interactive prompt
         sys.exit(0)
+    if len(args) == 1 and args[0].startswith('-') and not os.path.exists(args[0]):
+        print(f"Error: Unknown option '{args[0]}'\n{_usage()}", file=sys.stderr)
+        sys.exit(1)
     if len(args) != 1:
-        from .extensions import INSTALLED
-        prog = "branlang" if INSTALLED else "python branlang.py"
-        print(f"Usage: {prog} [--vm | --ast] [--dis] [<filename.bl>]  (default: --vm; no file starts the REPL)\n"
-              f"       {prog} --version")
+        print(_usage())
         sys.exit(1)
     filename = args[0]
-    stdin_text = None
-    if not sys.stdin.isatty():
-        piped = sys.stdin.read()
-        if piped is not None:
-            stdin_text = piped
+    stdin_text = None if sys.stdin.isatty() else _PipedInput()
     try:
         run_file(filename, stdin_text=stdin_text, engine=engine, disassemble=disassemble)
     except BranError:

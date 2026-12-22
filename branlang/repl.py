@@ -5,6 +5,14 @@ from .parser_ast import Parser, Block, FnCall, VarAccess
 from .common import BranError, LexerError, ParserError, MEMORY_MESSAGE, allow_deep_recursion, describe, to_text
 
 PROMPT, CONTINUE_PROMPT = "bran> ", "...   "
+HELP = """Type a line of BranLang and press Enter. Some things to try:
+  2 + 3 * 4                    the value of an expression is shown
+  mem r = 2.5                  make a variable
+  show("area:", 3.14 * r ** 2)
+  import "math"                then math.sin(1), math.pi, ...
+A line that ends in ':' starts a block: indent the next lines, and finish with an empty line.
+To run a file, leave the prompt first (exit), then: python branlang.py my_file.bl
+Tutorial and reference: docs/TUTORIAL.md and docs/LANGUAGE.md, or https://github.com/Brayowekesa/branlang"""
 ECHO = "__repl_echo"  # built-in the REPL adds to print the value of an expression
 OPENERS = {TokenType.LPAREN, TokenType.LBRACKET, TokenType.LBRACE}
 CLOSERS = {TokenType.RPAREN, TokenType.RBRACKET, TokenType.RBRACE}
@@ -125,7 +133,7 @@ def main(engine='vm'):
         except ImportError:
             pass
         from .version import VERSION
-        print(f"BranLang {VERSION} REPL ({engine} engine). Blocks end with an empty line. Type exit to quit.")
+        print(f"BranLang {VERSION} REPL ({engine} engine). Blocks end with an empty line. Type help for help, exit to quit.")
     session = Session(engine)
     while True:
         try:
@@ -140,6 +148,9 @@ def main(engine='vm'):
             continue
         if source.strip() in ('exit', 'quit'):
             return
+        if source.strip() in ('help', 'help()'):
+            print(HELP)
+            continue
         try:
             session.execute(source)
         except BranError as e:

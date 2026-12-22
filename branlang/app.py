@@ -1,5 +1,5 @@
 from flask import Flask, Response, render_template, request, jsonify
-import io, contextlib, ipaddress, json, os, re, socket, threading, time
+import errno, io, contextlib, ipaddress, json, os, re, socket, sys, threading, time
 from urllib.parse import urlsplit
 import requests
 from dotenv import load_dotenv
@@ -614,6 +614,15 @@ def complete():
         # Fixed text: a network error's own message can include request details.
         return jsonify({"error": "AI Error: could not reach the completion service."}), 500
 
+def port_in_use(host, port):
+    """Whether another program already listens on the port."""
+    with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM) as s:
+        if os.name == "posix": s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # as the server does
+        try: s.bind((host, port))
+        except OSError as e: return e.errno == errno.EADDRINUSE
+    return False
+
+
 def main():
     """`python app.py` and the `branlang-ide` command: the IDE on BRANLANG_HOST (default 127.0.0.1)."""
     host = os.getenv("BRANLANG_HOST", "127.0.0.1")
@@ -632,7 +641,12 @@ def main():
     if app.config['SAFE_MODE']:
         mode += f", up to {guard()['slots'].count} programs at once"
         mode += ", AI autocomplete on" if app.config['AUTOCOMPLETE'] else ", AI autocomplete off"
-    print(f"BranLang web IDE on http://{host}:{port} ({mode})")
+    if not os.environ.get("WERKZEUG_RUN_MAIN") and port_in_use(host, port):  # (the debugger's reloader reuses its port)
+        print(f"Port {port} is already in use, maybe by another copy of the IDE. Close that program, or choose "
+              f"another port by setting BRANLANG_PORT, for example to {port + 1}.", file=sys.stderr)
+        sys.exit(1)
+    print(f"BranLang web IDE on http://{host}:{port} ({mode})\n"
+          "Open that address in your browser. To stop the IDE, press Ctrl+C here.", flush=True)
     app.run(host=host, port=port, debug=debug)
 
 
