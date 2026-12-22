@@ -116,3 +116,32 @@ try:
             return 1
 catch e:
     show("caught:", e)
+
+// A __str__ that returns an instance: the text of that one is used. Without end, it is the same error.
+class Returns:
+    fn init(kind):
+        self.kind = kind
+        self.n = 0
+    fn __str__():
+        self.n += 1
+        when self.kind == 1:
+            return self
+        when self.kind == 2:
+            return [self]
+        return {"k": [self]}
+for k from 1 to 3:
+    mem a = new Returns(k)
+    try:
+        show(a)
+    catch e:
+        show("caught:", e, a.n)
+class Node:
+    fn init(v, next):
+        self.v = v
+        self.next = next
+    fn __str__():
+        return "{self.v}{self.next ?? ""}"
+mem list = null
+for i from 1 to 900:
+    list = new Node(1, list)
+show(len(str(list)))

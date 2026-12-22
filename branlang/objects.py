@@ -1,14 +1,28 @@
 # objects.py - BranLang classes and instances, shared by both engines.
 # An engine makes an ObjClass from a class definition and fills in its methods (what a method is, is up to the engine).
 # Python's operators on an ObjInstance call the class's __add__, __eq__, __str__, ... through ObjClass.engine.
+import threading
+
 from .natives import type_name
-from .common import to_text
+from .common import to_text, RECURSION_MESSAGE
 
 BINARY_DUNDERS = {
     '__add__': ('+', '__radd__'), '__sub__': ('-', '__rsub__'), '__mul__': ('*', '__rmul__'),
     '__div__': ('/', '__rdiv__'), '__mod__': ('%', None), '__pow__': ('**', None),
     '__lt__': ('<', None), '__gt__': ('>', None), '__le__': ('<=', None), '__ge__': ('>=', None),
 }
+
+
+# A __str__ method may return another instance, whose __str__ is used then, and so on. If that never ends (it returns
+# self), the calls have all returned, so the engines' limit on calls doesn't see it: this one stops it.
+MAX_RETURNED_INSTANCES = 200
+
+
+class _Returned(threading.local):
+    depth = 0
+
+
+_returned = _Returned()
 
 
 class ObjClass:
@@ -116,7 +130,12 @@ class ObjInstance:
 
     def __str__(self):
         if '__str__' in self.klass.methods:
-            return to_text(self._call('__str__', []))
+            text = self._call('__str__', [])
+            if isinstance(text, str): return text
+            if _returned.depth >= MAX_RETURNED_INSTANCES: raise self.klass.engine.Error(RECURSION_MESSAGE)
+            _returned.depth += 1
+            try: return to_text(text)
+            finally: _returned.depth -= 1
         return f"<{self.klass.name} instance>"
 
     __repr__ = __str__

@@ -26,3 +26,7 @@ caught: Maximum recursion depth exceeded.
 caught: Maximum recursion depth exceeded.
 caught: Maximum recursion depth exceeded.
 caught: Class 'Broken' can only inherit from a class.
+caught: Maximum recursion depth exceeded. 201
+caught: Maximum recursion depth exceeded. 201
+caught: Maximum recursion depth exceeded. 201
+900

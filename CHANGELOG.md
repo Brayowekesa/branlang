@@ -25,11 +25,12 @@ No program that ran before behaves differently; only error texts, documents and 
 
 **Random programs on both engines.** `tests/check_parity_fuzz.py` makes 7,000 random programs, runs each on the VM and on
 the AST interpreter and compares output and error text. The test run always uses the same programs; `--random` makes new
-ones, and a difference is made as small as possible before it is shown. It found three differences, now fixed:
+ones, and a difference is made as small as possible before it is shown. It found these differences, now fixed:
 
 - `show(items, add(2))`, where `add` changes `items`: the AST interpreter wrote `items` as it was before the call. Now both
   engines work out all values first, as the VM did.
 - `for i from [1] to [5]:` gave Python's own error text on the AST interpreter, and could change the array.
+- A `__str__` that returns `self` stopped at a depth that depended on the engine.
 - `null / z` with a complex `z` of 0 is "Division by zero." on the VM too.
 
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,

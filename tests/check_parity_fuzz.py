@@ -350,7 +350,8 @@ class Maker:
         calls += [f"{made.name}.{method}({self.arguments(count, 0)})" for method, count in made.statics.items()]
         used = [f"show({call})" for call in calls if self.chance(60)]
         used += [self.pick(f"show({name}.k, {name}.v)", f"{name}._p += 1", f"{name}.k = {self.value('number', 1)}",
-                           f"show({name} == {name}, {name} != 0)", f"show(1 / {name})", f"{made.name} = {made.name}\nshow({made.name})", f"show({name} + 1, 1 + {name})",
+                           f"show({name} == {name}, {name} != 0)", f"show(1 / {name})",
+                           f"{made.name} = {made.name}\nshow({made.name})", f"show({name} + 1, 1 + {name})",
                            f"for i in {name}:\n    show(i)", f'show("{{{name}}}", len({name}))') for _ in range(self.pick(1, 2, 3))]
         lines += ["try:\n" + "\n".join("    " + line for line in use.split("\n")) + '\ncatch e:\n    show("caught", e)'
                   for use in used]
