@@ -36,7 +36,9 @@ block.
 
 **Engines: the last two scope differences from v0.6.0 are gone.** `import "file.bl"` inside a function or block
 now puts the file's names in that block on the VM too, as on the AST interpreter (the VM put them in the
-program's globals). A name declared both with `mem` and with `const` in one block is now constant on the VM
+program's globals). **This can change a program that ran before on the VM:** after `import "file.bl"` inside a `try`,
+`when`, loop or function, the file's names are gone when that block ends. Import at the top level if you need them
+later. A name declared both with `mem` and with `const` in one block is now constant on the VM
 exactly while it is on the AST interpreter, also when a function assigns to it. Two new opcodes, appended after
 the others: 63 `IMPORT_SCOPED` and 64 `SET_CONST_FLAG`. Tests: `tests/scope_rules.bl` (with
 `tests/modules/scope_limits.bl`).
