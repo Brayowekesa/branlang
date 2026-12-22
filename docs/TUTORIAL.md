@@ -53,6 +53,17 @@ pip install -r requirements.txt
 If the terminal does not know `pip` or `python`, which is common on a Mac, type `python3 -m pip` instead of `pip`, and
 `python3` instead of `python`.
 
+If it says `externally-managed-environment`, which is common on Linux and on a Mac with Homebrew, your computer wants a
+separate place for the packages of each project. Make one, switch it on, and install again:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Then type the `source` line again each time you open a new terminal, after step 3.
+
 Run all the commands below in the BranLang folder. When you open a new terminal, do step 3 again first.
 
 ### Running a program
@@ -65,7 +76,8 @@ There are two ways to run a BranLang program. Pick one.
 python app.py
 ```
 
-Leave the terminal open, because the IDE stops when you close it. Open http://127.0.0.1:5000 in your browser. The
+The terminal shows a red warning about a "development server". That is normal: it is only for people who put a web site
+on the internet. Leave the terminal open, because the IDE stops when you close it. Open http://127.0.0.1:5000 in your browser. The
 editor already holds a small sample program. Click in it, select everything (Ctrl+A, or ⌘+A on a Mac) and delete it.
 Then type your own program and press **RUN**. The output appears on the same page.
 
@@ -140,7 +152,7 @@ and nothing is printed except the error.
 show(Hello)
 ```
 ```output
-BranLang Error (line 1): Undefined variable 'Hello'.
+BranLang Error (line 1): Undefined variable 'Hello'. If it is text, put it in double quotes: "Hello"
 ```
 
 **Forgetting the last bracket:**
@@ -276,7 +288,7 @@ mem speed = 20
 show(Speed)
 ```
 ```output
-BranLang Error (line 2): Undefined variable 'Speed'.
+BranLang Error (line 2): Undefined variable 'Speed'. Did you mean 'speed'? Capital letters matter.
 ```
 
 ### Exercises
@@ -370,7 +382,7 @@ mem size = "5"
 show(size - 1)
 ```
 ```output
-BranLang Error (line 2): Unsupported operand type(s) for -: 'string' and 'int'
+BranLang Error (line 2): Can't use '-' between string and int. To turn text into a number, use int(...) or float(...).
 ```
 
 ### Exercises
@@ -501,6 +513,20 @@ BranLang Error (line 2): A single '=' stores a value, so it can't be used as a c
 
 To compare, write `when level == 5:`.
 
+**Checking a range the way you write it in maths.** `2 < level < 5` gives no error, but it doesn't check both ends. Here
+9 is not between 2 and 5, and the first `when` still runs. Write two comparisons with `&&` (and) between them:
+
+```branlang
+mem level = 9
+when 2 < level < 5:
+    show("Wrong: {level} is between 2 and 5")
+when level > 2 && level < 5:
+    show("This one is right, so it prints nothing")
+```
+```output
+Wrong: 9 is between 2 and 5
+```
+
 ### Exercises
 
 1. A 12 V battery is full at 12.6 V or more, and fine at 12.0 V or more. Below that it needs charging. Write a
@@ -606,6 +632,24 @@ BranLang Error (line 3): Undefined variable 'square'.
 ```
 
 Put `mem square = 0` before the loop, and write `square = i * i` inside it.
+
+**Writing `mem` again inside the loop.** `mem` always makes a new variable. So this makes a new `total` each time
+around, and the one outside stays 0:
+
+```branlang
+mem total = 0
+for i from 1 to 3:
+    mem total = total + i
+show(total)
+```
+```output
+0
+```
+
+Write `total = total + i` or `total += i`, without `mem`, to change the variable you already have.
+
+**Counting down without saying so.** `for i from 5 to 1:` does nothing at all, because counting up from 5 never
+gets to 1. Write `for i from 5 to 1 step -1:`.
 
 **A loop that never ends.** If nothing inside `loop (charge > 20):` changes `charge`, it runs for ever. Press the
 **Stop** button in the web IDE. In a terminal, press Ctrl+C, and BranLang prints `Stopped.`
@@ -815,7 +859,7 @@ mem sizes = [10, 20, 30]
 show(sizes[3])
 ```
 ```output
-BranLang Error (line 2): Array index out of bounds: 3
+BranLang Error (line 2): Array index out of bounds: 3. The array has 3 items: numbers 0 to 2.
 ```
 
 **Misspelling a name in an object.** This gives `null` instead of an error, so check the spelling when you see
@@ -1044,7 +1088,7 @@ lesson. To see every function, open the **Cheat sheet** in the web IDE, or the
 show(math.sqrt(2))
 ```
 ```output
-BranLang Error (line 1): Undefined variable 'math'.
+BranLang Error (line 1): Undefined variable 'math'. To use the math module, first write: import "math"
 ```
 
 **Misspelling a function.** BranLang often guesses what you meant:

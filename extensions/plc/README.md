@@ -5,13 +5,13 @@ extension is an S7 **client**: your BranLang program reads and writes the PLC's 
 you see in TIA Portal or STEP 7, like `DB1.DBD4` or `M0.1`. It comes with a **simulated S7 PLC** that runs a
 small water tank program, so you can practise without any hardware.
 
-```
+```branlang
 import "plc"
 mem cpu = plc.connect("sim")
-show(plc.read(cpu, "DB1.DBD12", "real"))   # 40.0: the tank level in %
+show(plc.read(cpu, "DB1.DBD12", "real"))   # 40.0   (the tank level in %)
 plc.write(cpu, "M0.0", true)               # switch on automatic level control
 plc.step(cpu, 10)                          # let the simulated PLC run for 10 seconds
-show(plc.read(cpu, "Q0.0"))                # true: the PLC opened the inlet valve
+show(plc.read(cpu, "Q0.0"))                # true   (the PLC opened the inlet valve)
 plc.close(cpu)
 ```
 

@@ -7,13 +7,13 @@ power supplies, oscilloscopes, data loggers, microcontroller boards. Most lab in
 
 Simulated instruments come with it, so you can learn and test without any hardware:
 
-```
+```branlang
 import "serial"
 
 mem dmm = serial.connect("sim")                       // a simulated multimeter
 show(serial.identify(dmm))                            // BranLang Instruments,SIM-DMM 100,000001,0.1.0
 show(serial.ask(dmm, "MEAS:VOLT:DC?"))                // +4.999378E+00   (the reply, as text)
-show(serial.ask_number(dmm, "MEAS:VOLT:DC?"))         // 4.999824        (the reply, as a number)
+show(serial.ask_number(dmm, "MEAS:VOLT:DC?"))         // 4.996537        (the reply, as a number)
 serial.close(dmm)
 ```
 

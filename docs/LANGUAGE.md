@@ -549,6 +549,9 @@ show(1 == 1.0, [1, 2] == [1, 2], "apple" < "banana", 5 != 4)
 true true true true
 ```
 
+Comparisons can't be chained: `2 < x < 5` compares the answer of `2 < x`, which counts as 1 or 0, with 5, so it is
+always true. Write `x > 2 && x < 5`.
+
 ### Logic
 
 | Operator | Meaning |
@@ -559,7 +562,8 @@ true true true true
 | `a ?? b` | `a`, unless `a` is `null`; then `b` |
 
 `&&` and `||` always give `true` or `false`, and the right side is still worked out when the left side
-already decides the answer. `not` applies to the whole comparison after it, as in English:
+already decides the answer. So `i < len(a) && a[i] > 0` still reads `a[i]` when `i` is too large, which is an error:
+put one `when` inside another instead. `not` applies to the whole comparison after it, as in English:
 `not x == 5` means `not (x == 5)`.
 
 ```branlang
@@ -652,7 +656,8 @@ Storing a value and comparing it in one condition is allowed, with brackets arou
 ### Counting: `for i from a to b`
 
 Counts from `a` to `b`, **including** `b`. Add `step` to count by another amount; a negative step counts
-down, and a decimal step works too.
+down, and a decimal step works too. If the step goes the wrong way, as in `for i from 5 to 1:`, or is 0, the block
+never runs.
 
 ```branlang
 for i from 1 to 3:
@@ -1075,7 +1080,7 @@ show(values[0])
 show(values[5])
 ```
 ```output
-BranLang Error (line 3): Array index out of bounds: 5
+BranLang Error (line 3): Array index out of bounds: 5. The array has 3 items: numbers 0 to 2.
 ```
 
 If you type a word from another language, the error names the BranLang word to use:

@@ -2,7 +2,7 @@
 
 Sample signals, record them, clean them up, and save them as CSV files.
 
-```
+```branlang
 import "daq"
 mem room = daq.signal("temperature", {"seed": 3})
 mem rec = daq.record(room, {"rate": 2, "duration": 60})   // 120 samples, at once
