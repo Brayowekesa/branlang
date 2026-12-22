@@ -22,6 +22,7 @@ class TokenType(Enum):
     INDENT, DEDENT, EOF = 'INDENT', 'DEDENT', 'EOF'
 
 class Token:
+    after_tab = False  # True for the tokens of a line indented with a tab (for a clearer error)
     def __init__(self, type, value=None, line=0, col=0): self.type, self.value, self.line, self.col = type, value, line, col
     def __repr__(self): return f"Token({self.type.name}, {repr(self.value)})"
 
@@ -53,6 +54,7 @@ class Lexer:
         self.text, self.pos, self.line, self.col = text, 0, 1, 1
         self.current_char = self.text[self.pos] if self.pos < len(self.text) else None
         self.indent_stack = [0]
+        if self.current_char == '\n': self.line += 1  # advance() counts a line on reaching its '\n'
 
     def advance(self):
         self.pos += 1
@@ -75,22 +77,26 @@ class Lexer:
         """Numbers: 42, 3.14, .5, scientific notation (2e-6, 6.02E23) and
         underscores between digits for readability (1_000_000)."""
         result, is_float = '', False
-        while self.current_char is not None and (self.current_char.isdigit() or self.current_char == '.'
-                                                 or (self.current_char == '_' and self.char_at(1).isdigit() and result)):
+        line, col = self.line, self.col
+        while self.current_char is not None and (self.current_char.isdecimal() or self.current_char == '.'
+                                                 or (self.current_char == '_' and self.char_at(1).isdecimal() and result)):
             if self.current_char == '.':
                 if is_float: break
                 is_float = True
             if self.current_char != '_': result += self.current_char
             self.advance()
         # Exponent: e or E, an optional sign, then digits. ("2e" alone is not an exponent.)
-        if self.current_char in ('e', 'E') and (self.char_at(1).isdigit() or
-                                                (self.char_at(1) in '+-' and self.char_at(2).isdigit())):
+        if self.current_char in ('e', 'E') and (self.char_at(1).isdecimal() or
+                                                (self.char_at(1) in '+-' and self.char_at(2).isdecimal())):
             result += 'e'; self.advance()
             if self.current_char in '+-': result += self.current_char; self.advance()
-            while self.current_char is not None and self.current_char.isdigit():
+            while self.current_char is not None and self.current_char.isdecimal():
                 result += self.current_char; self.advance()
             is_float = True
-        return float(result) if is_float else int(result)
+        if is_float: return float(result)
+        try: return int(result)
+        except ValueError:  # Python's limit on the digits it converts
+            raise LexerError(f"This whole number has too many digits (the most is 4300) at line {line}:{col}") from None
 
     def string(self):
         """Read a string literal. Returns a plain str, or a list of parts when the
@@ -157,12 +163,13 @@ class Lexer:
         return False
 
     def get_tokens(self):
-        tokens = []
+        tokens, tab_lines = [], set()
         while self.current_char is not None:
             if self.col == 1:
                 if self.current_char == '\n': self.advance(); continue
                 current_indent = 0
                 while self.current_char == ' ': current_indent += 1; self.advance()
+                if self.current_char == '\t': tab_lines.add(self.line)
                 # Blank and comment-only lines (# or //) are skipped entirely:
                 # they don't affect indentation or emit NEWLINE tokens.
                 is_comment = self.current_char == '#' or (self.current_char == '/' and self.peek() == '/')
@@ -171,8 +178,8 @@ class Lexer:
                     if self.current_char == '\n': self.advance()
                     continue
                 if self.current_char is not None:
-                    if current_indent > self.indent_stack[-1]: self.indent_stack.append(current_indent); tokens.append(Token(TokenType.INDENT))
-                    while current_indent < self.indent_stack[-1]: self.indent_stack.pop(); tokens.append(Token(TokenType.DEDENT))
+                    if current_indent > self.indent_stack[-1]: self.indent_stack.append(current_indent); tokens.append(Token(TokenType.INDENT, None, self.line))
+                    while current_indent < self.indent_stack[-1]: self.indent_stack.pop(); tokens.append(Token(TokenType.DEDENT, None, self.line))
                     if current_indent != self.indent_stack[-1]: raise LexerError(f"Indentation error at line {self.line}")
             if self.current_char is None: break
             if self.col == 1 and self.current_char == '>':
@@ -188,7 +195,7 @@ class Lexer:
             # A token's line is taken before reading it: reading a word that ends the line moves on to the
             # '\n', and advance() counts the next line there (so `break` alone on line 2 said line 3).
             start_line = self.line
-            if self.current_char.isdigit() or (self.current_char == '.' and self.peek() and self.peek().isdigit()): tokens.append(Token(TokenType.NUMBER, self.number(), start_line, self.col))
+            if self.current_char.isdecimal() or (self.current_char == '.' and self.peek() and self.peek().isdecimal()): tokens.append(Token(TokenType.NUMBER, self.number(), start_line, self.col))
             elif self.current_char.isalpha() or self.current_char == '_':
                 id_str = self.identifier()
                 # After '.', a word is a member name even if it is a keyword (e.g. plot.show()).
@@ -204,6 +211,9 @@ class Lexer:
             elif self.current_char in ('{', '}', '.', '[', ']', '+', '-', '*', '/', '%', '<', '>', '=', '(', ')', ':', ',', '!'):
                 tokens.append(Token(TokenType(self.current_char), self.current_char, self.line, self.col)); self.advance()
             else: raise LexerError(f"Unexpected character '{self.current_char}' at line {self.line}:{self.col}")
-        while len(self.indent_stack) > 1: self.indent_stack.pop(); tokens.append(Token(TokenType.DEDENT))
-        tokens.append(Token(TokenType.EOF))
+        for token in tokens:
+            if token.line in tab_lines: token.after_tab = True
+        last_line = tokens[-1].line if tokens else 1  # so "the end of the program" has a line in errors
+        while len(self.indent_stack) > 1: self.indent_stack.pop(); tokens.append(Token(TokenType.DEDENT, None, last_line))
+        tokens.append(Token(TokenType.EOF, None, last_line))
         return tokens

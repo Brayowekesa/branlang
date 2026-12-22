@@ -2,7 +2,7 @@
 import sys
 from .lexer import Lexer, Token, TokenType
 from .parser_ast import Parser, Block, FnCall, VarAccess
-from .common import BranError, LexerError, ParserError, MEMORY_MESSAGE, describe, to_text
+from .common import BranError, LexerError, ParserError, MEMORY_MESSAGE, allow_deep_recursion, describe, to_text
 
 PROMPT, CONTINUE_PROMPT = "bran> ", "...   "
 ECHO = "__repl_echo"  # built-in the REPL adds to print the value of an expression
@@ -56,10 +56,21 @@ def needs_more(source):
     return depth > 0
 
 
+def opens_block(line):
+    """Whether a line ends in ':' (not counting a comment after it), so an indented block follows."""
+    try:
+        tokens = [t for t in Lexer(line).get_tokens()
+                  if t.type not in (TokenType.NEWLINE, TokenType.DEDENT, TokenType.EOF)]
+    except LexerError:
+        return False
+    return bool(tokens) and tokens[-1].type == TokenType.COLON
+
+
 class Session:
     """Keeps variables, functions and classes between inputs."""
     def __init__(self, engine='vm'):
         self.engine = engine
+        allow_deep_recursion()  # as in cli.run
         if engine == 'vm':
             from .vm import VM, Compiler
             from .bytecode import NativeFunction
@@ -92,7 +103,7 @@ def read_input(interactive):
 
     lines = [read(PROMPT)]
     # A line ending in ':' opens a block: keep reading until an empty line.
-    in_block = lines[0].split('#')[0].rstrip().endswith(':')
+    in_block = opens_block(lines[0])
     while True:
         source = '\n'.join(lines)
         if not in_block and not needs_more(source):
@@ -139,4 +150,5 @@ def main(engine='vm'):
             print(MEMORY_MESSAGE, file=sys.stderr)
         except KeyboardInterrupt:
             print("\n(interrupted)")
-        sys.stdout.flush(); sys.stderr.flush()
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None: stream.flush()  # (None: started with it closed, e.g. `>&-`)

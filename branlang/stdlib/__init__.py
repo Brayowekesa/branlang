@@ -111,6 +111,18 @@ def import_file_path(filename, Error):
     return path
 
 
+def read_import_file(filename, Error):
+    """The source text of the BranLang file that `import "filename"` runs."""
+    path = import_file_path(filename, Error)
+    try:
+        with open(path, 'r', encoding='utf-8-sig') as f: return f.read()  # -sig: Notepad may add a BOM
+    except FileNotFoundError:
+        raise Error(f"Module not found: '{filename}'") from None
+    except (OSError, ValueError) as e:
+        from ..natives import file_problem
+        raise Error(f"Cannot import '{filename}': {file_problem(e, path)}") from None
+
+
 def load(name, Error, call, is_callable):
     """The members of built-in module `name` (a fresh dict each time)."""
     module = importlib.import_module(f".{name}", __name__)

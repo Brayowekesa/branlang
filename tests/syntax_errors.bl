@@ -1,0 +1,90 @@
+// What a syntax error says: plain words for what was expected and what was found, the same on both engines.
+// Each program is written to output.txt and imported, so its syntax error can be caught and shown.
+// (Only programs with an error: a file that was imported once is not read again.)
+fn attempt(code):
+    write_file("output.txt", code)
+    try:
+        import "output.txt"
+        show("no error:", code)
+    catch e:
+        show(e)
+
+show("--- blocks ---")
+attempt("for i from 1 to 3:\nshow(i)")
+attempt("for i from 1 to 3:\n\tshow(i)")
+attempt("when true\n    show(1)")
+attempt("when true: show(1)")
+attempt("show(1)\n    show(2)")
+attempt("try:\n    show(1)\nshow(2)")
+attempt("try:\n    show(1)\ncatch:\n    show(2)")
+attempt("class A:\n    static 5")
+attempt("class A:\n    mem x = 1")
+attempt("static fn f():\n    return 1")
+
+show("--- brackets ---")
+attempt("show(1")
+attempt("show(1))")
+attempt("show 5")
+attempt("mem a = [\n    1,\n]")
+attempt("mem a = [1, 2")
+attempt("mem a = [1]\nshow(a[0)")
+attempt("mem o = \{a: 1\}")
+attempt("mem o = \{\"a\": 1 \"b\": 2\}")
+attempt("mem o = \{\"a\" 1\}")
+
+show("--- names and values ---")
+attempt("mem x = 5 cm")
+attempt("mem x 5")
+attempt("mem x =")
+attempt("mem new = 5")
+attempt("mem 5 = x")
+attempt("5 = 3")
+attempt("5 += 3")
+attempt("mem x = 1\nx++")
+attempt("x + 1")
+attempt("ask(\"Ready? \")")
+attempt("show(\"\{1 2\}\")")
+attempt("show(\"\{(1\}\")")
+attempt("show(2²)")
+
+show("--- other statements ---")
+attempt("for i to 3:\n    show(i)")
+attempt("import math")
+attempt("mem f = fn(x): x")
+attempt("mem d = new Dog")
+attempt("fn f():\n    return")
+attempt("fn f(1):\n    return 1")
+
+show("--- a blank line after the ':' ---")
+attempt("when true:\n\n    show(1)")
+attempt("fn f():\n    // a comment is fine, an empty line is not\n\n    return 1")
+attempt("when true:\n\nshow(1)")
+
+show("--- objects over several lines ---")
+attempt("mem o = \{\"a\": 1,\n    \"b\": 2\}")
+attempt("fn f():\n    return \{\"a\": 1,\n\"b\": 2\}")
+attempt("mem o = \{\n    \"a\": 1,\n      \"b\": 2\n\}")
+attempt("mem o = \{\n    \"a\": 1,\n    \"b\": 2\}")
+attempt("mem o = \{\n    \"a\": 1,\n\}")
+
+show("--- words from other languages, and parts without their beginning ---")
+attempt("otherwise:\n    show(1)")
+attempt("show(1)\ncatch e:\n    show(e)")
+attempt("mem x = 1\nloop x < 5:\n    x += 1")
+attempt("when true and false:\n    show(1)")
+attempt("mem x = true or false")
+attempt("show(len(true and false))")
+attempt("    show(1)")
+
+show("--- what those messages suggest works ---")
+mem o = {
+    "a": 1,
+    "b": 2
+}
+mem p = {"a": 1,
+"b": 2}
+when o.a < 5 && p.b == 2:
+    // a comment may come first
+    show(o, p)
+mem and = 5  // still an ordinary name
+show(and)

@@ -4,9 +4,11 @@
 #   call(fn, args)     runs the BranLang callable fn and returns its result
 #   is_callable(value) says whether call() can run value
 import math
+import os
 
 from . import stdlib
 from .common import to_text
+from .stdlib._complex import Complex as stdlib_complex
 
 
 def type_name(value):
@@ -42,6 +44,47 @@ MEMBER_ACCESS_MESSAGE = "Can only access members of arrays, objects, strings and
 MEMBER_ASSIGN_MESSAGE = "Can only assign to members of arrays, objects and class instances."
 
 
+def is_untouched_builtin(name, value):
+    """Whether a global of an imported file is just the built-in every file starts with. Importing
+    skips these, so `import "file.bl"` doesn't undo the program's own `mem max = 5`."""
+    return getattr(value, 'builtin_name', None) == name
+
+
+def call_string_method(Error, text, name, args):
+    """text.upper(), text.split(","), ... (both engines call this)."""
+    def need_text(value, usage):
+        if not isinstance(value, str): raise Error(f"{name}() {usage}, not {type_name(value)}.")
+        return value
+    if name == "upper": return text.upper()
+    if name == "lower": return text.lower()
+    if name == "trim": return text.strip()
+    if name == "contains":
+        if not args: raise Error("contains() requires one argument.")
+        return need_text(args[0], "takes the text to look for") in text
+    if name == "split":
+        separator = args[0] if args else " "
+        if separator is None: return text.split()  # null: at any run of spaces
+        if need_text(separator, "takes the text to cut at") == "":
+            raise Error("split() needs at least one character to cut at.")
+        return text.split(separator)
+    if name == "replace":
+        if len(args) != 2: raise Error("replace() requires two arguments.")
+        return text.replace(need_text(args[0], "takes two texts: old and new"),
+                            need_text(args[1], "takes two texts: old and new"))
+    raise Error(f"String has no method named '{name}'.")
+
+
+def file_problem(error, path):
+    """Why a file can't be read or written, in fixed words (Python's differ between systems)."""
+    if isinstance(error, IsADirectoryError) or os.path.isdir(path): return "it is a folder, not a file."
+    if isinstance(error, UnicodeEncodeError): return "the text has a character that can't be saved."
+    if isinstance(error, UnicodeError): return "it is not a UTF-8 text file."
+    if isinstance(error, PermissionError): return "permission denied."
+    if isinstance(error, ValueError): return "this is not a valid file name."
+    if isinstance(error, FileNotFoundError): return "the folder it should be in doesn't exist."
+    return "the file can't be used."
+
+
 def make_builtins(Error, call, is_callable):
     def is_number(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
 
@@ -70,14 +113,17 @@ def make_builtins(Error, call, is_callable):
         try:
             with open(args[0], 'r', encoding='utf-8') as f: return f.read()
         except FileNotFoundError: raise Error(f"File not found: '{args[0]}'")
-        except Exception as e: raise Error(f"Error reading file '{args[0]}': {e}")
+        except (OSError, ValueError) as e:
+            raise Error(f"Error reading file '{args[0]}': {file_problem(e, args[0])}") from None
 
     def _write_file(args):
         if stdlib.is_safe_mode(): raise Error(stdlib.blocked_message("write_file()"))
         if len(args) != 2 or not isinstance(args[0], str): raise Error("write_file() takes two arguments: a filepath and content.")
+        text = to_text(args[1])  # before opening, so a value that has no text doesn't empty the file
         try:
-            with open(args[0], 'w', encoding='utf-8') as f: f.write(to_text(args[1]))
-        except Exception as e: raise Error(f"Error writing to file '{args[0]}': {e}")
+            with open(args[0], 'w', encoding='utf-8') as f: f.write(text)
+        except (OSError, ValueError) as e:
+            raise Error(f"Error writing to file '{args[0]}': {file_problem(e, args[0])}") from None
 
     # ---- type conversion ---------------------------------------------
     def _str(args):
@@ -87,13 +133,15 @@ def make_builtins(Error, call, is_callable):
     def _int(args):
         if len(args) != 1: raise Error("int() takes exactly one argument.")
         v = args[0]
-        if is_number(v) or isinstance(v, bool): return int(v)
+        if is_number(v) or isinstance(v, bool):
+            if isinstance(v, float) and not math.isfinite(v): raise Error(f"Cannot convert float '{v}' to int.")
+            return int(v)
         if isinstance(v, str):
             try: return int(v.strip())
             except ValueError: pass
             try: return int(float(v.strip()))
-            except ValueError: pass
-        raise Error(f"Cannot convert {type_name(v)} '{v}' to int.")
+            except (ValueError, OverflowError): pass
+        raise Error(f"Cannot convert {type_name(v)} '{to_text(v)}' to int.")
 
     def _float(args):
         if len(args) != 1: raise Error("float() takes exactly one argument.")
@@ -102,7 +150,7 @@ def make_builtins(Error, call, is_callable):
         if isinstance(v, str):
             try: return float(v.strip())
             except ValueError: pass
-        raise Error(f"Cannot convert {type_name(v)} '{v}' to float.")
+        raise Error(f"Cannot convert {type_name(v)} '{to_text(v)}' to float.")
 
     def _type(args):
         if len(args) != 1: raise Error("type() takes exactly one argument.")
@@ -175,17 +223,27 @@ def make_builtins(Error, call, is_callable):
     # Wrong argument counts get fixed BranLang text here: indexing a short args list
     # would raise a Python IndexError (a traceback), and an empty max() gives Python's
     # own message, which differs between Python versions.
+    def need_number(name, value, allowed=(int, float)):
+        if not isinstance(value, allowed): raise Error(f"{name}() takes numbers, not {type_name(value)}.")
+
     def _sqrt(args):
         if len(args) != 1: raise Error("sqrt() takes exactly one argument.")
+        need_number("sqrt", args[0])
         return math.sqrt(args[0])
 
     def _pow(args):
         if len(args) != 2: raise Error("pow() takes two arguments: a base and an exponent.")
+        need_number("pow", args[0]); need_number("pow", args[1])
         return math.pow(args[0], args[1])
 
     def _round(args):
         if not 1 <= len(args) <= 2: raise Error("round() takes a number and an optional number of decimal places.")
-        return round(args[0], args[1] if len(args) > 1 else 0)
+        value, places = args[0], args[1] if len(args) > 1 else 0
+        need_number("round", value, (int, float, complex))
+        if places is not None and not isinstance(places, int):
+            raise Error(f"round() needs a whole number of decimal places, not {type_name(places)}.")
+        if isinstance(value, complex): value = stdlib_complex(value)  # e.g. (-8) ** 0.5
+        return round(value, places)
 
     def extreme(name, pick, args):
         values = args[0] if len(args) == 1 and isinstance(args[0], list) else args

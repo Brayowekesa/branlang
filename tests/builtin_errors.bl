@@ -1,0 +1,69 @@
+// Built-ins and operators given values they can't use: fixed BranLang text that try/catch can catch,
+// never Python's own words or type names.
+import "math"
+import "stats"
+fn attempt(label, f):
+    try:
+        show(label, "=", f())
+    catch e:
+        show(label, "->", e)
+
+mem inf = math.inf
+mem nan = inf - inf
+
+show("--- wrong types ---")
+attempt("sqrt(text)", fn() => sqrt("a"))
+attempt("sqrt(function)", fn() => sqrt(attempt))
+attempt("sqrt(null)", fn() => sqrt(null))
+attempt("pow(text, 1)", fn() => pow("a", 1))
+attempt("round(null)", fn() => round(null))
+attempt("round(built-in)", fn() => round(len))
+attempt("round(1.5, text)", fn() => round(1.5, "a"))
+attempt("round(complex power)", fn() => round((0 - 8) ** 0.5, 2))
+attempt("int(null)", fn() => int(null))
+attempt("int(array)", fn() => int(["a", true, null]))
+attempt("float(object)", fn() => float({"a": null}))
+attempt("array + function", fn() => [1] + attempt)
+attempt("array + built-in", fn() => [1] + len)
+attempt("module - 1", fn() => math - 1)
+attempt("[1][true]", fn() => [1][true])
+attempt("text % number", fn() => "a" % 5)
+attempt("50% % number", fn() => "50%" % 5)
+
+show("--- text methods ---")
+attempt("split(empty)", fn() => "abc".split(""))
+attempt("split(number)", fn() => "abc".split(5))
+attempt("contains(number)", fn() => "abc".contains(5))
+attempt("replace(number, text)", fn() => "abc".replace(1, "x"))
+attempt("replace(text, null)", fn() => "abc".replace("a", null))
+attempt("nope()", fn() => "abc".nope())
+
+show("--- huge numbers, infinity and NaN ---")
+attempt("10.0 ** 400", fn() => 10.0 ** 400)
+attempt("10 ** 400 * 1.5", fn() => 10 ** 400 * 1.5)
+attempt("10 ** 400 / 3", fn() => 10 ** 400 / 3)
+attempt("pow(10, 400)", fn() => pow(10, 400))
+attempt("sqrt(10 ** 400)", fn() => sqrt(10 ** 400))
+attempt("range(10 ** 30)", fn() => range(10 ** 30))
+attempt("text * 10 ** 30", fn() => "a" * 10 ** 30)
+attempt("str(10 ** 5000)", fn() => str(10 ** 5000))
+attempt("int(infinity)", fn() => int(inf))
+attempt("int(NaN)", fn() => int(nan))
+attempt("int(\"inf\")", fn() => int("inf"))
+attempt("round(infinity, null)", fn() => round(inf, null))
+attempt("average of inf and -inf", fn() => stats.average([inf, 0 - inf]))
+
+show("--- files ---")
+attempt("read_file(a folder)", fn() => read_file("tests"))
+try:
+    read_file("a\0")
+catch e:
+    show(e.replace("\0", "?"))  // so that this test's .out stays a plain text file
+attempt("write_file(a folder)", fn() => write_file("tests", "x"))
+attempt("write_file(no such folder)", fn() => write_file("tests/no_such_folder/x.txt", "x"))
+mem deep = []
+for i from 1 to 1500:
+    deep = [deep]
+write_file("output.txt", "kept")
+attempt("write_file(value with no text)", fn() => write_file("output.txt", deep))
+show(read_file("output.txt"))

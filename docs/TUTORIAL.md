@@ -143,7 +143,7 @@ show(Hello)
 BranLang Error (line 1): Undefined variable 'Hello'.
 ```
 
-**Forgetting the last bracket.** `RPAREN` is short for "right parenthesis", the `)`:
+**Forgetting the last bracket:**
 
 <!-- check: error -->
 ```branlang
@@ -151,7 +151,7 @@ show("Hello!"
 show("Goodbye!")
 ```
 ```output
-BranLang Error (line 1): Expected token RPAREN, but got NEWLINE (at Token(NEWLINE, '\n'))
+BranLang Error (line 1): Expected ')', but found the end of the line.
 ```
 
 **Using a word from another language.** The error tells you the BranLang word:
@@ -468,7 +468,7 @@ when level > 2
     show("High")
 ```
 ```output
-BranLang Error (line 2): Expected token COLON, but got NEWLINE (at Token(NEWLINE, '\n'))
+BranLang Error (line 2): Expected ':', but found the end of the line.
 ```
 
 **Forgetting the spaces** in front of the lines that belong to the `when`:
@@ -480,7 +480,7 @@ when level > 2:
 show("High")
 ```
 ```output
-BranLang Error (line 3): Expected an indented block. (at Token(SHOW, None))
+BranLang Error (line 3): Expected an indented block after ':', but found 'show'. Start each line of the block with spaces (four is usual).
 ```
 
 **Writing `=` when you mean `==`.** This one is sneaky, because there is no error. `level = 5` *stores* 5 in

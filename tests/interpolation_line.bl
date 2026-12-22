@@ -1,0 +1,4 @@
+// An error in a lambda inside {...} has the line in the program.
+show("before")
+mem items = [1, 0]
+show("{map(items, fn(x) => 1 / x)}")

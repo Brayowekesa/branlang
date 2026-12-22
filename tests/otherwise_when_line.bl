@@ -1,0 +1,8 @@
+// An error in the condition of `otherwise when` has its own line, not the line of the first `when`.
+mem x = 0
+when x > 0:
+    show("positive")
+otherwise when x < 0:
+    show("negative")
+otherwise when 1 / x > 2:
+    show("large")

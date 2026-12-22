@@ -133,6 +133,25 @@ check(results.get("a") == "".join(f"A{i}\n" for i in range(1, 31))
       and results.get("b") == "".join(f"B{i}\n" for i in range(1, 31)),
       f"[full] two live runs mixed their output: {results}")
 
+# Two full-mode live runs at once keep their functions apart: a function that map, filter or reduce calls
+# runs in its own program. (A short switch interval makes the threads take turns often.)
+def functions(k):
+    return (f"mem total = 0\nfor i from 1 to 1500:\n    total += reduce(map([1, 2, 3], fn(x) => x * {k}), "
+            f"fn(a, b) => a + b, 0)\nshow(total)\n")
+
+
+results, switch_interval = {}, sys.getswitchinterval()
+sys.setswitchinterval(1e-5)
+try:
+    threads = [threading.Thread(target=collect, args=(k, functions(k))) for k in (1, 2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+finally:
+    sys.setswitchinterval(switch_interval)
+check(results == {1: "9000\n", 2: "18000\n"}, f"[full] two live runs mixed their functions: {results}")
+
 # The /run_live endpoint.
 from branlang import app as ide  # noqa: E402
 

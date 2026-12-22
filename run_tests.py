@@ -44,6 +44,7 @@ def run_single_test(test_name, engine='vm', test_dir=TEST_DIR, cwd=ROOT_DIR):
 #   check_live_run.py           the web IDE's live run (/run_live): streaming, Stop, safe-mode limits
 #   check_server_limits.py      shared-server limits: plot size, slow readers, Stop in full mode, Host/Origin
 #   check_cli.py                the command line stops with a BranLang message on Ctrl+C
+#   check_command_line.py       python branlang.py and the REPL: unreadable files, closed pipes, blocks, cut-off programs
 #   check_ide_editor.py         the web IDE's editor colours BranLang code the way the lexer reads it (needs Node.js)
 #   check_vscode.py             the VS Code extension (editors/vscode/): grammar in step with the lexer
 #                               (tools/gen_vscode_grammar.py), highlighting samples, snippets parse
@@ -60,6 +61,7 @@ CHECKS = [
     ("check_live_run.py", "web IDE live run check"),
     ("check_server_limits.py", "web IDE server limits check"),
     ("check_cli.py", "command line check"),
+    ("check_command_line.py", "command line and REPL check"),
     ("check_ide_editor.py", "web IDE editor colours check"),
     ("check_vscode.py", "VS Code extension check"),
     ("check_packaging.py", "packaging (pip install) check"),

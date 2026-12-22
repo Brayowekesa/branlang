@@ -12,6 +12,7 @@ import os
 from html import escape
 
 from .. import stdlib
+from ..common import to_text
 from ..natives import type_name
 
 WIDTH, HEIGHT = 640, 420
@@ -128,7 +129,7 @@ def build(ctx):
             raise Error(f"plot.{name}(): {what} must be an array of numbers, not {type_name(value)}.")
         for i, v in enumerate(value):
             if not _is_number(v):
-                raise Error(f"plot.{name}(): {what}[{i}] is {type_name(v)} '{v}', but every item must be a number.")
+                raise Error(f"plot.{name}(): {what}[{i}] is {type_name(v)} '{to_text(v)}', but every item must be a number.")
             if not math.isfinite(v):
                 raise Error(f"plot.{name}(): {what}[{i}] is {v}; plots need finite numbers.")
         return [float(v) for v in value]
@@ -198,7 +199,7 @@ def build(ctx):
                 y = ctx.call(f, [x])
                 ok = _is_finite_number(y)
                 if not ok and first_problem is None:
-                    first_problem = f"it returned {type_name(y)} '{y}' at x = {x:g}"
+                    first_problem = f"it returned {type_name(y)} '{to_text(y)}' at x = {x:g}"
             except stdlib.LimitError:
                 raise  # the web playground's time limit stops the program, it is not a bad point
             except Exception as e:  # a point the function can't handle: leave a gap

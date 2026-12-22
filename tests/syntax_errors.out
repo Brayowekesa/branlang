@@ -1,0 +1,63 @@
+--- blocks ---
+Expected an indented block after ':', but found 'show'. Start each line of the block with spaces (four is usual).
+Expected an indented block after ':', but this line starts with a tab. Indent with spaces (four is usual), not tabs.
+Expected ':', but found the end of the line.
+Expected the end of the line after ':', but found 'show'. Write the block on the next lines, indented with spaces.
+This line is indented, but no block starts here. Give it the same indentation as the line before it.
+Expected 'catch', but found 'show'.
+Expected a name for the error after 'catch', but found ':'. Like: catch e:
+Expected 'fn' after 'static', but found the number 5.
+Only methods (fn ...) are allowed in the body of class 'A'.
+'static' can only be used on methods inside a class body.
+--- brackets ---
+Expected ')', but found the end of the program.
+Expected the end of the line, but found ')'.
+Expected '(' after 'show', but found the number 5. Like: show("hi")
+An array must be written on one line, from '[' to ']'.
+Expected ']', but found the end of the program.
+Expected ']', but found ')'.
+Expected a key in double quotes in an object, but found the name 'a'. Like: {"x": 1}
+Expected ',' or '}' after the value in an object, but found the text "b".
+Expected ':', but found the number 1.
+--- names and values ---
+Expected the end of the line, but found the name 'cm'.
+Expected '=', but found the number 5.
+Expected a value, but found the end of the program.
+Expected a name, but found 'new', which is a reserved word of BranLang.
+Expected a name, but found the number 5.
+Only a variable, an object property or an array item can be given a value with '='.
+Only a variable, an object property or an array item can be changed with '+='.
+Expected a value, but found the end of the program.
+A value on its own does nothing. To print it, use show(...), like: show(1 + 2)
+Keep the answer in a variable, like: mem name = ask("Your name? ")
+In {1 2} at line 1:7: Expected the closing '}', but found the number 2.
+In {(1} at line 1:7: Expected ')', but found the closing '}'.
+Unexpected character '²' at line 1:7
+--- other statements ---
+Expected 'in' or 'from' after the loop variable, but found 'to'. Like: for i from 1 to 10: or for item in items:
+Expected a name in double quotes after 'import', but found the name 'math'. Like: import "math"
+Expected '=>' after the parameters of an anonymous function, but found ':'. Like: fn(x) => x * 2
+Expected '(' after the class name, but found the end of the program. Like: new Dog()
+Expected a value, but found the end of the block.
+Expected ')', but found the number 1.
+--- a blank line after the ':' ---
+Expected an indented block after ':', but found an empty line. Remove the empty line, so that the block comes right after the ':'.
+Expected an indented block after ':', but found an empty line. Remove the empty line, so that the block comes right after the ':'.
+Expected an indented block after ':', but found 'show'. Start each line of the block with spaces (four is usual).
+--- objects over several lines ---
+The next lines of an object must start at the same column as the line that has the '{'. To indent them, end that line right after the '{', and put the '}' on its own line.
+The next lines of an object must start at the same column as the line that has the '{'. To indent them, end that line right after the '{', and put the '}' on its own line.
+The indented lines of an object must all start at the same column.
+The '}' of an object with indented lines must be on its own line, at the same column as the line that has the '{'.
+Expected a key in double quotes in an object, but found '}'. Like: {"x": 1}
+--- words from other languages, and parts without their beginning ---
+'otherwise' has no 'when' that it belongs to. It must come right after the block of a 'when', and start at the same column as that 'when'.
+'catch' has no 'try' that it belongs to. It must come right after the block of a 'try', and start at the same column as that 'try'.
+Expected '(' after 'loop', but found the name 'x'. Like: loop (x < 5):
+Expected ':', but found the name 'and'. To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:
+Expected the end of the line, but found the name 'or'. To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:
+Undefined variable 'and'. To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:
+The first line of a program can't be indented. Remove the spaces at its start.
+--- what those messages suggest works ---
+{"a": 1, "b": 2} {"a": 1, "b": 2}
+5
