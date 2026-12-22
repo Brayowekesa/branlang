@@ -1,9 +1,11 @@
 # tests/check_cli.py - how the command line ends a program that cannot finish: no Python traceback.
 # Ctrl+C prints "Stopped." (exit code 130), on both engines.
+# Starting the web IDE on a port that is in use gives a plain message.
 # (Running out of memory is checked in check_extensions.py.)
 # Run: python tests/check_cli.py   (exit code 0 = all passed)
 import os
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -33,6 +35,21 @@ with tempfile.TemporaryDirectory() as folder:
             error = "still running: " + process.communicate()[1]
         if (first, process.returncode, error) != ("started\n", 130, "\nStopped.\n"):
             failures.append(f"[{engine}] Ctrl+C: output {first!r}, exit code {process.returncode}, error {error!r}")
+
+# The web IDE on a port that another program uses says so, and how to choose another.
+try:
+    import flask, dotenv, requests  # noqa: F401
+except ImportError:
+    print("(the web IDE's port check needs Flask: left out)")
+else:
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        port = other.getsockname()[1]
+        ended = subprocess.run([sys.executable, str(ROOT / "app.py")], capture_output=True, text=True, timeout=60,
+                               stdin=subprocess.DEVNULL, env=dict(os.environ, BRANLANG_PORT=str(port), BRANLANG_HOST="127.0.0.1"))
+    if ended.returncode != 1 or ended.stdout or not ended.stderr.startswith(f"Port {port} is already in use"):
+        failures.append(f"a port in use: exit code {ended.returncode}, output {ended.stdout!r}, error {ended.stderr!r}")
 
 if failures:
     print(f"Command line check failed ({len(failures)} problems):")

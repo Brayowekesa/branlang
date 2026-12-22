@@ -1,0 +1,4 @@
+// 'self' needs a method, also inside {...} in a text.
+show("not reached: this is checked before the program starts")
+fn area():
+    return "{self.r}"

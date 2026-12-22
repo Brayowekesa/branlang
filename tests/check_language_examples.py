@@ -31,7 +31,7 @@ ENGINES = ("vm", "ast")
 MARKER = re.compile(r"^<!-- check: (vm-only|error|skip|stdin|file|chart)(?: (.*?))? -->$")
 # In a strict document: a fence that is indented, quoted, in a list or not one of the three kinds, or indented code
 CODE_LIKE = re.compile(r"[\s>*+\-\d.)]*(```|~~~)|>?\s*(\t|    )\s*\S")
-SHELL_COMMANDS = {"python", "pip", "cd", "git", "branlang", "branlang-ide"}
+SHELL_COMMANDS = {"python", "python3", "source", "pip", "cd", "git", "branlang", "branlang-ide"}
 
 
 class Block:

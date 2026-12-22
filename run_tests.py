@@ -55,6 +55,7 @@ CHECKS = [
     ("check_reference.py", "reference/coverage check"),
     ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
     ("check_language_examples.py", "docs/LANGUAGE.md and docs/TUTORIAL.md examples"),
+    ("check_readme.py", "programs in README.md, docs/EXTENSIONS.md and the extension READMEs"),
     ("check_safe_mode.py", "safe mode check"),
     ("check_web_guard.py", "web IDE limits check"),
     ("check_extensions.py", "extension system and branpkg check"),
@@ -65,6 +66,7 @@ CHECKS = [
     ("check_ide_editor.py", "web IDE editor colours check"),
     ("check_vscode.py", "VS Code extension check"),
     ("check_packaging.py", "packaging (pip install) check"),
+    ("check_parity_fuzz.py", "random programs on both engines"),
     ("check_bench.py", "benchmark checksum check"),
 ]
 

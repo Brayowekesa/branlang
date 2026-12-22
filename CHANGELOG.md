@@ -4,6 +4,45 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
+**A walk through BranLang as a beginner.** [docs/BEGINNER_AUDIT.md](docs/BEGINNER_AUDIT.md) lists every place where a
+first-year student following the README and the tutorial gets stuck, what was done about it and what is left.
+No program that ran before behaves differently; only error texts, documents and the command line changed.
+
+- **Error messages say what to write instead**, on both engines. Quotes copied from a web page, `'text'`, a missing `"`,
+  `;`, `^`, `x++`, `2x`, `3,5`, `x is 5`, `=>` for `>=`, `{ }` blocks, `return` without a value, names with spaces or
+  that start with a digit, and lines with the wrong indentation all get a hint.
+- **Names that don't exist**: "Did you mean 'radius'?", also for a wrong capital letter (`Show`, `True`); `sin` and
+  `math.sin` without the import say to write `import "math"`.
+- **Arrays**: `a[3]` past the end tells how many items there are; `a.push(4)`, `a.length` and `a(0)` tell the BranLang way.
+- **Operators on the wrong kind of value** use plain words: "Can't use '-' between string and int. To turn text into a
+  number, use int(...) or float(...)." instead of "Unsupported operand type(s) for -: 'string' and 'int'". A program that
+  compares the text of a caught error with the old words needs the new ones.
+- **Command line**: `--help`; an unknown option and a missing file say what to do; a program that doesn't ask for input no
+  longer waits when its input is a pipe that stays open (an editor's Run button); `help` at the prompt.
+- **Web IDE**: a port that is in use gives a plain message that says how to choose another.
+- **README and tutorial**: first steps that work on macOS and Linux systems that refuse `pip install`, the right Python
+  version, imports in every example, and the traps that give no error (`2 < x < 5`, `mem` inside a loop, counting down).
+
+**Random programs on both engines.** `tests/check_parity_fuzz.py` makes 7,000 random programs, runs each on the VM and on
+the AST interpreter and compares output and error text. The test run always uses the same programs; `--random` makes new
+ones, and a difference is made as small as possible before it is shown. It found these differences, now fixed:
+
+- `show(items, add(2))`, where `add` changes `items`: the AST interpreter wrote `items` as it was before the call. Now both
+  engines work out all values first, as the VM did.
+- `for i from [1] to [5]:` gave Python's own error text on the AST interpreter, and could change the array.
+- A `__str__` that returns `self` stopped at a depth that depended on the engine.
+- The text of instances inside each other (`__str__`): the VM stopped at about 770 levels, the AST interpreter at 999.
+- A file imported inside a function: the VM didn't count the calls already running towards the limit on nested calls.
+- `null / z` with a complex `z` of 0 is "Division by zero." on the VM too.
+
+**Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,
+private properties and all special methods. Both engines share the code for instances (`branlang/objects.py`), and the
+rules checked before a program starts (`return` in `init`, `self` outside a method, ...) moved from the compiler to the
+parser. The random programs use classes as well, and no feature is VM-only any more.
+
+Tests: `tests/class_*.bl`, `tests/parity_fuzz_finds.bl`, `tests/check_parity_fuzz.py`, `tests/beginner_hints.bl`, `tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`,
+`tests/check_cli.py`.
+
 ## v0.8.0 (2026-12-22), fewer traps for beginners
 
 Five changes to the language and the web IDE. **The first two can change a program that ran before.**

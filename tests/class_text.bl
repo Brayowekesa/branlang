@@ -1,4 +1,4 @@
-// vm-only: classes
+// How classes and instances are written as text.
 // Values from special methods are written the BranLang way (true, null), not Python's (True, None).
 class Odd:
     fn init(text):

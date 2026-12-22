@@ -1,0 +1,11 @@
+[1, 2] 2 [1, 2]
+[1, 2] 3
+[1]
+caught: Can't use '+' between array and int. To change every item of an array, use map, like: map(a, fn(x) => x + 1)
+caught: Can't use '+' between array and int. To change every item of an array, use map, like: map(a, fn(x) => x + 1) [4, 2, 0]
+caught: Division by zero.
+caught: Division by zero.
+caught: Division by zero.
+caught: Division by zero.
+Maximum recursion depth exceeded. 999
+Maximum recursion depth exceeded. 698

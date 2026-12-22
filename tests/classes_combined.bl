@@ -1,4 +1,4 @@
-// vm-only
+// Classes together with the rest of the language.
 // static methods, __len__, __iter__, lambdas and throw working together
 class Bag:
   fn init():

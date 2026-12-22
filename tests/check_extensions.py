@@ -381,7 +381,8 @@ def main():
                  'import "runfails"\nfn boom(x):\n    throw [x, 2]\n'
                  'try:\n    runfails.each(boom)\ncatch e:\n    show(e[1])', "2\n")
     same_on_both("a Python TypeError in a member still reads as before", 'import "runfails"\nrunfails.text()', "",
-                 'BranLang Error (line 2): Can only concatenate string (not "int") to string')
+                 'BranLang Error (line 2): Can\'t use \'+\' between string and int. '
+                 'To turn text into a number, use int(...) or float(...).')
 
     same_on_both("a member that recurses without end", 'import "runfails"\nrunfails.deep()', "",
                  "BranLang Error (line 2): Maximum recursion depth exceeded.")

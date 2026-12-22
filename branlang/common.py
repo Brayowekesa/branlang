@@ -1,4 +1,5 @@
 # common.py
+import difflib
 import re
 class BranError(Exception): pass
 class LexerError(BranError): pass
@@ -23,7 +24,9 @@ def to_text(value):
         from .stdlib._complex import format_complex
         return format_complex(value)
     if isinstance(value, (list, dict)): return _nested_text(value, set())
-    return str(value)
+    # An instance: its __str__ method. Not with str(value), which goes through C code with a depth limit of its own.
+    instance_text = getattr(value, 'bran_text', None)
+    return str(value) if instance_text is None else instance_text()
 
 
 # Arrays nested deeper than this can't be shown: the same limit on every Python version (Python's own
@@ -47,11 +50,11 @@ def _nested_text(value, seen):
             return "[...]" if isinstance(value, list) else "{...}"
         if len(seen) >= MAX_TEXT_DEPTH: raise RecursionError
         seen = seen | {id(value)}
+        # Lists, not generators, for the same reason as bran_text above.
         if isinstance(value, list):
-            return "[" + ", ".join(_nested_text(item, seen) for item in value) + "]"
-        return "{" + ", ".join(f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in value.items()) + "}"
-    if value is None or isinstance(value, (bool, complex)): return to_text(value)
-    return repr(value)
+            return "[" + ", ".join([_nested_text(item, seen) for item in value]) + "]"
+        return "{" + ", ".join([f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in value.items()]) + "}"
+    return to_text(value)
 
 
 class Thrown:
@@ -80,7 +83,10 @@ FOREIGN_KEYWORD_HINTS = {
     "func": "Functions start with 'fn', like: fn area(r):",
 }
 _LOGIC_HINT = "To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:"
-LOGIC_WORD_HINTS = {"and": _LOGIC_HINT, "or": _LOGIC_HINT}
+LOGIC_WORD_HINTS = {"and": _LOGIC_HINT, "or": _LOGIC_HINT,
+                    "is": "To compare two values, use '==', like: when x == 5:",
+                    "mod": "For the remainder of a division, use '%', like: 10 % 3"}
+_OTHER_NULLS = {"None", "nil", "undefined", "NULL"}
 _PRINT_WORDS = {"print", "println", "printf", "console", "echo", "puts", "disp", "fprintf"}
 
 
@@ -93,13 +99,30 @@ def foreign_keyword_message(word, next_name=None):
     return f"'{word}' is not a BranLang keyword. {hint}"
 
 
-def undefined_variable_message(name):
-    """Error text for reading a name that doesn't exist."""
+def undefined_variable_message(name, known=()):
+    """Error text for reading a name that doesn't exist. `known` has the global names of the program or
+    imported file (built-ins included) with their values, the same on both engines, for "Did you mean"."""
     message = f"Undefined variable '{name}'."
     if name in _PRINT_WORDS:
-        message += " To print something, use show(...), like: show(\"hi\")"
-    elif name in LOGIC_WORD_HINTS:  # f(a and b): the names a, and, b
-        message += " " + LOGIC_WORD_HINTS[name]
+        return message + " To print something, use show(...), like: show(\"hi\")"
+    if name in LOGIC_WORD_HINTS:  # f(a and b): the names a, and, b
+        return message + " " + LOGIC_WORD_HINTS[name]
+    if name in _OTHER_NULLS: return message + " Did you mean 'null'?"
+    from . import stdlib
+    if stdlib.is_module(name): return message + f" To use the {name} module, first write: import \"{name}\""
+    words = sorted({word for word in known if not word.startswith("_")} | {"show", "ask", "true", "false", "null"})
+    for word in words:
+        if word.lower() == name.lower(): return message + f" Did you mean '{word}'? Capital letters matter."
+    if name in stdlib.math_names() and (len(name) > 1 or name == "e"):
+        module = known["math"] if "math" in known else None
+        if isinstance(module[0] if isinstance(module, tuple) else module, stdlib.Module):  # the AST engine keeps (value, is constant)
+            return message + f" It is in the math module: math.{name}"
+        return message + f" It is in the math module: write import \"math\" first, then math.{name}"
+    if len(name) > 2:
+        close = difflib.get_close_matches(name, words, n=1, cutoff=0.75)
+        if close: return message + f" Did you mean '{close[0]}'?"
+    if name[0].isupper():
+        message += f" If it is text, put it in double quotes: \"{name}\". A class or function must be defined first."
     return message
 
 
@@ -141,7 +164,7 @@ PYTHON_RUNTIME_ERRORS = (TypeError, ValueError, ZeroDivisionError, OverflowError
 _PYTHON_TYPE_NAMES = {
     "'str'": "'string'", "'list'": "'array'", "'dict'": "'object'", "'NoneType'": "'null'",
     "'Closure'": "'function'", "'NativeFunction'": "'function'", "'BuiltInFunction'": "'function'",
-    "'BranFunction'": "'function'", "'BoundMethod'": "'function'", "'ObjBoundMethod'": "'function'",
+    "'BranFunction'": "'function'", "'BoundMethod'": "'function'", "'ObjBoundMethod'": "'function'", "'InstanceMethod'": "'function'",
     "'ObjClass'": "'class'", "'ObjInstance'": "'instance'", "'Module'": "'object'",
 }
 
@@ -156,6 +179,42 @@ INFINITIES_MESSAGE = "Infinity and -infinity can't be added up: the sum has no v
 TOO_MANY_DIGITS_MESSAGE = "This whole number has too many digits to be turned into text or back (the most is 4300)."
 NOT_UTF8_MESSAGE = "This text can't be read, because it is not UTF-8 text."
 ENCODING_MESSAGE = "This text has a character that can't be written here: the output doesn't use UTF-8."
+
+# What Python says when an operator doesn't fit its values, e.g. "a" - 1, [1] + 1, "a" < 1, -"a".
+_OPERAND_ERROR = re.compile(r"unsupported operand type\(s\) for (?P<op>\S+?)(?: or pow\(\))?: '(?P<a>[^']+)' and '(?P<b>[^']+)'$")
+_COMPARE_ERROR = re.compile(r"'(?P<op>[<>]=?)' not supported between instances of '(?P<a>[^']+)' and '(?P<b>[^']+)'$")
+_CONCATENATE_ERROR = re.compile(r"can only concatenate (?P<a>\w+) \(not \"(?P<b>[^\"]+)\"\) to \w+$")
+_NEGATE_ERROR = re.compile(r"bad operand type for unary (?P<op>\S+): '(?P<a>[^']+)'$")
+REPEAT_MESSAGE = ("Text and arrays can only be repeated a whole number of times. "
+                  "To turn text into a number, use int(...) or float(...). "
+                  "To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)")
+
+
+def _bran_type(python_name):
+    return _PYTHON_TYPE_NAMES.get(f"'{python_name}'", python_name).strip("'")
+
+
+def _operand_message(text):
+    """The BranLang wording for an operator used on values it doesn't work on, or None."""
+    if text.startswith("can't multiply sequence by non-int"): return REPEAT_MESSAGE
+    match = _NEGATE_ERROR.match(text)
+    if match:
+        kinds = [_bran_type(match["a"])]
+        message = f"Can't use '{match['op']}' in front of {kinds[0]}."
+    else:
+        match = _COMPARE_ERROR.match(text) or _OPERAND_ERROR.match(text) or _CONCATENATE_ERROR.match(text)
+        if match is None: return None
+        kinds = [_bran_type(match["a"]), _bran_type(match["b"])]
+        op = match.groupdict().get("op", "+")
+        if match.re is _COMPARE_ERROR: message = f"Can't compare {kinds[0]} and {kinds[1]} with '{op}'."
+        else: message = f"Can't use '{op}' between {kinds[0]} and {kinds[1]}."
+    others = [kind for kind in kinds if kind not in ("int", "float", "bool", "complex")]
+    if others == ["string"]: message += " To turn text into a number, use int(...) or float(...)."
+    elif "null" in others: message += " null means there is no value."
+    elif others == ["array"] and match.re is not _COMPARE_ERROR:
+        message += " To change every item of an array, use map, like: map(a, fn(x) => x + 1)"
+    return message
+
 
 def from_python_error(error):
     """A BranLang-style message for a Python error, using BranLang type names."""
@@ -175,6 +234,9 @@ def from_python_error(error):
         if isinstance(error, UnicodeError): return ENCODING_MESSAGE
         if "too large to convert to C" in message or "cannot fit" in message: return SIZE_TOO_LARGE_MESSAGE
         if isinstance(error, OverflowError): return TOO_LARGE_MESSAGE
+    if isinstance(error, TypeError):
+        operand_message = _operand_message(message)
+        if operand_message is not None: return operand_message
     for python_name, bran_name in _PYTHON_TYPE_NAMES.items():
         message = message.replace(python_name, bran_name)
     if isinstance(error, TypeError):

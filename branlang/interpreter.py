@@ -6,9 +6,11 @@ from .parser_ast import Parser, VarAccess, MemberAccess
 from .common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
 from .common import allow_deep_recursion, LimitError
-from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
+from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, not_iterable_message, array_index_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
 from .parser_ast import callee_label
-from . import stdlib
+from . import objects, stdlib
+from .objects import ObjClass, ObjInstance
+from .stdlib._complex import Complex
 
 class ReturnValue(Exception):
     def __init__(self, value): self.value = value
@@ -30,19 +32,22 @@ class Environment:
         if name in self.values:
             val, _ = self.values[name]; return val
         if self.enclosing is not None: return self.enclosing.get(name)
-        raise InterpreterError(undefined_variable_message(name))
+        raise InterpreterError(undefined_variable_message(name, self.values))
 
 class Callable:
     def __call__(self, interpreter, arguments): raise NotImplementedError
 class BranFunction(Callable):
-    def __init__(self, declaration, closure): self.declaration, self.closure = declaration, closure
-    def __call__(self, interpreter, arguments):
+    def __init__(self, declaration, closure, is_init=False):
+        self.declaration, self.closure, self.is_init = declaration, closure, is_init
+    def __call__(self, interpreter, arguments, receiver=None):
+        """receiver: the instance, for a method (but not a static one)."""
         env = Environment(enclosing=self.closure)
         if len(self.declaration.params) != len(arguments): raise InterpreterError(f"Expected {len(self.declaration.params)} arguments but got {len(arguments)}.")
         # The VM's frame limit, counted the same way (the main program is the first frame).
         if interpreter._calls[0] + 1 >= MAX_FRAMES: raise InterpreterError(RECURSION_MESSAGE)
         for param, arg_val in zip(self.declaration.params, arguments):
             env.define(param.name, arg_val)
+        if receiver is not None: env.define('self', receiver)
         if interpreter._limits is not None: interpreter._limits.tick()  # safe mode: time limit
         interpreter._depth += 1; interpreter._calls[0] += 1
         try:
@@ -52,7 +57,7 @@ class BranFunction(Callable):
             raise InterpreterError(RECURSION_MESSAGE) from None
         finally:
             interpreter._depth -= 1; interpreter._calls[0] -= 1
-        return None
+        return receiver if self.is_init else None  # a constructor returns the instance
     def __repr__(self): return f"<fn {self.declaration.name_node.name}>"
 class BuiltInFunction(Callable):
     def __init__(self, name, function, builtin_name=None):
@@ -67,6 +72,23 @@ class BoundMethod(Callable):
         return interpreter._call_string_method(self.obj, self.method_name, arguments)
     def __repr__(self): return f"<builtin fn {self.method_name}>"  # as in the VM
 
+class InstanceMethod(Callable):
+    """A method looked up on an instance (or with super), remembering the instance."""
+    def __init__(self, receiver, method): self.receiver, self.method = receiver, method
+    def __call__(self, interpreter, arguments): return self.method.__call__(interpreter, arguments, self.receiver)
+    def __repr__(self): return repr(self.method)
+
+def call_value(interpreter, callee, arguments):
+    """Call a function, a method or a class, which makes an instance."""
+    # .__call__(...) rather than callee(...): a plain Python method call doesn't use C stack
+    # on Python 3.11+, so deep BranLang recursion can't overflow it.
+    if not isinstance(callee, ObjClass): return callee.__call__(interpreter, arguments)
+    instance = ObjInstance(callee)
+    init = callee.methods.get('init')
+    if init is not None: return init.__call__(interpreter, arguments, instance)
+    if arguments: raise InterpreterError(f"Expected 0 arguments but got {len(arguments)}.")
+    return instance
+
 class _ThreadState(threading.local):
     """What a program's interpreters are doing in the current thread (see Interpreter._call_hook)."""
     running = 0         # programs and imported files being run in this thread
@@ -75,6 +97,7 @@ class _ThreadState(threading.local):
 _threads_lock = threading.Lock()  # for Interpreter._thread_calls
 
 class Interpreter:
+    Error = InterpreterError  # for the classes it makes (objects.py)
     def __init__(self, stdin_text=None):
         self.globals = Environment()
         self._module_cache = {}
@@ -90,7 +113,7 @@ class Interpreter:
         self._define_builtins()
     def _define_builtins(self):
         call = self._call_hook  # for map/filter/reduce and stdlib modules
-        is_callable = lambda value: isinstance(value, Callable)
+        is_callable = lambda value: isinstance(value, (Callable, ObjClass))
         self._hooks = (call, is_callable)
         for name, fn in make_builtins(InterpreterError, call, is_callable).items():
             self.globals.define(name, BuiltInFunction(name, fn, builtin_name=name), is_constant=True)
@@ -99,8 +122,8 @@ class Interpreter:
         extension started itself, the call gets an interpreter of its own: this one may be running in the
         program's thread, and an interpreter runs one thing at a time (self.globals follows it)."""
         state = self._thread
-        if state.interpreter is not None: return fn.__call__(state.interpreter, args)
-        if state.running: return fn.__call__(self, args)
+        if state.interpreter is not None: return call_value(state.interpreter, fn, args)
+        if state.running: return call_value(self, fn, args)
         interpreter = copy.copy(self)  # shares the program's variables, input, imported files and limits
         interpreter._depth, interpreter._calls = 0, [0]
         with _threads_lock:
@@ -109,10 +132,16 @@ class Interpreter:
             self._thread_calls[0] += 1
         state.interpreter = interpreter
         try:
-            with stdlib.in_safe_mode_of(self._safe_limits): return fn.__call__(interpreter, args)
+            with stdlib.in_safe_mode_of(self._safe_limits): return call_value(interpreter, fn, args)
         finally:
             state.interpreter = None
             with _threads_lock: self._thread_calls[0] -= 1
+    def call_method_of(self, instance, method, args):
+        """An instance's __add__, __str__, ... for objects.py."""
+        state = self._thread
+        if state.interpreter is None and state.running:  # the usual case, with few Python calls: see MAX_FRAMES
+            return method.__call__(self, args, instance)
+        return self._call_hook(InstanceMethod(instance, method), args)
     def interpret(self, tree):
         allow_deep_recursion()  # so MAX_FRAMES, not Python's limit, stops deep recursion
         self._thread.running += 1
@@ -139,8 +168,6 @@ class Interpreter:
         method_name = f'visit_{type(node).__name__}'; visitor = getattr(self, method_name, self.generic_visit)
         return visitor(node)
     def generic_visit(self, node):
-        if type(node).__name__ in ('ClassDef', 'SelfNode', 'SuperAccess'):
-            raise InterpreterError("Classes are only supported by the VM engine (run without --ast).")
         raise InterpreterError(f'No visit_{type(node).__name__} method')
     def visit_Block(self, node): return self.execute_block(node, Environment(enclosing=self.globals))
     def visit_BinOp(self, node):
@@ -153,7 +180,7 @@ class Interpreter:
         if op == TokenType.MINUS: return left - right
         if op == TokenType.MUL: return left * right
         if op == TokenType.DIV:
-            if right == 0: raise InterpreterError("Division by zero.")
+            if right.__class__ in (int, float, bool, Complex, complex) and right == 0: raise InterpreterError("Division by zero.")
             return left / right
         if op == TokenType.MOD: return left % right
         if op == TokenType.POW: return left ** right
@@ -183,11 +210,11 @@ class Interpreter:
     def visit_ArrayLiteral(self, node): return [self.visit(elem) for elem in node.elements]
     def visit_ObjectLiteral(self, node): return {key: self.visit(value_node) for key, value_node in node.pairs.items()}
     def visit_MemberAccess(self, node):
-        return self._get_member(self.visit(node.callee), self.visit(node.member))
-    def _get_member(self, callee, key):
+        return self._get_member(self.visit(node.callee), self.visit(node.member), node.in_class)
+    def _get_member(self, callee, key, in_class):
+        if isinstance(callee, (ObjInstance, ObjClass)): return objects.get_member(callee, key, in_class)
         if isinstance(callee, list):
-            if not isinstance(key, int): raise InterpreterError("Array index must be an integer.")
-            if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {to_text(key)}")
+            if not isinstance(key, int) or not (0 <= key < len(callee)): raise InterpreterError(array_index_message(callee, key))
             return callee[key]
         if isinstance(callee, dict):
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
@@ -200,22 +227,23 @@ class Interpreter:
         raise InterpreterError(MEMBER_ACCESS_MESSAGE)
     def visit_MemberAssign(self, node):
         callee = self.visit(node.callee); key = self.visit(node.member)
-        return self._set_member(callee, key, self.visit(node.value))
+        return self._set_member(callee, key, self.visit(node.value), node.in_class)
     def visit_MemberCompoundAssign(self, node):
         callee = self.visit(node.callee); key = self.visit(node.member)
-        current = self._get_member(callee, key)
-        return self._set_member(callee, key, self._binary(node.op.type, current, self.visit(node.value)))
-    def _set_member(self, callee, key, value):
+        current = self._get_member(callee, key, node.in_class)
+        return self._set_member(callee, key, self._binary(node.op.type, current, self.visit(node.value)), node.in_class)
+    def _set_member(self, callee, key, value, in_class):
+        if isinstance(callee, ObjInstance): objects.set_property(callee, key, value, in_class); return value
         if isinstance(callee, dict):
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
             callee[key] = value; return value
         if isinstance(callee, list):
-            if not isinstance(key, int): raise InterpreterError("Array index must be an integer.")
-            if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {to_text(key)}")
+            if not isinstance(key, int) or not (0 <= key < len(callee)): raise InterpreterError(array_index_message(callee, key))
             callee[key] = value; return value
         raise InterpreterError(MEMBER_ASSIGN_MESSAGE)
     def visit_ForEach(self, node):
         iterable = self.visit(node.iterable)
+        if isinstance(iterable, ObjInstance): iterable = objects.items_of(iterable)
 
         if isinstance(iterable, list):
             for item in iterable:
@@ -239,9 +267,11 @@ class Interpreter:
                 except BreakException: break
 
         else:
-            raise InterpreterError("ForEach only works on arrays and objects.")
+            raise InterpreterError(not_iterable_message(iterable))
 
-    def visit_Show(self, node): print(*[to_text(self.visit(expr)) for expr in node.expressions])
+    def visit_Show(self, node):
+        values = [self.visit(expr) for expr in node.expressions]  # all of them before any becomes text, as on the VM
+        print(*[to_text(value) for value in values])
     def visit_When(self, node):
         if self.visit(node.condition): return self.visit(node.true_block)
         elif node.false_block: return self.visit(node.false_block)
@@ -261,19 +291,34 @@ class Interpreter:
                 env = Environment(enclosing=self.globals)
                 env.define(var_name, i)
                 self.execute_block(node.body, env)
-            except ContinueException: i += step; continue
+            except ContinueException: pass
             except BreakException: break
-            i += step
+            i = self._binary(TokenType.PLUS, i, step)  # not i += step, which changes an array in place
     def visit_Lambda(self, node): return BranFunction(node, self.globals)  # fn(params) => expr
     def visit_FnDef(self, node):
         function = BranFunction(node, self.globals); self.globals.define(node.name_node.name, function)
+    def visit_ClassDef(self, node):
+        name = node.name_node.name
+        klass = ObjClass(name, self, InstanceMethod)
+        self.globals.define(name, klass)  # before the superclass is looked up, as on the VM
+        closure = self.globals
+        if node.superclass is not None:
+            superclass = self.visit(node.superclass)
+            klass.inherit(superclass)
+            closure = Environment(enclosing=self.globals)
+            closure.define('super', superclass)  # 'super' and 'self' are keywords, so no variable has these names
+        for method in node.methods:
+            method_name = method.name_node.name
+            function = BranFunction(method, closure, is_init=method_name == 'init')
+            (klass.statics if method.is_static else klass.methods)[method_name] = function
+    def visit_SelfNode(self, node): return self.globals.get('self')
+    def visit_SuperAccess(self, node):
+        return self.globals.get('super').method_for_super(self.globals.get('self'), node.method)
     def _call_string_method(self, string_obj, method_name, args):
         return call_string_method(InterpreterError, string_obj, method_name, args)
     def visit_FnCall(self, node):
         callee = self.visit(node.callee); arguments = [self.visit(arg) for arg in node.args]
-        # .__call__(...) rather than callee(...): a plain Python method call doesn't use C stack
-        # on Python 3.11+, so deep BranLang recursion can't overflow it.
-        if isinstance(callee, Callable): return callee.__call__(self, arguments)
+        if isinstance(callee, (Callable, ObjClass)): return call_value(self, callee, arguments)
         raise InterpreterError(not_callable_message(callee_label(node.callee), callee))
     def visit_TryCatch(self, node):
         try:

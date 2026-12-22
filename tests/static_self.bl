@@ -1,4 +1,4 @@
-// vm-only: static methods are a VM class feature.
+// 'self' in a static method is an error.
 show("before")
 class Counter:
   fn init():

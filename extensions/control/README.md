@@ -4,7 +4,7 @@
 poles and zeros, stability and Bode data. It is pure computation (Python standard library only), so it
 needs no setting and works in the web IDE. It is part of BranLang Engineering (roadmap M5).
 
-```
+```branlang
 import "control"
 import "plot"
 

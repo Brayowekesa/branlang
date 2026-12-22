@@ -1,0 +1,4 @@
+// The constructor has an instance, so it can't be static.
+class Tank:
+    static fn init():
+        show("made")

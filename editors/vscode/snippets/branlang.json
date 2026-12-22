@@ -113,7 +113,7 @@
       "\tfn ${3:describe}():",
       "\t\treturn self.${2:value}$0"
     ],
-    "description": "A class with a constructor (init) and a method. Classes need the VM, the default engine."
+    "description": "A class with a constructor (init) and a method."
   },
   "Class with a parent": {
     "prefix": "classchild",

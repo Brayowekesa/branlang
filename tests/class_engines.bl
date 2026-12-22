@@ -1,0 +1,147 @@
+// Classes in ways that touch how each engine calls functions. Both engines must do the same.
+fn attempt(f):
+    try:
+        show(f())
+    catch e:
+        show("caught:", e)
+
+// A method and a constructor are values. The method keeps its instance.
+class Point:
+    fn init(x):
+        self.x = x
+        self.double = fn(k) => k * self.x
+    fn plus(k):
+        fn inner():
+            return "{self.x + k}"
+        return inner()
+    fn _hidden():
+        return "hidden"
+    fn reveal():
+        return map([1], fn(i) => self._hidden())
+mem p = new Point(4)
+mem plus = p.plus
+show(plus(1), p.double(3), map([1, 2], p.plus), map([7], Point)[0].x)
+show(p.reveal(), Point, p, plus, p.init(5), p.x, type(p), type(Point), type(plus))
+attempt(fn() => p._hidden())
+attempt(fn() => p.missing)
+attempt(fn() => p.plus())
+attempt(fn() => new Point())
+attempt(fn() => Point.plus)
+attempt(fn() => p())
+
+// super goes up one class at a time, also from a function inside the method.
+class A:
+    fn who():
+        return "A"
+    static fn make():
+        return "made by A"
+class B(A):
+    fn who():
+        mem parent = fn() => super.who()
+        return "B then {parent()}"
+class C(B):
+    fn who():
+        return "C then {super.who()}"
+show(new C().who(), C.make())
+class A:
+    fn who():
+        return "another A"
+show(new C().who())
+
+// Each call of a function makes a new class, which sees that call's variables.
+fn counter_class(start):
+    mem n = start
+    class Counter:
+        fn next():
+            n += 1
+            return n
+    return Counter
+mem First = counter_class(10)
+mem Second = counter_class(20)
+new First().next()
+show(new First().next(), new Second().next())
+
+// Operators, with an instance on either side, and what they do without the method.
+class Money:
+    fn init(amount):
+        self.amount = amount
+    fn __add__(other):
+        return new Money(self.amount + 1)
+    fn __radd__(other):
+        return "radd {other}"
+    fn __eq__(other):
+        show("__eq__ called")
+        return true
+    fn __rdiv__(other):
+        return "{other} divided"
+    fn __str__():
+        return "${self.amount}"
+mem m = new Money(5)
+show(m + 1, 1 + m, "text " + m, [m], {"m": m})
+show(10 / m)
+show(m == 3, m != 3)
+attempt(fn() => m - 1)
+attempt(fn() => 1 - m)
+attempt(fn() => -m)
+attempt(fn() => m < 3)
+attempt(fn() => len(m))
+mem total = m
+total += 1
+show(total)
+
+// Calls without end are one catchable error, whichever way they go.
+class Loop:
+    fn __add__(o):
+        return self + o
+    fn __str__():
+        return "x" + self
+    fn __eq__(o):
+        return self == o
+    fn __len__():
+        return len(self)
+    fn m():
+        return self.m()
+mem l = new Loop()
+attempt(fn() => l + 1)
+attempt(fn() => str(l))
+attempt(fn() => l == 1)
+attempt(fn() => len(l))
+attempt(fn() => l.m())
+
+// Only a class can be a superclass.
+mem number = 3
+try:
+    class Broken(number):
+        fn m():
+            return 1
+catch e:
+    show("caught:", e)
+
+// A __str__ that returns an instance: the text of that one is used. Without end, it is the same error.
+class Returns:
+    fn init(kind):
+        self.kind = kind
+        self.n = 0
+    fn __str__():
+        self.n += 1
+        when self.kind == 1:
+            return self
+        when self.kind == 2:
+            return [self]
+        return {"k": [self]}
+for k from 1 to 3:
+    mem a = new Returns(k)
+    try:
+        show(a)
+    catch e:
+        show("caught:", e, a.n)
+class Node:
+    fn init(v, next):
+        self.v = v
+        self.next = next
+    fn __str__():
+        return "{self.v}{self.next ?? ""}"
+mem list = null
+for i from 1 to 900:
+    list = new Node(1, list)
+show(len(str(list)))

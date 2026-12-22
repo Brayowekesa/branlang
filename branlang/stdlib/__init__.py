@@ -80,6 +80,17 @@ def load_module(name, Error, call, is_callable):
     return extensions.load_extension(name, Error, call, is_callable)
 
 
+_math_names = None
+
+def math_names():
+    """The names in the math module, to help someone who writes sin(x) instead of math.sin(x)."""
+    global _math_names
+    if _math_names is None:
+        from ..common import BranError
+        _math_names = frozenset(load("math", BranError, None, None))
+    return _math_names
+
+
 def looks_like_module_name(name):
     """`import "name"` with a bare name (no .bl, no folder) means a module or an extension."""
     import re

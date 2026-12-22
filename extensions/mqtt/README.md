@@ -7,11 +7,11 @@ Devices do not talk to each other directly: each one connects to a **broker**, *
 This extension is an MQTT 3.1.1 **client**. It comes with a **simulated broker** that has a small plant on it,
 so you can practise without a network or any devices.
 
-```
+```branlang
 import "mqtt"
 mem client = mqtt.connect("sim")
 mqtt.subscribe(client, "plant/#")
-show(mqtt.receive(client).topic)              // plant/status (a retained message)
+show(mqtt.receive(client).topic)              // plant/status   (a retained message)
 mqtt.publish(client, "plant/pump/set", "on")  // switch the simulated pump on
 mqtt.step(client, 10)                         // let the simulated plant run for 10 seconds
 show(mqtt.latest(client, "plant/tank/level")) # 58.0

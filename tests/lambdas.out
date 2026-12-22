@@ -40,11 +40,11 @@ First argument to map() must be an array, not string.
 Second argument to filter() must be a function, not int.
 reduce() takes 3 arguments: an array, a function, an initial value.
 First argument to reduce() must be an array, not null.
-caught outside map: Array index out of bounds: 5
+caught outside map: Array index out of bounds: 5. The array has 1 item: number 0.
 after map error
 [1, "err", 3]
-nested: Array index out of bounds: 5
+nested: Array index out of bounds: 5. The array has 1 item: number 0.
 6
-caller: Array index out of bounds: 9
+caller: Array index out of bounds: 9. The array has 2 items: numbers 0 to 1.
 caller: Division by zero.
 done

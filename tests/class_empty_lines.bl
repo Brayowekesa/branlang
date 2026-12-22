@@ -1,4 +1,4 @@
-// vm-only
+// Empty lines in classes.
 // Empty lines after the ':' of a class and its methods.
 class Counter:
 

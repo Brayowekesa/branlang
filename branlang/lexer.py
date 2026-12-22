@@ -40,6 +40,20 @@ KEYWORDS = {
 # Escape sequences allowed in strings. \{ and \} give literal braces.
 ESCAPES = {'n': '\n', 't': '\t', 'r': '\r', '0': '\0', '"': '"', '\\': '\\', '{': '{', '}': '}'}
 
+# What to type instead of a character that BranLang doesn't use.
+_QUOTES_HINT = 'Text goes in straight double quotes, like: "hello"'
+CHARACTER_HINTS = {
+    **dict.fromkeys("'`\u2018\u2019\u201c\u201d\u201e\u00ab\u00bb", _QUOTES_HINT),
+    ';': "Lines don't end with ';' in BranLang: leave it out.",
+    '^': "For powers, use '**', like: x ** 2",
+    '&': "For 'and', use '&&'.", '|': "For 'or', use '||'.",
+    '\u00d7': "To multiply, use '*'.", '\u00b7': "To multiply, use '*'.", '\u00f7': "To divide, use '/'.",
+    '\u2212': "For minus, use the '-' key.", '\u2013': "For minus, use the '-' key.",
+    '\u2264': "Use '<='.", '\u2265': "Use '>='.", '\u2260': "Use '!='.",
+    '\u00b2': "For powers, use '**', like: x ** 2", '\u00b3': "For powers, use '**', like: x ** 3",
+    '\u00a0': "It is a special space, often copied from a web page: replace it with an ordinary one.",
+}
+
 # Two- and three-character operators, longest first.
 OPERATORS = [
     ('**=', TokenType.POW_ASSIGN), ('**', TokenType.POW),
@@ -54,6 +68,7 @@ class Lexer:
         self.text, self.pos, self.line, self.col = text, 0, 1, 1
         self.current_char = self.text[self.pos] if self.pos < len(self.text) else None
         self.indent_stack = [0]
+        self.long_text_line = None  # where a text that goes over several lines starts, if there was one
         if self.current_char == '\n': self.line += 1  # advance() counts a line on reaching its '\n'
 
     def advance(self):
@@ -107,8 +122,14 @@ class Lexer:
         parts, text = [], ''
         while True:
             c = self.current_char
-            if c is None: raise LexerError(f"Unterminated string starting at line {start_line}:{start_col}")
-            if c == '"': self.advance(); break
+            if c is None:
+                hint = "Its closing '\"' is missing."
+                if self.long_text_line is not None:  # a quote missing further up pairs up all later ones wrongly
+                    hint = f"A '\"' is missing, maybe on line {self.long_text_line}: the text that starts there goes over several lines."
+                raise LexerError(f"Unterminated string starting at line {start_line}:{start_col}. {hint}")
+            if c == '"':
+                if self.line > start_line and self.long_text_line is None: self.long_text_line = start_line
+                self.advance(); break
             if c == '\\':
                 line, col = self.line, self.col
                 self.advance(); e = self.current_char
@@ -185,9 +206,12 @@ class Lexer:
                     continue
                 # Inside [...] the lines of an array may start at any column.
                 if self.current_char is not None and '[' not in open_brackets:
+                    levels = list(self.indent_stack)
                     if current_indent > self.indent_stack[-1]: self.indent_stack.append(current_indent); tokens.append(Token(TokenType.INDENT, None, self.line))
                     while current_indent < self.indent_stack[-1]: self.indent_stack.pop(); tokens.append(Token(TokenType.DEDENT, None, self.line))
-                    if current_indent != self.indent_stack[-1]: raise LexerError(f"Indentation error at line {self.line}")
+                    if current_indent != self.indent_stack[-1]: raise LexerError(
+                        f"Indentation error at line {self.line}: this line starts with {current_indent} space{'s' if current_indent != 1 else ''}, "
+                        f"but the lines above it start with {' or '.join(map(str, levels))}. Lines of the same block start at the same column.")
             if self.current_char is None: break
             if self.col == 1 and self.current_char == '>':
                 tokens.append(Token(TokenType.SHOW_SHORTHAND, '>', self.line, self.col)); self.advance(); continue
@@ -219,7 +243,9 @@ class Lexer:
                 if self.current_char in '[{': open_brackets.append(self.current_char)
                 elif self.current_char in ']}' and open_brackets: open_brackets.pop()
                 tokens.append(Token(TokenType(self.current_char), self.current_char, self.line, self.col)); self.advance()
-            else: raise LexerError(f"Unexpected character '{self.current_char}' at line {self.line}:{self.col}")
+            else:
+                hint = CHARACTER_HINTS.get(self.current_char)
+                raise LexerError(f"Unexpected character '{self.current_char}' at line {self.line}:{self.col}" + (f". {hint}" if hint else ""))
         for token in tokens:
             if token.line in tab_lines: token.after_tab = True
         last_line = tokens[-1].line if tokens else 1  # so "the end of the program" has a line in errors

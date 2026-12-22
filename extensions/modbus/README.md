@@ -5,10 +5,10 @@ This extension is a Modbus **client** (the "master"): your BranLang program asks
 It speaks **Modbus TCP** (over the network) and **Modbus RTU** (over an RS-485/RS-232 serial line), and it
 comes with a **simulated device** so you can practise without any hardware.
 
-```
+```branlang
 import "modbus"
 mem tank = modbus.connect("sim")
-show(modbus.read_inputs(tank, 0, 2))      # [400, 197]: level 40.0 %, water 19.7 C
+show(modbus.read_inputs(tank, 0, 2))      # [400, 197]   (level 40.0 %, water 19.7 C)
 modbus.write_coil(tank, 0, true)          # switch the pump on
 modbus.step(tank, 10)                     # let the simulated tank run for 10 seconds
 show(modbus.read_inputs(tank, 0)[0] / 10) # 54.0

@@ -1,4 +1,3 @@
-// vm-only: classes are implemented in the bytecode VM.
 // Benchmark: class instances, method calls, fields and operator overloading (__add__).
 mem N = 30000  // bench-size: tools/bench.py sets this number (quick: 300)
 // quick checksum: 0.3 99.710021 802.539

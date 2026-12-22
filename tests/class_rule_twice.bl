@@ -1,0 +1,6 @@
+// The second method would replace the first one without a word.
+class Tank:
+    fn fill():
+        return 1
+    static fn fill():
+        return 2

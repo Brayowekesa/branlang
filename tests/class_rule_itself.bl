@@ -1,0 +1,4 @@
+// A class can't be its own superclass.
+class Tank(Tank):
+    fn fill():
+        return 1

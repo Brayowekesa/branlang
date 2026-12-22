@@ -1,1 +1,1 @@
-Indentation error at line 4
+BranLang Error: Indentation error at line 4: this line starts with 2 spaces, but the lines above it start with 0 or 4. Lines of the same block start at the same column.

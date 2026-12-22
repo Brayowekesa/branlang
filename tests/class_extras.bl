@@ -1,4 +1,4 @@
-// vm-only: static methods, __len__ and __iter__ are class features of the bytecode VM.
+// Static methods, __len__ and __iter__.
 show("--- static methods ---")
 class Math2:
   static fn square(x):

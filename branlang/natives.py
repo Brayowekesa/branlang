@@ -7,7 +7,7 @@ import math
 import os
 
 from . import stdlib
-from .common import to_text
+from .common import to_text, quote_text
 from .stdlib._complex import Complex as stdlib_complex
 
 
@@ -28,11 +28,60 @@ def type_name(value):
     return "unknown"
 
 
+def a_type(value):
+    """A value's type in a sentence: "an int", "a string", "null"."""
+    kind = type_name(value)
+    if kind == "null": return kind
+    return ("an " if kind[0] in "aeio" else "a ") + kind
+
+
 def not_callable_message(name, value):
-    """Error for calling something that isn't a function, e.g. a misspelled name."""
+    """Error for calling something that isn't a function, e.g. a misspelled name.
+    name is None when the called value has no name, like 3(x + 1)."""
+    what = f"'{name}'" if name else "This value"
     if value is None:
-        return f"'{name}' is null, so it can't be called. Is the name spelled right?"
-    return f"'{name}' is {type_name(value)}, not a function, so it can't be called."
+        return f"{what} is null, so it can't be called. Is the name spelled right?"
+    message = f"{what} is {a_type(value)}, not a function, so it can't be called."
+    if isinstance(value, (int, float, complex)) and not isinstance(value, bool):
+        message += " Use it without ( )." if name else " To multiply, use '*', like: 3 * (x + 1)"
+    elif isinstance(value, list):
+        message += " To read an item, use square brackets, like: a[0]"
+    return message
+
+
+def not_iterable_message(value):
+    """Error for `for x in value:` when value isn't an array or object."""
+    message = f"A 'for ... in' loop goes over an array or an object, not {a_type(value)}."
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        message += " To count, use: for i from 1 to 10:"
+    return message
+
+
+# Names people from other languages try on an array (a.push(4), a.length) -> the BranLang way.
+_ARRAY_MEMBER_HINTS = {
+    **dict.fromkeys(("push", "append", "add"), "To add an item, use: push(array, item)"),
+    **dict.fromkeys(("length", "len", "size", "count"), "For the number of items, use: len(array)"),
+    "pop": "To take off the last item, use: pop(array)",
+    "sort": "To sort, use: sort(array)", "sorted": "To sort, use: sort(array)",
+    "reverse": "To reverse, use: reverse(array)", "join": "To join the items, use: join(array, \", \")",
+    "map": "Use: map(array, fn(x) => x * 2)", "filter": "Use: filter(array, fn(x) => x > 0)",
+    "reduce": "Use: reduce(array, fn(a, b) => a + b, 0)",
+}
+
+
+def array_index_message(array, key):
+    """Error for array[key] when key is not the number of one of its items."""
+    if isinstance(key, str):
+        hint = _ARRAY_MEMBER_HINTS.get(key, "The first item is array[0].")
+        return f"Array index must be an integer, not the text {quote_text(key)}. {hint}"
+    if not isinstance(key, int):
+        hint = " To turn it into one, use int(...)." if isinstance(key, float) else ""
+        return f"Array index must be an integer, not {a_type(key)}.{hint}"
+    count = len(array)
+    if count == 0: return f"Array index out of bounds: {to_text(key)}. The array is empty."
+    items = "1 item: number 0" if count == 1 else f"{count} items: numbers 0 to {count - 1}"
+    last = " The last one is array[len(array) - 1]." if key < 0 else ""
+    return f"Array index out of bounds: {to_text(key)}. The array has {items}.{last}"
 
 
 def string_index_message(key):
@@ -71,7 +120,8 @@ def call_string_method(Error, text, name, args):
         if len(args) != 2: raise Error("replace() requires two arguments.")
         return text.replace(need_text(args[0], "takes two texts: old and new"),
                             need_text(args[1], "takes two texts: old and new"))
-    raise Error(f"String has no method named '{name}'.")
+    hint = " For the length of a text, use len(text)." if name in ("length", "len", "size") else ""
+    raise Error(f"String has no method named '{name}'.{hint}")
 
 
 def file_problem(error, path):
@@ -182,7 +232,7 @@ def make_builtins(Error, call, is_callable):
         if not 1 <= len(args) <= 2 or not isinstance(args[0], list): raise Error("join() takes an array and an optional separator string.")
         sep = args[1] if len(args) == 2 else ""
         if not isinstance(sep, str): raise Error("join() separator must be a string.")
-        return sep.join(to_text(item) for item in args[0])
+        return sep.join([to_text(item) for item in args[0]])
 
     # ---- higher-order (call back into the engine) -----------------------
     def check_higher_order(name, args, usage):

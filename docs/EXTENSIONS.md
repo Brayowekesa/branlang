@@ -3,7 +3,7 @@
 Extensions add modules to BranLang without changing the language: instruments, Modbus, sensors, control
 systems and so on. A program loads one exactly like a built-in module:
 
-```
+```branlang
 import "sensor"
 mem probe = sensor.simulated("temperature", 7)
 show(sensor.read(probe), sensor.unit(probe))     # 21.88 C

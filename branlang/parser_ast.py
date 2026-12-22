@@ -48,10 +48,13 @@ class IndexAccess(AST):
 class ObjectLiteral(AST): 
     def __init__(self, pairs): self.pairs = pairs
 class MemberAccess(AST): 
+    in_class = False  # inside a class body, where private _properties may be used (the same in the two below)
     def __init__(self, callee, member): self.callee, self.member = callee, member
 class MemberAssign(AST): 
+    in_class = False
     def __init__(self, callee, member, value): self.callee, self.member, self.value = callee, member, value
 class MemberCompoundAssign(AST):
+    in_class = False
     # obj.key op= value; obj and key are evaluated only once
     def __init__(self, callee, member, op, value): self.callee, self.member, self.op, self.value = callee, member, op, value
 class For(AST): 
@@ -122,20 +125,92 @@ def token_text(token):
     return token_type_text(token.type)
 
 
+class ClassRuleError(ParserError):
+    """Something that classes don't allow, like 'self' outside of a method."""
+
+
 class Parser:
     def __init__(self, tokens, file=None):
         self.tokens, self.pos = tokens, 0; self.current_token = self.tokens[self.pos]
         self.file = file  # source file name, reported with runtime errors (None for the main script)
         self.in_class_body = False  # 'static fn' is only allowed directly in a class body
         self.end_text = token_type_text(TokenType.EOF)  # what error messages call the end of the tokens
+        self.in_function = False  # whether the statement being parsed is in a function (for an error's hint)
+        self.classes = []  # the classes around the code being parsed, innermost last: (name, whether it has a superclass)
+        self.method = None  # the method around it, also from inside a function in that method: (name, is it static)
+        self.in_condition = False  # whether the condition of a `when` or `loop` is being parsed (for an error's hint)
+        self.in_init = False  # whether the function being parsed is itself a constructor
         self.loop_depth = 0  # loops around the statement being parsed, inside the current function
     def error(self, message):
         raise note_location(ParserError(message), self.current_token.line, self.file)
     def expected(self, what, hint=""):
         """Error: what should come here, and what was found instead, in plain words."""
         found = self.end_text if self.current_token.type == TokenType.EOF else token_text(self.current_token)
-        if self.current_token.type == TokenType.ID: hint = LOGIC_WORD_HINTS.get(self.current_token.value, hint)
+        hint = self.mistake_hint(what) or hint
         self.error(f"Expected {what}, but found {found}." + (f" {hint}" if hint else ""))
+    def mistake_hint(self, what):
+        """What to write instead, for common slips that show up as an unexpected token ("" if it isn't one)."""
+        def kind(offset):
+            at = self.pos + offset
+            return self.tokens[at].type if 0 <= at < len(self.tokens) else None
+        token, before = self.current_token, kind(-1)
+        if token.type == TokenType.ID and token.value in LOGIC_WORD_HINTS: return LOGIC_WORD_HINTS[token.value]
+        previous = self.tokens[self.pos - 1] if self.pos > 0 else None
+        if before in (TokenType.STRING, TokenType.TEMPLATE) and token.line > previous.line and token.type != TokenType.EOF \
+                and token.type not in _LINE_STARTS:
+            return f"The text that starts on line {previous.line} only ends on this line: is its closing '\"' missing?"
+        if before == TokenType.NUMBER and token.type == TokenType.ID:
+            return "A number can't be followed by a name. To multiply, use '*', like: 2 * x"
+        if token.type == TokenType.COMMA and what == token_type_text(TokenType.NEWLINE):
+            start = self.pos
+            while start > 0 and self.tokens[start - 1].type not in _LINE_STARTS: start -= 1
+            if self.tokens[start].type == TokenType.RETURN:
+                return "To return several values, put them in an array, like: return [1, 2]"
+        if before == TokenType.NUMBER and token.type == TokenType.COMMA and kind(1) == TokenType.NUMBER \
+                and what == token_type_text(TokenType.NEWLINE):
+            return "Decimal numbers are written with a point, like 3.5, and big numbers without commas, like 1000 or 1_000."
+        if token.type == TokenType.ARROW:
+            if self.in_condition and kind(-2) != TokenType.COMMA or before == TokenType.NUMBER \
+                    or before == TokenType.ID and what == token_type_text(TokenType.COLON):
+                return "For 'greater than or equal to', use '>='."
+            return "A function without a name starts with 'fn', like: fn(x) => x * 2"
+        if token.type == TokenType.LBRACE and what != "a value":
+            return "Blocks don't use { }: end the line with ':' and indent the lines of the block."
+        if what == "a value":
+            if token.type == TokenType.DIV and kind(1) == TokenType.MUL: return "Comments start with // or #, like: // a note"
+            if before == kind(-2) and before in (TokenType.PLUS, TokenType.MINUS):
+                sign = before.value
+                return f"There is no '{sign}{sign}' in BranLang. To change a number by 1, use '{sign}=', like: x {sign}= 1"
+            if before == TokenType.RETURN: return "Like: return x (or return null to leave the function without a value)"
+            if token.type == TokenType.FROM: return 'To use a module, write its name after import, like: import "math"'
+        if what == token_type_text(TokenType.ASSIGN) and kind(-2) in (TokenType.MEM, TokenType.CONST):
+            name = previous.value
+            if token.type in (TokenType.LBRACKET, TokenType.DOT):
+                return f"To change an item or a property, leave out '{_KEYWORD_WORDS[kind(-2)]}', like: " \
+                       + (f"{name}[0] = 5" if token.type == TokenType.LBRACKET else f"{name}.size = 5")
+            if token.type == TokenType.COMMA: return f"Make one variable on each line, like: mem {name} = 1"
+            if token.type == TokenType.ID: return f"A name can't have spaces in it; use '_', like: {name}_{token.value}"
+            if token.type == TokenType.EQ: return f"To store a value, use a single '=', like: mem {name} = 5"
+            return f"Give it a value, like: mem {name} = {token.value if token.type == TokenType.NUMBER else 0}"
+        if what == token_type_text(TokenType.ID) and token.type == TokenType.NUMBER:
+            return "A name starts with a letter, like: x2"
+        return ""
+    def class_rule_error(self, message, line=None):
+        raise note_location(ClassRuleError(message), line or self.current_token.line, self.file)
+    def check_in_method(self, keyword):
+        """'self' and 'super' need an instance: they are allowed in methods that aren't static."""
+        if not self.classes: self.class_rule_error(f"Cannot use '{keyword}' outside of a class method.")
+        if self.method is None: return  # directly in the class body, where class_definition refuses it
+        name, is_static = self.method
+        if is_static:
+            self.class_rule_error(f"Cannot use '{keyword}' in static method '{name}'; static methods have no instance.")
+        class_name, has_superclass = self.classes[-1]
+        if keyword == "super" and not has_superclass:
+            self.class_rule_error(f"Cannot use 'super' in class '{class_name}', which has no superclass.")
+    def in_this_class(self, node):
+        """Mark a member node as code of a class, which may use private _properties."""
+        if self.classes: node.in_class = True
+        return node
     def advance(self):
         self.pos += 1
         if self.pos < len(self.tokens):
@@ -150,7 +225,11 @@ class Parser:
         if self.current_token.type == token_type: self.advance()
         elif token_type == TokenType.ID and self.current_token.type in _KEYWORD_WORDS:
             word = _KEYWORD_WORDS[self.current_token.type]
-            self.error(f"Expected a name, but found '{word}', which is a reserved word of BranLang.")
+            before = self.tokens[self.pos - 1].type if self.pos > 0 else None
+            if word == "self" and before in (TokenType.MEM, TokenType.CONST):
+                self.error(f"A property of 'self' is set without '{_KEYWORD_WORDS[before]}', like: self.size = 5")
+            self.error(f"Expected a name, but found '{word}', which is a reserved word of BranLang. "
+                       f"Choose another name, like: my_{word}")
         else: self.expected(token_type_text(token_type))
 
     def skip_newlines(self):
@@ -203,7 +282,7 @@ class Parser:
         if token_type == TokenType.FN and self.peek_type() != TokenType.LPAREN: return self.fn_definition()
         if token_type == TokenType.CLASS: return self.class_definition()
         if token_type == TokenType.STATIC: return self.static_method()
-        if token_type == TokenType.RETURN: self.eat(TokenType.RETURN); return Return(self.expression())
+        if token_type == TokenType.RETURN: return self.return_statement()
         if token_type == TokenType.THROW: self.eat(TokenType.THROW); return Throw(self.expression())
         if token_type in (TokenType.OTHERWISE, TokenType.CATCH):
             self.extra_text_error(self.pos)
@@ -225,6 +304,7 @@ class Parser:
         self.extra_text_error(start)
         if self.current_token.type not in _LINE_STARTS + (TokenType.EOF,): self.expected("the end of the line")
         message = "A value on its own does nothing. To print it, use show(...), like: show(1 + 2)"
+        if self.in_function and not self.in_init: message += ". To give it back from the function, use return, like: return 1 + 2"
         if isinstance(expr, Ask): message = 'Keep the answer in a variable, like: mem name = ask("Your name? ")'
         raise note_location(ParserError(message), self.tokens[start].line, self.file)
 
@@ -290,29 +370,35 @@ class Parser:
             expressions.append(self.expression())
             while self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA); expressions.append(self.expression())
         self.eat(TokenType.RPAREN); return Show(expressions)
-    def condition(self, example):
+    def condition(self, example, end):
         """The condition of a `when` or `loop`. `when x = 3:` would change x, so '=' is refused where its value is
         the condition itself; `loop ((line = next()) != null):` compares it, and is fine."""
         line = self.current_token.line
+        outer, self.in_condition = self.in_condition, True
         node = self.expression()
+        if self.current_token.type != end: self.expected(token_type_text(end))
+        self.in_condition = outer
         if stores_value(node):
             raise note_location(ParserError("A single '=' stores a value, so it can't be used as a condition. "
                                             f"To compare, use '==', like: {example}"), line, self.file)
         return node
     def when_statement(self):
-        self.eat(TokenType.WHEN); condition = self.condition("when x == 3:"); true_block = self.block()
+        self.eat(TokenType.WHEN); condition = self.condition("when x == 3:", TokenType.COLON); true_block = self.block()
         false_block = None; self.skip_newlines()
         if self.current_token.type == TokenType.OTHERWISE:
             self.advance()
             if self.current_token.type == TokenType.WHEN:
                 # A block with just this `when`, so an error in its condition reports its own line.
                 false_block = Block([self.statement()])
-            else: false_block = self.block()
+            else:
+                if self.current_token.type not in (TokenType.COLON, *_LINE_STARTS, TokenType.EOF):
+                    self.expected("':' after 'otherwise'", "To check another condition, write: otherwise when x < 3:")
+                false_block = self.block()
         return When(condition, true_block, false_block)
     def loop_statement(self):
         self.eat(TokenType.LOOP)
         if self.current_token.type != TokenType.LPAREN: self.expected("'(' after 'loop'", "Like: loop (x < 5):")
-        self.eat(TokenType.LPAREN); condition = self.condition("loop (x == 3):"); self.eat(TokenType.RPAREN); body = self.loop_body(); return Loop(condition, body)
+        self.eat(TokenType.LPAREN); condition = self.condition("loop (x == 3):", TokenType.RPAREN); self.eat(TokenType.RPAREN); body = self.loop_body(); return Loop(condition, body)
     def for_statement(self):
         self.eat(TokenType.FOR); var_name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
         if self.current_token.type == TokenType.IN:
@@ -322,6 +408,10 @@ class Parser:
             if self.current_token.type == TokenType.STEP: self.eat(TokenType.STEP); step = self.expression()
             body = self.loop_body(); return For(var_name_node, start, end, step, body)
         else: self.expected("'in' or 'from' after the loop variable", "Like: for i from 1 to 10: or for item in items:")
+    def return_statement(self):
+        if self.in_init:
+            self.class_rule_error("Cannot return a value from 'init'; it always returns the new instance.")
+        self.eat(TokenType.RETURN); return Return(self.expression())
     def class_definition(self):
         self.eat(TokenType.CLASS)
         name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
@@ -329,29 +419,49 @@ class Parser:
         if self.current_token.type == TokenType.LPAREN:
             self.eat(TokenType.LPAREN)
             superclass = VarAccess(self.current_token); self.eat(TokenType.ID)
+            if superclass.name == name_node.name:
+                self.class_rule_error(f"Class '{superclass.name}' can't inherit from itself.")
+            if self.current_token.type == TokenType.COMMA: self.expected("')'", "A class can only have one parent class.")
             self.eat(TokenType.RPAREN)
         outer, self.in_class_body = self.in_class_body, True
+        self.classes.append((name_node.name, superclass is not None))
         body = self.block()
+        self.classes.pop()
         self.in_class_body = outer
+        seen = set()
         for stmt in body.statements:
             if not isinstance(stmt, FnDef):
                 raise note_location(ParserError(
                     f"Only methods (fn ...) are allowed in the body of class '{name_node.name}'."), stmt.line, self.file)
+            name = stmt.name_node.name
+            if name in seen: self.class_rule_error(f"Method '{name}' is defined twice in class '{name_node.name}'.", stmt.line)
+            if name == "init" and stmt.is_static:
+                self.class_rule_error(f"The constructor 'init' of class '{name_node.name}' cannot be static.", stmt.line)
+            seen.add(name)
         return ClassDef(name_node, superclass, body.statements)
     def static_method(self):
         if not self.in_class_body: self.error("'static' can only be used on methods inside a class body.")
         self.eat(TokenType.STATIC)
         if self.current_token.type != TokenType.FN: self.expected("'fn' after 'static'")
-        node = self.fn_definition(); node.is_static = True
-        return node
-    def fn_definition(self):
+        return self.fn_definition(is_static=True)
+    def fn_definition(self, is_static=False):
         self.eat(TokenType.FN); name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
         params = self.fn_params()
+        if self.current_token.type == TokenType.ARROW:
+            self.error("Expected ':', but found '=>'. A function with a name has a block: end this line with ':' "
+                       "and write the next line indented, like: return x * 2")
         outer, self.in_class_body = self.in_class_body, False  # 'static' isn't allowed inside a method body
         outer_loops, self.loop_depth = self.loop_depth, 0  # a loop around the definition doesn't count
+        outer_function, self.in_function = self.in_function, True
+        outer_method, outer_init = self.method, self.in_init
+        if outer: self.method = (name_node.name, is_static)  # directly in a class body
+        self.in_init = outer and name_node.name == "init" and not is_static
         body = self.block()
-        self.in_class_body, self.loop_depth = outer, outer_loops
-        return FnDef(name_node, params, body)
+        self.in_class_body, self.loop_depth, self.in_function = outer, outer_loops, outer_function
+        self.method, self.in_init = outer_method, outer_init
+        node = FnDef(name_node, params, body)
+        node.is_static = is_static
+        return node
     def fn_params(self):
         self.eat(TokenType.LPAREN); params = []
         if self.current_token.type == TokenType.ID:
@@ -377,7 +487,7 @@ class Parser:
         if self.current_token.type == TokenType.ASSIGN:
             self.eat(TokenType.ASSIGN); right = self.assignment()
             if isinstance(left, VarAccess): return VarAssign(left, right)
-            if isinstance(left, MemberAccess): return MemberAssign(left.callee, left.member, right)
+            if isinstance(left, MemberAccess): return self.in_this_class(MemberAssign(left.callee, left.member, right))
             self.error("Only a variable, an object property or an array item can be given a value with '='. "
                        "To compare two values, use '=='.")
         if self.current_token.type in COMPOUND_OPS:
@@ -385,7 +495,7 @@ class Parser:
             op = Token(COMPOUND_OPS[tok.type], tok.value[:-1], tok.line, tok.col)
             right = self.assignment()
             if isinstance(left, VarAccess): return VarAssign(left, BinOp(left, op, right))
-            if isinstance(left, MemberAccess): return MemberCompoundAssign(left.callee, left.member, op, right)
+            if isinstance(left, MemberAccess): return self.in_this_class(MemberCompoundAssign(left.callee, left.member, op, right))
             self.error(f"Only a variable, an object property or an array item can be changed with '{tok.value}'.")
         return left
     def logic_or(self):
@@ -430,11 +540,11 @@ class Parser:
                 node = FnCall(callee=node, args=self.call_arguments())
             elif self.current_token.type == TokenType.LBRACKET:
                 self.eat(TokenType.LBRACKET); index_expr = self.expression(); self.eat(TokenType.RBRACKET)
-                node = MemberAccess(callee=node, member=index_expr)
+                node = self.in_this_class(MemberAccess(callee=node, member=index_expr))
             elif self.current_token.type == TokenType.DOT:
                 self.eat(TokenType.DOT); member_token = self.current_token; self.eat(TokenType.ID)
                 member_as_string_node = String(Token(TokenType.STRING, member_token.value))
-                node = MemberAccess(callee=node, member=member_as_string_node)
+                node = self.in_this_class(MemberAccess(callee=node, member=member_as_string_node))
             else: break
         return node
     def call_arguments(self):
@@ -450,9 +560,9 @@ class Parser:
     def primary(self):
         token = self.current_token
         if token.type == TokenType.FN: return self.lambda_expression()
-        if token.type == TokenType.SELF: self.advance(); return SelfNode(token)
+        if token.type == TokenType.SELF: self.check_in_method("self"); self.advance(); return SelfNode(token)
         if token.type == TokenType.SUPER:
-            self.advance(); self.eat(TokenType.DOT)
+            self.check_in_method("super"); self.advance(); self.eat(TokenType.DOT)
             method_token = self.current_token; self.eat(TokenType.ID)
             return SuperAccess(token, method_token.value)
         if token.type == TokenType.NEW:
@@ -461,7 +571,7 @@ class Parser:
             target = VarAccess(self.current_token); self.eat(TokenType.ID)
             while self.current_token.type == TokenType.DOT:
                 self.eat(TokenType.DOT); member_token = self.current_token; self.eat(TokenType.ID)
-                target = MemberAccess(target, String(Token(TokenType.STRING, member_token.value)))
+                target = self.in_this_class(MemberAccess(target, String(Token(TokenType.STRING, member_token.value))))
             if self.current_token.type != TokenType.LPAREN: self.expected("'(' after the class name", "Like: new Dog()")
             return FnCall(callee=target, args=self.call_arguments())
         if token.type == TokenType.LBRACE:
@@ -522,11 +632,18 @@ class Parser:
             self.advance()
             return VarAccess(token) # Use the original token, not the new self.current_token
         if token.type == TokenType.LPAREN:
-            self.eat(TokenType.LPAREN); node = self.expression(); self.eat(TokenType.RPAREN); return node
+            self.eat(TokenType.LPAREN); node = self.expression()
+            if self.current_token.type == TokenType.COMMA:
+                self.expected("')'", "An array is written with square brackets, like: [1, 2, 3]")
+            self.eat(TokenType.RPAREN); return node
         if token.type in (TokenType.ASK, TokenType.ASKINT, TokenType.ASKFLOAT):
             ask_type = token.type; self.eat(ask_type); self.eat(TokenType.LPAREN)
             if self.current_token.type == TokenType.RPAREN: prompt = String(Token(TokenType.STRING, ''))
             else: prompt = self.expression()
+            if self.current_token.type == TokenType.COMMA:
+                word = _KEYWORD_WORDS[ask_type]
+                self.expected("')'", f'{word} only takes the question, like: {word}("How many? ")'
+                              + (". For a number, use askInt or askFloat." if word == "ask" else ""))
             self.eat(TokenType.RPAREN)
             num_type = 'int' if ask_type == TokenType.ASKINT else 'float' if ask_type == TokenType.ASKFLOAT else None
             return Ask(prompt, numeric_type=num_type)
@@ -558,8 +675,10 @@ class Parser:
                         t.value = [p if isinstance(p, str) else (p[0], p[1] + line - 1, p[2]) for p in t.value]
                 sub = Parser(tokens, file=self.file)
                 sub.end_text = "the closing '}'"
+                sub.classes, sub.method = self.classes, self.method
                 expr = sub.expression(); sub.skip_newlines()
                 if sub.current_token.type != TokenType.EOF: sub.expected("the closing '}'")
+            except ClassRuleError: raise
             except BranError as e:
                 raise ParserError(f"In {{{source}}} at line {line}:{col}: {e}")
             node = BinOp(node, plus, expr)
@@ -578,10 +697,16 @@ def stores_value(node):
 
 
 def callee_label(node):
-    """How a called expression reads in error messages: square, math.sine, self.update, ..."""
+    """How a called expression reads in error messages: square, math.sine, self.update, ...
+    None when it has no name, like the 3 of 3(x + 1)."""
+    label = _label(node)
+    return None if label == "..." else label
+
+
+def _label(node):
     if isinstance(node, VarAccess): return node.name
     if isinstance(node, SelfNode): return "self"
     if isinstance(node, MemberAccess) and isinstance(node.member, String):
-        return f"{callee_label(node.callee)}.{node.member.value}"
-    if isinstance(node, MemberAccess): return f"{callee_label(node.callee)}[...]"
-    return "expression"
+        return f"{_label(node.callee)}.{node.member.value}"
+    if isinstance(node, MemberAccess): return f"{_label(node.callee)}[...]"
+    return "..."

@@ -4,13 +4,13 @@ Watch values change while your program runs: a tank level, a temperature, a moto
 each chart draws itself as the values come in, with alarm limits and the newest values underneath. From the
 command line you get a one-line status with a sparkline, and the finished chart as a picture.
 
-```
+```branlang
 import "monitor"
 mem tank = monitor.chart("Tank level", {"unit": "%", "high": 80, "low": 20})
 for i from 0 to 20:
     monitor.add(tank, i * 0.5, 50 + 2 * i)
 show(monitor.text(tank))   // Tank level: value ▁▁▂▂▂▃▃▄▄▄▅▅▅▆▆▇▇▇██ 90 % HIGH
-monitor.show(tank)         // the whole chart: plot1.svg, or under the output in the web IDE
+monitor.show(tank)         // (the whole chart: plot1.svg, or under the output in the web IDE)
 ```
 
 The extension uses only Python's standard library and declares no capabilities: it only draws numbers it is
@@ -49,6 +49,7 @@ Time can't go backwards (the same time twice is fine). Every value must be a fin
 adds it. A source is a function of `t`, or an object with one per channel:
 
 ```
+import "monitor"
 import "sensor"
 mem probe = sensor.simulated("temperature", 7)
 mem room = monitor.chart("Room temperature", {"unit": "C", "high": 22})

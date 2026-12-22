@@ -48,7 +48,7 @@ use `when`, `otherwise`, `loop`, `fn`, `mem` and `show`.
   - [Functions are values](#functions-are-values)
   - [Anonymous functions (lambdas): `fn(x) => expression`](#anonymous-functions-lambdas-fnx--expression)
   - [Closures](#closures)
-- [Classes (VM only)](#classes-vm-only)
+- [Classes](#classes)
   - [Defining a class: `class`, `init`, `self`, `new`](#defining-a-class-class-init-self-new)
   - [Inheritance and `super`](#inheritance-and-super)
   - [Private properties](#private-properties)
@@ -99,8 +99,7 @@ python branlang.py                   # interactive prompt (REPL)
 python app.py                        # web IDE at http://127.0.0.1:5000
 ```
 
-The two engines behave the same, except that classes need the VM (the default). Examples on this page
-that use classes are marked "VM only".
+The two engines behave the same.
 
 ```branlang
 show("Hello, world!")
@@ -164,7 +163,7 @@ show(g)        # prints 9.81
 | Array (a list) | `[1, 2, 3]` | `"array"` |
 | Object (named values) | `{"name": "Ada", "age": 36}` | `"object"` |
 | Function | `fn(x) => x * 2`, `len` | `"function"` |
-| Class and instance (VM only) | `Dog`, `new Dog("Rex")` | `"class"`, `"Dog"` |
+| Class and instance | `Dog`, `new Dog("Rex")` | `"class"`, `"Dog"` |
 
 ```branlang
 show(type(42), type(3.14), type("hi"), type(true), type(null))
@@ -549,6 +548,9 @@ show(1 == 1.0, [1, 2] == [1, 2], "apple" < "banana", 5 != 4)
 true true true true
 ```
 
+Comparisons can't be chained: `2 < x < 5` compares the answer of `2 < x`, which counts as 1 or 0, with 5, so it is
+always true. Write `x > 2 && x < 5`.
+
 ### Logic
 
 | Operator | Meaning |
@@ -559,7 +561,8 @@ true true true true
 | `a ?? b` | `a`, unless `a` is `null`; then `b` |
 
 `&&` and `||` always give `true` or `false`, and the right side is still worked out when the left side
-already decides the answer. `not` applies to the whole comparison after it, as in English:
+already decides the answer. So `i < len(a) && a[i] > 0` still reads `a[i]` when `i` is too large, which is an error:
+put one `when` inside another instead. `not` applies to the whole comparison after it, as in English:
 `not x == 5` means `not (x == 5)`.
 
 ```branlang
@@ -652,7 +655,8 @@ Storing a value and comparing it in one condition is allowed, with brackets arou
 ### Counting: `for i from a to b`
 
 Counts from `a` to `b`, **including** `b`. Add `step` to count by another amount; a negative step counts
-down, and a decimal step works too.
+down, and a decimal step works too. If the step goes the wrong way, as in `for i from 5 to 1:`, or is 0, the block
+never runs.
 
 ```branlang
 for i from 1 to 3:
@@ -843,10 +847,7 @@ show(steps[0](), steps[2]())
 100 300
 ```
 
-## Classes (VM only)
-
-Classes need the bytecode VM, the default engine; `--ast` stops with an error. Every example in this
-section is checked on the VM only.
+## Classes
 
 ### Defining a class: `class`, `init`, `self`, `new`
 
@@ -855,7 +856,6 @@ A class groups data and the functions (methods) that work on it. Inside the clas
 with the arguments. Inside a method, `self` is the instance; it is not written as a parameter. Properties
 are created by assigning to `self.name`.
 
-<!-- check: vm-only -->
 ```branlang
 class Tank:
     fn init(capacity):
@@ -880,7 +880,6 @@ show(tank.level, tank.percent(), type(tank), type(Tank))
 `class Child(Parent):` inherits every method of `Parent`. A method with the same name replaces the
 parent's; `super.method(...)` calls the parent's version.
 
-<!-- check: vm-only -->
 ```branlang
 class Animal:
     fn init(name):
@@ -906,7 +905,6 @@ Rex makes a sound: woof collie
 
 A property whose name starts with `_` is private: only code inside a class can read or change it.
 
-<!-- check: vm-only -->
 ```branlang
 class Account:
     fn init():
@@ -935,7 +933,6 @@ error: Cannot access private property '_balance' outside of a class.
 name. Static methods have no `self` or `super`, are inherited by subclasses, and cannot be called on an
 instance.
 
-<!-- check: vm-only -->
 ```branlang
 class Convert:
     static fn c_to_f(c):
@@ -965,7 +962,6 @@ A class can define methods with special names that BranLang calls for you:
 | `__len__()` | `len(obj)`; must return a whole number that is 0 or more |
 | `__iter__()` | `for item in obj`; returns an array (or an object, to loop over its keys) |
 
-<!-- check: vm-only -->
 ```branlang
 class Vec:
     fn init(x, y):
@@ -1075,7 +1071,7 @@ show(values[0])
 show(values[5])
 ```
 ```output
-BranLang Error (line 3): Array index out of bounds: 5
+BranLang Error (line 3): Array index out of bounds: 5. The array has 3 items: numbers 0 to 2.
 ```
 
 If you type a word from another language, the error names the BranLang word to use:

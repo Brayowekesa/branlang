@@ -10,20 +10,31 @@ This project includes not only the language interpreter but also a full-featured
 
 ## ⚡ Quickstart
 
-**1. Run it** (needs Python 3; no extra packages for the language itself):
+**1. Get it** (you need [Python](https://www.python.org/downloads/) 3.11 or newer, and nothing else for the language itself):
 ```bash
 git clone https://github.com/Brayowekesa/branlang.git
 cd branlang
-pip install -r requirements.txt   # only needed for the web IDE
+python branlang.py examples/engineering.bl   # run a program
+python branlang.py                           # or try one line at a time; type exit to leave
+```
+No git? Press the green **Code** button on GitHub, choose **Download ZIP** and unpack it. If `python` isn't found (common on
+macOS and Linux), type `python3` instead. To run your own program, save it as `my_file.bl` and type `python branlang.py my_file.bl`.
+
+**Prefer a browser?** The web IDE needs three packages. Install them in a virtual environment (some systems refuse
+`pip install` outside one, with `externally-managed-environment`):
+```bash
+python -m venv .venv
+source .venv/bin/activate         # on Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 python app.py                     # then open http://127.0.0.1:5000
 ```
-Pick something from **📚 Examples** and press **RUN** (or Ctrl+Enter). Prefer the terminal?
-`python branlang.py` opens an interactive prompt, and `python branlang.py my_file.bl` runs a file.
+Pick something from **📚 Examples** and press **RUN** (or Ctrl+Enter). The red "development server" warning in the terminal is
+normal on your own computer. Next time, only the `activate` line and `python app.py` are needed.
 
 **2. Try these.** Each one is the whole program:
 
 Solve equations and do calculus:
-```
+```branlang
 import "solve"
 show(solve.roots(1, -5, 6))                       // [2.0, 3.0]
 show(solve.area(fn(x) => x ** 2, 0, 3))           // 9.0
@@ -31,14 +42,14 @@ show(solve.system([[2, 1], [1, -1]], [5, 1]))     // [2.0, 1.0]   (2x + y = 5, x
 ```
 
 AC circuits with complex numbers:
-```
+```branlang
 import "math"
 mem Z = 10 + math.j * 2 * math.pi * 50 * 0.2
 show("Z = {round(Z, 2)} ohms, |Z| = {round(math.mag(Z), 2)}")   // Z = 10+62.83j ohms, |Z| = 63.62
 ```
 
 Engineering helpers:
-```
+```branlang
 import "eng"
 show(eng.convert(100, "km/h", "mph"))   // 62.1371192237
 show(eng.parallel(100, 220))            // 68.75   (two resistors in parallel)
@@ -46,20 +57,21 @@ show(eng.convert(98.6, "F", "C"))       // 37.0
 ```
 
 Plot a graph:
-```
+```branlang
 import "math"
 import "plot"
 plot.graph(fn(x) => math.sin(x), 0, 2 * math.pi, "sin")
 plot.graph(fn(x) => math.cos(x), 0, 2 * math.pi, "cos")
 plot.name("Waves")
-plot.show()      // in the IDE: drawn under the output. In the terminal: saved as plot1.svg
+plot.show()      // (in the IDE: drawn under the output. In the terminal: saved as plot1.svg, a picture any browser opens)
 ```
 <img src="https://raw.githubusercontent.com/Brayowekesa/branlang/master/docs/images/waves.svg" alt="Sine and cosine chart" width="480">
 
 Optional Gen Z mode:
-```
+<!-- check: error -->
+```branlang
 mem speed = 120
-vibe("speed check:", speed)                  // vibe prints, like show
+vibe("speed check:", speed)                  // (vibe prints, like show)
 vibecheck(speed < 200, "way too fast fr")    // throws the message if the check fails
 yeet "something broke"                        // yeet = throw
 ```
@@ -146,7 +158,7 @@ The easiest way to get started with BranLang is through its web-based IDE.
 
 ### Prerequisites
 
-*   Python 3.x
+*   Python 3.11 or newer
 *   Optional: a Google AI API key, only for AI code completion (Tab). Everything else works without one.
 
 ### Running the IDE
@@ -159,6 +171,8 @@ The easiest way to get started with BranLang is through its web-based IDE.
 
 2.  **Install Dependencies:**
     ```bash
+    python -m venv .venv
+    source .venv/bin/activate         # on Windows: .venv\Scripts\activate
     pip install -r requirements.txt
     ```
 
@@ -168,7 +182,7 @@ The easiest way to get started with BranLang is through its web-based IDE.
       ```
       GOOGLE_API_KEY="YourGoogleApiKeyGoesHere"
 
-      # Optional: Specify a different Gemini model (defaults to gemini-pro)
+      # Optional: Specify a different Gemini model (the default is gemini-1.5-flash-latest)
       # GEMINI_MODEL="gemini-1.5-pro-latest"
       ```
 
@@ -178,6 +192,8 @@ The easiest way to get started with BranLang is through its web-based IDE.
     ```
 
 5.  **Open Your Browser:** Navigate to **`http://127.0.0.1:5000`**. You should now see the BranLang IDE, ready for you to code!
+    If port 5000 is taken (on a Mac, AirPlay Receiver often uses it), choose another: `BRANLANG_PORT=5001 python app.py`
+    (in Windows PowerShell: `$env:BRANLANG_PORT=5001; python app.py`).
 
 ### Safe mode
 
@@ -240,6 +256,8 @@ All in the `examples/` folder, all in the IDE's Examples menu, and all runnable 
 | `unit_converter.bl` | An American data sheet in metric units with `eng.convert`, extra units of your own, and where Celsius equals Fahrenheit |
 | `wall_heat_loss.bl` | Heat loss through brick, insulation and plasterboard, with the temperature inside the wall |
 | `oven_pid.bl` | Tuning a PID controller for an oven with the `control` extension: Ziegler-Nichols first, then by hand |
+| `live_monitor.bl` | A water tank charted live while the program runs, with alarm limits (`monitor` extension) |
+| `plant_monitor.bl` | A simulated tank read over Modbus and a simulated multimeter, recorded together (`modbus`, `serial`, `daq`) |
 
 To add your own, drop a `.bl` file in `examples/`. Its first comment line is the title shown in the menu and
 the second is the short description. The test suite runs every example, so a broken one is caught.
@@ -327,12 +345,17 @@ If you type a word from another language, the error tells you the BranLang word 
 | `while x < 5:` | use `loop (x < 5):` |
 | `def` / `function` | use `fn` |
 | `print(...)` / `console.log(...)` | use `show(...)` |
+| `Show(...)`, `True`, `raduis` | did you mean `show`, `true`, `radius`? |
+| `sin(x)`, `math.sin(x)` without the import | first write `import "math"` |
+| `x > 3 and x < 5`, `x is 5` | use `&&`, use `==` |
+| `x++`, `2x`, `x^2`, `3,5` | use `x += 1`, `2 * x`, `x ** 2`, `3.5` |
+| `'text'`, `a.push(4)`, `a.length` | use `"text"`, `push(a, 4)`, `len(a)` |
 
 ## Strings
 
-```
+```branlang
 mem name = "Bran"
-show("Hello {name}!\nYou have {len(name)} letters.")   # any expression works inside {}
+show("Hello {name}!\nYou have {len(name)} letters.")   # (any expression works inside { })
 show("Literal braces: \{like this\}")
 ```
 
@@ -342,7 +365,7 @@ show("Literal braces: \{like this\}")
 
 ## Anonymous functions
 
-```
+```branlang
 mem double = fn(x) => x * 2
 mem make_adder = fn(n) => fn(x) => x + n   # captures n
 show(double(4), make_adder(10)(5))         # 8 15
@@ -369,7 +392,7 @@ converting text that isn't a number raises an error you can `catch`.
 
 Draw charts with the built-in `plot` module. No extra installs are needed.
 
-```
+```branlang
 import "plot"
 plot.func(fn(x) => x * x - 2, -3, 3, "x² - 2")   # draw a function from x = -3 to 3
 plot.scatter([1, 2, 3], [0.5, 2.1, 6.8], "measured")
@@ -391,11 +414,11 @@ plot.show()
 A full tour that uses every module (equations, calculus, an AC circuit, vectors, lab data and two charts)
 is in `examples/engineering.bl`: run `python branlang.py examples/engineering.bl`.
 
-Four built-in modules make math and engineering problems short to write. Load one with
+These built-in modules make math and engineering problems short to write. Load one with
 `import "name"` (no `.bl`); it becomes an object whose functions you call with a dot.
 They are pure Python (no extra installs) and work on both engines.
 
-```
+```branlang
 import "math"
 import "solve"
 
@@ -405,13 +428,15 @@ show(solve.integrate(fn(x) => x ** 2, 0, 3))         # 9.0
 
 **math** - angles are in **radians**; convert with `math.deg(r)` and `math.rad(d)`.
 
-```
+```branlang
+import "math"
 show(math.deg(math.atan(1)), math.linspace(0, 1, 5))  # 45.0 [0.0, 0.25, 0.5, 0.75, 1.0]
 ```
 
 **Complex numbers** - write them with `math.j` (or `math.complex(re, im)`); `+ - * / **` just work.
 
-```
+```branlang
+import "math"
 mem z = 4 + 3 * math.j
 show(z * 2, math.mag(z), math.phase_deg(z))           # 8+6j 5.0 36.8698976458
 show(math.polar(10, 30), round(z / 3, 2))              # 8.66025403784+5j 1.33+1j
@@ -419,7 +444,8 @@ show(math.polar(10, 30), round(z / 3, 2))              # 8.66025403784+5j 1.33+1
 
 **solve** - equations, roots, linear systems, derivatives, integrals and differential equations.
 
-```
+```branlang
+import "solve"
 show(solve.quadratic(1, 2, 5))                         # [-1+2j, -1-2j]
 show(solve.root(fn(x) => x ** 3 - 2 * x - 5, 2, 3))    # 2.09455148154
 show(solve.linear([[2, 1], [1, 3]], [3, 5]))           # [0.8, 1.4]   (2x + y = 3, x + 3y = 5)
@@ -433,7 +459,7 @@ show(cooling.y[300])                                   # 23.4850947866
 **stats** - `variance` and `std` are *population* statistics (divide by n); pass `true` as a
 second argument for the *sample* versions (divide by n - 1).
 
-```
+```branlang
 import "stats"
 mem marks = [62, 75, 75, 81, 90]
 show(stats.mean(marks), stats.median(marks), stats.std(marks))   # 76.6 75 9.13454979734
@@ -442,7 +468,7 @@ show(stats.fit_line([1, 2, 3, 4], [2.1, 3.9, 6.2, 7.8]))         # {"slope": 1.9
 
 **matrix** - a matrix is an array of rows, a vector is a plain array. Functions never change their inputs.
 
-```
+```branlang
 import "matrix"
 mem A = [[2, 1], [1, 3]]
 show(matrix.det(A), matrix.inverse(A))                 # 5 [[0.6, -0.2], [-0.2, 0.4]]
@@ -451,7 +477,7 @@ show(matrix.mul(A, [1, 2]), matrix.cross([1, 0, 0], [0, 1, 0]))   # [4, 7] [0, 0
 
 **Example: an AC circuit.** A 100 ohm resistor, 0.5 H inductor and 20 uF capacitor in series on 230 V, 50 Hz:
 
-```
+```branlang
 import "math"
 mem w = 2 * math.pi * 50
 mem Z = 100 + math.j * w * 0.5 + 1 / (math.j * w * 20e-6)
@@ -482,7 +508,8 @@ show("I =", round(math.mag(I), 3), "A at", round(math.phase_deg(I), 2), "deg")  
 `import "eng"` gives physical constants, circuit formulas, decibels and unit conversion.
 Results are rounded to 12 significant digits, like the other modules.
 
-```
+<!-- check: error -->
+```branlang
 import "eng"
 import "math"
 show(eng.parallel(100, 220), eng.series(100, 220))       # 68.75 320
@@ -494,8 +521,8 @@ show(eng.convert(3, "feet", "meters"), eng.db(2), eng.gravity)  # 0.9144 3.01029
 mem Z = eng.parallel(100, math.j * 2 * math.pi * 50 * 0.5)
 show(round(Z, 2), round(math.mag(Z), 2))                  # 71.16+45.3j 84.36
 
-eng.convert(1, "km", "kg")
-# error: eng.convert(): can't convert km to kg: km is a length but kg is a mass.
+eng.convert(1, "km", "kg")   # stops with an error:
+# BranLang Error (line 12): eng.convert(): can't convert km to kg: km is a length but kg is a mass.
 ```
 
 | Group | Members |
@@ -547,18 +574,18 @@ use files, the network or hardware are turned off in the web IDE's safe mode.
 
 `monitor` in a few lines (in the web IDE the chart moves while the loop runs):
 
-```
+```branlang
 import "monitor"
 mem tank = monitor.chart("Tank level", {"unit": "%", "high": 80})
 for i from 0 to 20:
     monitor.add(tank, i * 0.5, 50 + 2 * i)
 show(monitor.text(tank))   # Tank level: value ▁▁▂▂▂▃▃▄▄▄▅▅▅▆▆▇▇▇██ 90 % HIGH
-monitor.show(tank)         # the whole chart as a picture
+monitor.show(tank)         # (the whole chart as a picture)
 ```
 
 `sensor` in a few lines:
 
-```
+```branlang
 import "sensor"
 mem probe = sensor.simulated("temperature", 7)
 show(sensor.read(probe), sensor.unit(probe))   # 21.88 C
@@ -597,7 +624,8 @@ IDE's cheat sheet use the English one.
 `genz.rate(score)` (a 0-10 score becomes `"absolute W"`, `"valid"`, `"mid"`, `"kinda sus"` or `"L"`) and
 `genz.hype()` (a random cheer), and makes uncaught errors read playfully (`bruh moment (line 3): ...`).
 
-```
+<!-- check: error -->
+```branlang
 import "genz"
 vibecheck(len("abc") == 3, "length is off")
 vibe(genz.rate(9.5))        # absolute W
@@ -606,7 +634,7 @@ yeet "no cap, this broke"   # stops the program with a playful error
 
 ## Errors: try, catch and throw
 
-```
+```branlang
 fn check_age(age):
   when age < 0:
     throw "Age cannot be negative: {age}"
@@ -625,7 +653,7 @@ catch e:
 
 ## Classes
 
-```
+```branlang
 class Vec:
   fn init(x, y):          # constructor; called by new Vec(...)
     self.x = x
@@ -650,11 +678,10 @@ show(new Vec(1, 2) + new Vec(3, 4))   # Vec(4, 6)
     `__eq__`, `__ne__`, `__lt__`, `__gt__`, `__le__`, `__ge__`, `__str__`, plus `__radd__`, `__rsub__`,
     `__rmul__` and `__rdiv__` for when the instance is on the right (e.g. `2 * v`).
 *   `static fn name(...)` declares a static method, called on the class: `Math2.square(3)`. Static methods
-    have no `self`/`super` (a compile-time error), are inherited by subclasses (`Sub.square(3)`), follow the
+    have no `self`/`super` (an error before the program starts), are inherited by subclasses (`Sub.square(3)`), follow the
     same `_private` rule, and can only be called on the class: `obj.square(3)` is an error.
 *   `len(obj)` calls the class's `__len__()`, which must return a non-negative int.
 *   `for item in obj` loops over what the class's `__iter__()` returns (an array, or an object's keys).
-*   Classes are only supported by the VM engine (the default), not by `--ast`.
 
 ## Running the Tests
 
@@ -663,7 +690,7 @@ Each `tests/<name>.bl` is run and its output compared with `tests/<name>.out`
 
 ```bash
 python run_tests.py        # bytecode VM
-python run_tests.py --ast  # AST interpreter (skips tests marked `// vm-only` on their first line)
+python run_tests.py --ast  # AST interpreter
 ```
 
 The suite also runs `tests/check_reference.py`, which fails if a built-in or module member (or one of

@@ -1,0 +1,4 @@
+// 'super' needs a superclass.
+class Tank:
+    fn fill():
+        return super.fill()

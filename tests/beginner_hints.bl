@@ -1,0 +1,134 @@
+// What beginners most often get wrong, and the hint the error gives. The same on both engines.
+// Syntax errors: each program is written to output.txt and imported, so its error can be caught and shown.
+fn attempt(code):
+    write_file("output.txt", code)
+    try:
+        import "output.txt"
+        show("no error:", code)
+    catch e:
+        show(e)
+
+fn fails(f):
+    try:
+        show("no error:", f())
+    catch e:
+        show(e)
+
+show("--- characters from other languages, or copied from a web page ---")
+attempt("show('hi')")
+attempt("show(“hi”)")
+attempt("mem x = 5;")
+attempt("show(2^3)")
+attempt("show(2 × 3)")
+attempt("show(1 & 2)")
+attempt("show(\"hi)")
+attempt("show(\"hi)\nshow(\"b\")")
+attempt("show(\"hi)\nmem a = 1\nshow(\"b\")\nshow(\"c\")\nshow(\"d\", \"e)")
+attempt("show(\"a\nb\" 5)")
+
+show("--- names and values ---")
+attempt("mem x == 5")
+attempt("mem x")
+attempt("mem 2x = 5")
+attempt("mem my var = 5")
+attempt("mem step = 5")
+attempt("mem x = 3,5")
+attempt("mem x = (1, 2, 3)")
+attempt("mem x = 5 m/s")
+attempt("show(2x)")
+attempt("mem x = 1\nx++")
+attempt("mem x = 1\nx--")
+attempt("mem f = x => x * 2")
+attempt("/* note */")
+attempt("from math import sin")
+
+show("--- blocks ---")
+attempt("mem x = 5\nwhen x => 3:\n    show(x)")
+attempt("mem x = 5\nwhen x is 3:\n    show(x)")
+attempt("mem x = 5\nwhen x mod 2 == 1:\n    show(x)")
+attempt("mem x = 5\nwhen (x > 3) \{\n    show(x)\n\}")
+attempt("mem x = 5\nwhen x > 3:\n    show(x)\notherwise x > 2:\n    show(x)")
+attempt("when true:\n    show(1)\n  show(2)")
+attempt("fn f():\n    return\n")
+attempt("fn add(a, b):\n    a + b\n")
+attempt("1 + 2")
+
+show("--- names that don't exist ---")
+mem radius = 2
+fails(fn() => Radius)
+fails(fn() => raduis)
+fails(fn() => Show)
+fails(fn() => True)
+fails(fn() => None)
+fails(fn() => sin(1))
+fails(fn() => pi)
+fails(fn() => math.pi)
+fails(fn() => daq.read())
+fails(fn() => something_else)
+fails(fn() => qq)
+import "math"
+fails(fn() => sin(1))
+
+show("--- arrays, text and numbers ---")
+mem a = [1, 2, 3]
+fails(fn() => a[3])
+fails(fn() => a[-1])
+fails(fn() => [][0])
+fails(fn() => [7][1])
+fails(fn() => a[1.0])
+fails(fn() => a[null])
+fails(fn() => a.push(4))
+fails(fn() => a.length)
+fails(fn() => a.other)
+fails(fn() => a(0))
+fails(fn() => 3(radius + 1))
+fails(fn() => radius(1))
+fails(fn() => null(1))
+fails(fn() => a + 1)
+fails(fn() => a / 2)
+fails(fn() => a * 2.5)
+fails(fn() => "20" - 1)
+fails(fn() => "20" > 1)
+fails(fn() => -"20")
+fails(fn() => null + 1)
+fails(fn() => {"x": 1}.y * 2)
+fails(fn() => {"x": 1} - 1)
+fails(fn() => "abc".length())
+try:
+    for i in 5:
+        show(i)
+catch e:
+    show(e)
+try:
+    for c in "abc":
+        show(c)
+catch e:
+    show(e)
+
+show("--- in and around classes ---")
+attempt("class Tank:\n    self.level = 0\n    fn init():\n        self.level = 1")
+attempt("class Tank:\n    mem x = super.y")
+attempt("class Tank:\n    show(\"\{self.x\}\")")
+attempt("class A(B, C):\n    fn m():\n        return 1")
+attempt("class Tank:\n    fn init():\n        mem self.x = 5")
+attempt("class Tank:\n    fn init():\n        5 + 1")
+attempt("mem d = new Dog(\"Rex\")")
+
+show("--- the right hint for the place ---")
+attempt("when (x => 5):\n    show(1)")
+attempt("loop (n => 5):\n    show(1)")
+attempt("when a[0] => 1:\n    show(1)")
+attempt("when len(filter([1], x => 1)) > 0:\n    show(1)")
+attempt("mem x = map([1], x => 1)")
+attempt("fn sq(x) => x * x")
+attempt("mem x = (1, 2)")
+attempt("mem x = ask(\"a\", 5)")
+attempt("mem x = askInt(\"a\", 5)")
+attempt("mem a = [1]\nmem a[0] = 5")
+attempt("mem a.b = 5")
+attempt("mem a, b = 1, 2")
+attempt("fn f():\n    return 1, 2")
+attempt("fn f(x, y):\n    return x, y")
+fails(fn() => "3" * "4")
+fails(fn() => "3" * 2.5)
+attempt("mem math = 3\nsin(1)")
