@@ -23,7 +23,7 @@ No program that ran before behaves differently; only error texts, documents and 
 - **README and tutorial**: first steps that work on macOS and Linux systems that refuse `pip install`, the right Python
   version, imports in every example, and the traps that give no error (`2 < x < 5`, `mem` inside a loop, counting down).
 
-**Random programs on both engines.** `tests/check_parity_fuzz.py` makes 6,000 random programs, runs each on the VM and on
+**Random programs on both engines.** `tests/check_parity_fuzz.py` makes 7,000 random programs, runs each on the VM and on
 the AST interpreter and compares output and error text. The test run always uses the same programs; `--random` makes new
 ones, and a difference is made as small as possible before it is shown. It found three differences, now fixed:
 

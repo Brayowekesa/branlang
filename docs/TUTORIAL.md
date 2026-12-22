@@ -152,7 +152,7 @@ and nothing is printed except the error.
 show(Hello)
 ```
 ```output
-BranLang Error (line 1): Undefined variable 'Hello'. If it is text, put it in double quotes: "Hello"
+BranLang Error (line 1): Undefined variable 'Hello'. If it is text, put it in double quotes: "Hello". A class or function must be defined first.
 ```
 
 **Forgetting the last bracket:**

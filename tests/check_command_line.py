@@ -130,6 +130,9 @@ with tempfile.TemporaryDirectory() as tmp:
         repl("ask() at the end of the input", 'mem name = ask("Name? ")\n', "Name? ",
              "BranLang Error (line 1): No more input available.\n")
         repl("a prompt that is not text", "mem a = ask(true)\nx\nmem b = ask(null)\ny\na + b\n", "truexy\n")
+        repl("goes on after 'self' in a class body", "class A:\n    self.x = 1\n\n1 + 1\n", "2\n",
+             "BranLang Error (line 2): Only methods (fn ...) are allowed in the body of class 'A'.\n")
+        repl("a variable called help", "mem help = 5\nhelp\n", "5\n")
         repl("the REPL goes on after a mistake", "2²\n" + "9" * 5000 + "\n1 + 1\n", "2\n",
              "BranLang Error: Unexpected character '²' at line 1:2. For powers, use '**', like: x ** 2\n"
              "BranLang Error: This whole number has too many digits (the most is 4300) at line 1:1\n")

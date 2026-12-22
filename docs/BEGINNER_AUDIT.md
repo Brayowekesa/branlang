@@ -41,7 +41,7 @@ The old message is on the left, for the mistake in brackets.
 | 11 | `Unterminated string starting at line 2:8`, on a line that is right (a `"` is missing on line 1) | A '"' is missing, maybe on line 1 |
 | 12 | `Undefined variable 'math'.` (no import), `Undefined variable 'sin'.` | To use the math module, first write: import "math" |
 | 13 | `Undefined variable 'Show'.`, `'True'`, `'raduis'` | Did you mean 'show'? Capital letters matter. |
-| 14 | `Undefined variable 'Hello'.` (no quotes) | If it is text, put it in double quotes |
+| 14 | `Undefined variable 'Hello'.` (no quotes) | If it is text, put it in double quotes; a class or function must be defined first |
 | 15 | `Unsupported operand type(s) for -: 'string' and 'int'` | Can't use '-' between string and int. To turn text into a number, use int(...) or float(...). |
 | 16 | `Array index out of bounds: 3` | The array has 3 items: numbers 0 to 2. |
 | 17 | `Array index must be an integer.` for `a.push(4)`, `a.append(4)`, `a.length` | To add an item, use: push(array, item) |

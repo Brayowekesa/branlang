@@ -99,7 +99,7 @@ def foreign_keyword_message(word, next_name=None):
 
 def undefined_variable_message(name, known=()):
     """Error text for reading a name that doesn't exist. `known` has the global names of the program or
-    imported file (built-ins included), the same on both engines, for "Did you mean"."""
+    imported file (built-ins included) with their values, the same on both engines, for "Did you mean"."""
     message = f"Undefined variable '{name}'."
     if name in _PRINT_WORDS:
         return message + " To print something, use show(...), like: show(\"hi\")"
@@ -112,12 +112,15 @@ def undefined_variable_message(name, known=()):
     for word in words:
         if word.lower() == name.lower(): return message + f" Did you mean '{word}'? Capital letters matter."
     if name in stdlib.math_names() and (len(name) > 1 or name == "e"):
-        if "math" in known: return message + f" It is in the math module: math.{name}"
+        module = known["math"] if "math" in known else None
+        if isinstance(module[0] if isinstance(module, tuple) else module, stdlib.Module):  # the AST engine keeps (value, is constant)
+            return message + f" It is in the math module: math.{name}"
         return message + f" It is in the math module: write import \"math\" first, then math.{name}"
     if len(name) > 2:
         close = difflib.get_close_matches(name, words, n=1, cutoff=0.75)
         if close: return message + f" Did you mean '{close[0]}'?"
-    if name[0].isupper(): message += f" If it is text, put it in double quotes: \"{name}\""
+    if name[0].isupper():
+        message += f" If it is text, put it in double quotes: \"{name}\". A class or function must be defined first."
     return message
 
 
@@ -181,6 +184,7 @@ _COMPARE_ERROR = re.compile(r"'(?P<op>[<>]=?)' not supported between instances o
 _CONCATENATE_ERROR = re.compile(r"can only concatenate (?P<a>\w+) \(not \"(?P<b>[^\"]+)\"\) to \w+$")
 _NEGATE_ERROR = re.compile(r"bad operand type for unary (?P<op>\S+): '(?P<a>[^']+)'$")
 REPEAT_MESSAGE = ("Text and arrays can only be repeated a whole number of times. "
+                  "To turn text into a number, use int(...) or float(...). "
                   "To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)")
 
 

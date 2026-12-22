@@ -143,7 +143,8 @@ def _main(argv):
         print(_usage())
         sys.exit(1)
     filename = args[0]
-    stdin_text = None if sys.stdin.isatty() else _PipedInput()
+    if sys.stdin is None: stdin_text = ""  # started with it closed (`<&-`)
+    else: stdin_text = None if sys.stdin.isatty() else _PipedInput()
     try:
         run_file(filename, stdin_text=stdin_text, engine=engine, disassemble=disassemble)
     except BranError:

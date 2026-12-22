@@ -63,7 +63,7 @@ This value is an int, not a function, so it can't be called. To multiply, use '*
 This value is null, so it can't be called. Is the name spelled right?
 Can't use '+' between array and int. To change every item of an array, use map, like: map(a, fn(x) => x + 1)
 Can't use '/' between array and int. To change every item of an array, use map, like: map(a, fn(x) => x + 1)
-Text and arrays can only be repeated a whole number of times. To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)
+Text and arrays can only be repeated a whole number of times. To turn text into a number, use int(...) or float(...). To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)
 Can't use '-' between string and int. To turn text into a number, use int(...) or float(...).
 Can't compare string and int with '>'. To turn text into a number, use int(...) or float(...).
 Can't use '-' in front of string. To turn text into a number, use int(...) or float(...).
@@ -73,3 +73,29 @@ Can't use '-' between object and int.
 String has no method named 'length'. For the length of a text, use len(text).
 A 'for ... in' loop goes over an array or an object, not an int. To count, use: for i from 1 to 10:
 A 'for ... in' loop goes over an array or an object, not a string.
+--- in and around classes ---
+Only methods (fn ...) are allowed in the body of class 'Tank'.
+Only methods (fn ...) are allowed in the body of class 'Tank'.
+Only methods (fn ...) are allowed in the body of class 'Tank'.
+Expected ')', but found ','. A class can only have one parent class.
+A property of 'self' is set without 'mem', like: self.size = 5
+A value on its own does nothing. To print it, use show(...), like: show(1 + 2)
+Undefined variable 'Dog'. If it is text, put it in double quotes: "Dog". A class or function must be defined first.
+--- the right hint for the place ---
+Expected ')', but found '=>'. For 'greater than or equal to', use '>='.
+Expected ')', but found '=>'. For 'greater than or equal to', use '>='.
+Expected ':', but found '=>'. For 'greater than or equal to', use '>='.
+Expected a value, but found '=>'. A function without a name starts with 'fn', like: fn(x) => x * 2
+Expected a value, but found '=>'. A function without a name starts with 'fn', like: fn(x) => x * 2
+Expected ':', but found '=>'. A function with a name has a block: end this line with ':' and write the next line indented, like: return x * 2
+Expected ')', but found ','. An array is written with square brackets, like: [1, 2, 3]
+Expected ')', but found ','. ask only takes the question, like: ask("How many? "). For a number, use askInt or askFloat.
+Expected ')', but found ','. askInt only takes the question, like: askInt("How many? ")
+Expected '=', but found '['. To change an item or a property, leave out 'mem', like: a[0] = 5
+Expected '=', but found '.'. To change an item or a property, leave out 'mem', like: a.size = 5
+Expected '=', but found ','. Make one variable on each line, like: mem a = 1
+Expected the end of the line, but found ','. To return several values, put them in an array, like: return [1, 2]
+Expected the end of the line, but found ','. To return several values, put them in an array, like: return [1, 2]
+Text and arrays can only be repeated a whole number of times. To turn text into a number, use int(...) or float(...). To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)
+Text and arrays can only be repeated a whole number of times. To turn text into a number, use int(...) or float(...). To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)
+Undefined variable 'sin'. It is in the math module: write import "math" first, then math.sin

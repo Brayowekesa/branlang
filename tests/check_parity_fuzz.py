@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 from branlang import cli, repl, stdlib  # noqa: E402
 from branlang.common import BranError, describe  # noqa: E402
 
-NORMAL_SEED, NORMAL_COUNT = 2026, 6000  # what run_tests.py runs
+NORMAL_SEED, NORMAL_COUNT = 2026, 7000  # what run_tests.py runs
 SECONDS_PER_PROGRAM = 1  # a program that takes longer (it can't on purpose, but numbers can grow) is left out
 VARIABLES = ["a", "b", "c", "d", "n", "x", "y", "z"]
 FUNCTIONS = ["f", "g", "h"]
@@ -333,7 +333,28 @@ class Maker:
         target = f"{self.an_instance()}.{self.pick('k', 'k', 'v', '_p', 'm')}"
         return f"{target} {self.pick('=', '=', '+=', '*=')} {self.value('number')}"
 
-    def do_use(self, depth, loop): return f"show({self.on_instance(1)})"
+    def do_use(self, depth, loop):
+        if depth > 0 and not self.in_method and self.chance(20):
+            name = self.rng.choice(VARIABLES)
+            return f"for {name} in {self.an_instance()}:\n" + self.block(depth, [(name, "number")], loop=True, count=1)
+        return f"show({self.on_instance(1)})"
+
+    def class_and_uses(self):
+        """A class, an instance of it, and things done with it, each on its own so that an error ends only that one."""
+        lines = [self.do_class(2, False)]
+        made = list(self.classes.values())[-1]
+        name = self.rng.choice(VARIABLES)
+        lines.append(f"mem {name} = null\n" + self.do_try(2, False, f"    {name} = new {made.name}({self.arguments(made.init, 1)})"))
+        self.declare(name, "instance")
+        calls = [f"{name}.{method}({self.arguments(count, 0)})" for method, count in made.methods.items()]
+        calls += [f"{made.name}.{method}({self.arguments(count, 0)})" for method, count in made.statics.items()]
+        used = [f"show({call})" for call in calls if self.chance(60)]
+        used += [self.pick(f"show({name}.k, {name}.v)", f"{name}._p += 1", f"{name}.k = {self.value('number', 1)}",
+                           f"show({name} == {name}, {name} != 0)", f"show(1 / {name})", f"{made.name} = {made.name}\nshow({made.name})", f"show({name} + 1, 1 + {name})",
+                           f"for i in {name}:\n    show(i)", f'show("{{{name}}}", len({name}))') for _ in range(self.pick(1, 2, 3))]
+        lines += ["try:\n" + "\n".join("    " + line for line in use.split("\n")) + '\ncatch e:\n    show("caught", e)'
+                  for use in used]
+        return "\n".join(lines)
 
     def do_class(self, depth, loop):
         name = self.rng.choice(CLASSES)
@@ -347,6 +368,7 @@ class Maker:
         if not chosen or self.slip(): chosen.append(self.pick("m", "init"))
         for method in chosen:
             code += "\n" + "\n".join("    " + line for line in self.method(made, method, depth).split("\n"))
+        self.classes.pop(name, None)  # so that the newest is the last
         self.classes[name] = made
         return code
 
@@ -440,6 +462,8 @@ class Maker:
                 statements.append(f"{self.pick('mem', 'mem', 'mem', 'mem', 'const')} {name} = {self.value(kind, 1)}")
                 self.declare(name, kind)
         if self.chance(50): statements.insert(0, 'import "math"')
+        if self.has_classes:
+            for _ in range(self.pick(1, 2, 3)): statements.append(self.class_and_uses())
         while self.budget > 0:
             if self.chance(35): statements.append(self.pick(self.do_fn, self.do_fn, self.do_counter, self.do_mem)(3, False))
             elif self.chance(self.guarded): statements.append(self.do_try(3, False))
