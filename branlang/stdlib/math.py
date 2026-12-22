@@ -23,7 +23,10 @@ def build(ctx):
             check.count(E, full, args, 1, "one number")
             x = args[0]
             if complex_fn is not None and isinstance(x, complex):
-                return clean(Complex(complex_fn(x)))
+                try:
+                    return clean(Complex(complex_fn(x)))
+                except OverflowError:
+                    raise E(f"{full}(): the result is too large to represent ({full}({x})).") from None
             check.real(E, full, x, "the argument")
             if domain is not None:
                 problem = domain(x)
@@ -41,7 +44,8 @@ def build(ctx):
         (math.pi is not exactly pi, which leaves tiny noise such as 1.2e-16)."""
         def run(x):
             value = py_fn(x)
-            if abs(x) >= 1 and abs(value) < 4e-16 * abs(x):
+            # (At most 1e-5: for a huge x the noise bound passes 1, but the float x still has one right sine.)
+            if abs(x) >= 1 and abs(value) < min(4e-16 * abs(x), 1e-5):
                 return 0.0
             return clean(value)
         return run
@@ -59,9 +63,15 @@ def build(ctx):
         if not -1 <= x <= 1:
             return f"the input must be between -1 and 1, but got {check.fmt(x)}."
 
+    def nan_domain(x):
+        if math.isnan(x):
+            return "nan (not a number) cannot be rounded to a whole number."
+
     def cbrt(x):
         if x == 0:
             return 0.0
+        if not math.isfinite(x):
+            return x
         root = math.copysign(abs(x) ** (1 / 3), x)
         nearest = round(root)
         return float(nearest) if nearest ** 3 == x else root
@@ -129,6 +139,9 @@ def build(ctx):
         start = check.real(E, "math.linspace", args[0], "start")
         stop = check.real(E, "math.linspace", args[1], "stop")
         n = check.integer(E, "math.linspace", args[2], "n (the number of points)", minimum=1)
+        if not (math.isfinite(start) and math.isfinite(stop) and math.isfinite(stop - start)):
+            raise E("math.linspace(): start and stop must be finite numbers"
+                    f"{', and not so far apart' if math.isfinite(start) and math.isfinite(stop) else ''}.")
         if n == 1:
             return [float(start)]
         return [start + (stop - start) * i / (n - 1) for i in range(n - 1)] + [float(stop)]
@@ -183,6 +196,8 @@ def build(ctx):
         check.count(E, "math.polar", args, 2, "a magnitude and an angle in degrees: math.polar(mag, angle_deg)")
         mag = check.real(E, "math.polar", args[0], "the magnitude")
         angle = check.real(E, "math.polar", args[1], "the angle")
+        if not math.isfinite(angle):
+            raise E(f"math.polar(): the angle must be a finite number, but it is {check.fmt(angle)}.")
         c, s = cos_sin_deg(angle)
         return clean(Complex(mag * c, mag * s))
 
@@ -221,8 +236,8 @@ def build(ctx):
         "log": _log,
         "log10": real_fn("log10", math.log10, domain=log_domain),
         "log2": real_fn("log2", math.log2, domain=log_domain),
-        "floor": real_fn("floor", math.floor),
-        "ceil": real_fn("ceil", math.ceil),
+        "floor": real_fn("floor", math.floor, domain=nan_domain),
+        "ceil": real_fn("ceil", math.ceil, domain=nan_domain),
         "deg": _deg, "rad": _rad,
         "hypot": _hypot,
         "factorial": _factorial,

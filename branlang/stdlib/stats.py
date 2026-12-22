@@ -30,14 +30,40 @@ def build(ctx):
                     f"not {check.show_value(args[1])}.")
         return args[1]
 
+    def total(xs):
+        """math.fsum, with plain-English errors."""
+        try:
+            return math.fsum(xs)
+        except OverflowError:
+            raise E("stats: the numbers are too large to add up.") from None
+        except ValueError:
+            raise E("stats: the data contains both inf and -inf, so its total is undefined.") from None
+
     def mean(xs):
-        return math.fsum(xs) / len(xs)
+        return total(xs) / len(xs)
+
+    def deviations(xs):
+        """Each value minus the mean. The first value is subtracted before averaging, so equal values
+        give exactly 0 (not 1e-17) and big whole numbers such as nanosecond times keep all their digits."""
+        shifted = [x - xs[0] for x in xs]
+        m = mean(shifted)
+        return [x - m for x in shifted]
 
     def variance(full, xs, sample):
         if sample and len(xs) < 2:
             raise E(f"{full}(): the sample version needs at least 2 numbers, but data has {len(xs)}.")
-        m = mean(xs)
-        return math.fsum((x - m) ** 2 for x in xs) / (len(xs) - 1 if sample else len(xs))
+        return math.fsum(d ** 2 for d in deviations(xs)) / (len(xs) - 1 if sample else len(xs))
+
+    def ordered(name, args):
+        """The data for a function that compares the values: nan has no place in an order."""
+        full, xs = data_arg(name, args)
+        no_nan(full, xs)
+        return xs
+
+    def no_nan(full, xs):
+        for i, x in enumerate(xs):
+            if x != x:
+                raise E(f"{full}(): data must not contain nan (not a number), but item {i} is nan.")
 
     def _sum(args):
         full = "stats.sum"
@@ -45,14 +71,14 @@ def build(ctx):
         xs = check.real_list(E, full, args[0], "data", 0)
         if all(isinstance(x, int) for x in xs):
             return sum(xs)
-        return clean(math.fsum(xs))
+        return clean(total(xs))
 
     def _mean(args):
         _, xs = data_arg("mean", args)
         return clean(mean(xs))
 
     def _median(args):
-        _, xs = data_arg("median", args)
+        xs = ordered("median", args)
         xs.sort()
         mid = len(xs) // 2
         if len(xs) % 2:
@@ -60,7 +86,7 @@ def build(ctx):
         return clean((xs[mid - 1] + xs[mid]) / 2)
 
     def _mode(args):
-        _, xs = data_arg("mode", args)
+        xs = ordered("mode", args)
         counts = {}
         for x in xs:
             counts[x] = counts.get(x, 0) + 1
@@ -76,21 +102,23 @@ def build(ctx):
         return clean(math.sqrt(variance(full, xs, sample_flag(full, args))))
 
     def _min(args):
-        _, xs = data_arg("min", args)
+        xs = ordered("min", args)
         return min(xs)
 
     def _max(args):
-        _, xs = data_arg("max", args)
+        xs = ordered("max", args)
         return max(xs)
 
     def _range(args):
-        _, xs = data_arg("range", args)
+        xs = ordered("range", args)
         return clean(max(xs) - min(xs))
 
     def _percentile(args):
         full = "stats.percentile"
         check.count(E, full, args, 2, "an array of numbers and a percentage: stats.percentile(data, p) with p from 0 to 100")
-        xs = sorted(check.real_list(E, full, args[0], "data"))
+        xs = check.real_list(E, full, args[0], "data")
+        no_nan(full, xs)
+        xs.sort()
         p = check.real(E, full, args[1], "p")
         if not 0 <= p <= 100:
             raise E(f"{full}(): p must be between 0 and 100, but got {check.fmt(p)}.")
@@ -109,18 +137,18 @@ def build(ctx):
         ys = check.real_list(E, full, args[1], "y", 2)
         if len(xs) != len(ys):
             raise E(f"{full}(): x and y must have the same length, but x has {len(xs)} values and y has {len(ys)}.")
-        mx, my = mean(xs), mean(ys)
-        sxx = math.fsum((x - mx) ** 2 for x in xs)
-        syy = math.fsum((y - my) ** 2 for y in ys)
-        sxy = math.fsum((x - mx) * (y - my) for x, y in zip(xs, ys))
-        return full, mx, my, sxx, syy, sxy
+        dx, dy = deviations(xs), deviations(ys)
+        sxx = math.fsum(d ** 2 for d in dx)
+        syy = math.fsum(d ** 2 for d in dy)
+        sxy = math.fsum(a * b for a, b in zip(dx, dy))
+        return full, mean(xs), mean(ys), sxx, syy, sxy
 
     def _correlation(args):
         full, _, _, sxx, syy, sxy = pair("correlation", args, "two arrays of numbers: stats.correlation(x, y)")
         if sxx == 0 or syy == 0:
             which = "x" if sxx == 0 else "y"
             raise E(f"{full}(): all the {which} values are the same, so the correlation is undefined.")
-        return clean(sxy / math.sqrt(sxx * syy))
+        return clean(sxy / (math.sqrt(sxx) * math.sqrt(syy)))
 
     def _fit_line(args):
         full, mx, my, sxx, syy, sxy = pair("fit_line", args, "two arrays of numbers: stats.fit_line(x, y)")
@@ -128,7 +156,7 @@ def build(ctx):
             raise E(f"{full}(): all the x values are the same, so no line y = slope*x + intercept fits them.")
         slope = sxy / sxx
         intercept = my - slope * mx
-        r2 = 1.0 if syy == 0 else sxy * sxy / (sxx * syy)
+        r2 = 1.0 if syy == 0 else (sxy / sxx) * (sxy / syy)
         return {"slope": clean(slope), "intercept": clean(intercept), "r2": clean(r2)}
 
     return {

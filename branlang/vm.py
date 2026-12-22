@@ -224,6 +224,7 @@ class VM:
         self.handlers = []
         self.input = input_state or InputState(stdin_text)
         self.module_cache = module_cache if module_cache is not None else {}
+        self.safe_limits = stdlib.limits()  # for on_this_thread
         self.limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
         self.thread_calls = [0]  # calls running now in threads that extensions started (on_this_thread)
         for name, fn in BUILTINS.items():
@@ -265,7 +266,8 @@ class VM:
             self.thread_calls[0] += 1
         _ACTIVE.stack.append(vm)
         try:
-            return run(vm)
+            with stdlib.in_safe_mode_of(self.safe_limits):
+                return run(vm)
         finally:
             _ACTIVE.stack.pop()
             with _threads_lock: self.thread_calls[0] -= 1

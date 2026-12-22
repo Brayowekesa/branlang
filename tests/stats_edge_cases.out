@@ -1,0 +1,17 @@
+0.0 0.0
+{"slope": 0.0, "intercept": 0.1, "r2": 1.0}
+0.666666666667
+1.0
+1.0
+0.981980506062
+0.981980506062
+stats.correlation(): all the y values are the same, so the correlation is undefined.
+stats.fit_line(): all the x values are the same, so no line y = slope*x + intercept fits them.
+stats.min(): data must not contain nan (not a number), but item 1 is nan.
+stats.max(): data must not contain nan (not a number), but item 0 is nan.
+stats.range(): data must not contain nan (not a number), but item 1 is nan.
+stats.median(): data must not contain nan (not a number), but item 1 is nan.
+stats.mode(): data must not contain nan (not a number), but item 0 is nan.
+stats.percentile(): data must not contain nan (not a number), but item 1 is nan.
+stats: the numbers are too large to add up.
+stats: the data contains both inf and -inf, so its total is undefined.

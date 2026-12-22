@@ -1,0 +1,44 @@
+// Slow systems (poles near 0.001) and fast ones (poles near 1000 and 1000000) are as exact as those near 1.
+import "control"
+import "math"
+
+// Poles far smaller than 1 used to be mixed up with each other (these came out as -0.0000015 twice).
+show(control.poles(control.tf([1], [1, 3e-6, 2e-12])))
+show(control.zeros(control.tf([1, 3e-3, 2e-6], [1, 0, 1, 0])))
+// An unstable pole at 0.000001 must not be averaged away with the stable one at -0.000003.
+mem drifting = control.tf([1], [1, 2e-6, -3e-12])
+show(control.poles(drifting), control.is_stable(drifting))
+// Poles of high multiplicity: (s + 1)^6 and (s + 2)^4 (s + 3)^2.
+show(control.poles(control.tf([1], [1, 6, 15, 20, 15, 6, 1])))
+show(control.poles(control.tf([1], [1, 14, 81, 248, 424, 384, 144])))
+
+// The same six-pole system at three speeds: G(s) with s replaced by s / speed.
+fn at_speed(speed):
+    mem g = 1
+    for tau in [1, 0.5, 0.25, 0.2]:
+        g = control.series(g, control.first_order(1, tau / speed))
+    return control.series(g, control.second_order(8 * speed, 0.3))
+
+mem reference = control.step(at_speed(1), 10, 100)
+for speed in [0.001, 1000, 1000000]:
+    mem r = control.step(at_speed(speed), 10 / speed, 100)
+    mem worst = 0
+    for i from 0 to 100:
+        worst = max(worst, abs(r.y[i] - reference.y[i]))
+    show(speed, worst < 1e-9, round(r.y[20], 6), round(r.y[100], 6))
+mem pulse = control.impulse(control.tf([2], [1, 1000]), 0.002, 2)
+show(pulse.y, 2 * math.exp(-1), 2 * math.exp(-2))
+
+// Rise time of a response that jumps to 1 and falls to 0.5: ln(9) = 2.1972 for a time constant of 1 s.
+mem falling = control.step_info(control.step(control.tf([1, 0.5], [1, 1]), 20, 2000))
+show(round(falling.rise_time, 3), round(falling.settling_time, 2))
+// It dips and comes back to where it started: there is no rise time.
+show(control.step_info(control.step(control.tf([1, 0.2, 1], [1, 2, 1]), 20, 500)).rise_time)
+
+mem long = [1]
+for i from 1 to 60:
+    push(long, 1)
+try:
+    control.zeros(control.tf(long, [1]))
+catch err:
+    show(err)

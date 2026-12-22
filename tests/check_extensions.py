@@ -521,8 +521,15 @@ def main():
             result = sandbox.run_safely(prefix + "fn forever(x):\n    loop (true):\n        x += 1\n"
                                         "try:\n    workers.map(forever, [1, 2])\ncatch e:\n    show(e)",
                                         engine=engine, time_limit=0.5)
+            secret = (Path(user_dir) / "secret.txt").as_posix()
+            files = sandbox.run_safely(prefix + f'fn use(x):\n    try:\n        write_file("{secret}", "x")\n'
+                                       '    catch e:\n        return e\n    return "written"\n'
+                                       "show(workers.map(use, [1])[0])", engine=engine)
         finally:
             extensions.BUNDLED_DIR = bundled
+        check(f"[{engine}] files stay blocked in the extension's threads (safe mode)",
+              files["output"].startswith("write_file() is turned off in the web playground (safe mode).")
+              and not os.path.exists(secret), repr(files))
         check(f"[{engine}] the time limit in the extension's threads",
               result["error"] == "BranLang Error: The program took longer than 0.5 seconds and was stopped.", repr(result))
 

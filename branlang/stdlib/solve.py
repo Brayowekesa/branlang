@@ -7,12 +7,17 @@
 #
 # Results of approximate methods (root, diff, integrate, ode, linear) are rounded to
 # 12 significant digits to hide floating-point noise.
+import cmath
+import heapq
 import math
+from fractions import Fraction
 
+from ..common import LimitError, to_text
 from . import _check as check
 from ._complex import Complex, clean
 
 MAX_ITERATIONS = 200
+SHRINK = 3.7  # solve.diff: how much smaller the next step is; odd, so that no wave looks flat to two steps
 
 
 def build(ctx):
@@ -24,20 +29,34 @@ def build(ctx):
         name = "solve.quadratic"
         check.count(E, name, args, 3, "three numbers: solve.quadratic(a, b, c) for a*x^2 + b*x + c = 0")
         a, b, c = (check.real(E, name, v, label) for v, label in zip(args, ("a", "b", "c")))
+        for v, label in zip((a, b, c), ("a", "b", "c")):
+            if not (isinstance(v, int) or math.isfinite(v)):
+                raise E(f"{name}(): {label} must be a finite number, but it is {fmt(v)}.")
         if a == 0:
             if b == 0:
                 raise E(f"{name}(): a and b are both 0, so there is no x to solve for.")
             raise E(f"{name}(): a is 0, so this is not a quadratic. "
                     f"The linear equation b*x + c = 0 has the single root x = -c/b = {fmt(clean(-c / b))}.")
+        unit = 1.0
+        if any(isinstance(v, float) and v and not 1e-100 < abs(v) < 1e100 for v in (a, b, c)):
+            # b * b or a * c could overflow or vanish. Solve for x / unit, with coefficients near 1.
+            shift = (math.frexp(c)[1] - math.frexp(a)[1]) // 2 if c else math.frexp(b)[1] - math.frexp(a)[1]
+            top = max(math.frexp(v)[1] + k for v, k in ((a, 2 * shift), (b, shift), (c, 0)) if v)
+            a, b, c = (math.ldexp(v, k - top) for v, k in ((a, 2 * shift), (b, shift), (c, 0)))
+            unit = math.ldexp(1.0, shift)
+        return [Complex(clean(x.real * unit), clean(x.imag * unit)) if isinstance(x, complex) else clean(x * unit)
+                for x in quadratic_roots(a, b, c)]
+
+    def quadratic_roots(a, b, c):
         disc = b * b - 4 * a * c
         if disc == 0:
-            return [clean(-b / (2 * a))]
+            return [-b / (2 * a)]
         if disc > 0:
             # Numerically stable form: avoids cancellation when b*b is much larger than 4ac.
             q = -(b + math.copysign(math.sqrt(disc), b)) / 2
-            return sorted([clean(q / a), clean(c / q)])
-        re = clean(-b / (2 * a))
-        im = clean(math.sqrt(-disc) / (2 * abs(a)))
+            return sorted([q / a, c / q])
+        re = -b / (2 * a)
+        im = math.sqrt(-disc) / (2 * abs(a))
         return [Complex(re, im), Complex(re, -im)]
 
     # ---- roots --------------------------------------------------------------
@@ -50,6 +69,8 @@ def build(ctx):
         if len(args) == 3:
             a = check.real(E, name, args[1], "a (the start of the interval)")
             b = check.real(E, name, args[2], "b (the end of the interval)")
+            if not (math.isfinite(a) and math.isfinite(b)):
+                raise E(f"{name}(): the ends of the interval must be finite numbers.")
             return clean(bracketed_root(f, a, b))
         guess = check.real(E, name, args[1], "the starting guess")
         return clean(root_from_guess(f, guess))
@@ -72,19 +93,20 @@ def build(ctx):
                     f"f({fmt(b)}) = {fmt(fb)}), so there may be no root between them. Choose a and b "
                     "where f changes sign, or give a single starting guess: solve.root(f, guess).")
         size = max(abs(fa), abs(fb))
+        smallest = 1e-30 * (b - a)  # below this the root is 0; above it, all its digits are found
         if abs(fa) < abs(fb):
             a, b, fa, fb = b, a, fb, fa
         c, fc, d = a, fa, a
         bisected = True
         for _ in range(MAX_ITERATIONS):
-            if fb == 0 or abs(b - a) <= 4e-16 * max(1.0, abs(b)):
+            if fb == 0 or abs(b - a) <= max(4e-16 * abs(b), smallest):
                 break
             if fa != fc and fb != fc:  # inverse quadratic interpolation
                 s = (a * fb * fc / ((fa - fb) * (fa - fc)) + b * fa * fc / ((fb - fa) * (fb - fc))
                      + c * fa * fb / ((fc - fa) * (fc - fb)))
             else:  # secant
                 s = b - fb * (b - a) / (fb - fa)
-            tol = 2e-16 * max(1.0, abs(b))
+            tol = max(2e-16 * abs(b), smallest / 2)
             lo, hi = sorted(((3 * a + b) / 4, b))
             if (not lo < s < hi
                     or (bisected and abs(s - b) >= abs(b - c) / 2)
@@ -118,10 +140,13 @@ def build(ctx):
         x1 = guess + 1e-4 * max(1.0, abs(guess))
         f1 = check.call_real(E, ctx, name, f, [x1])
         start_size = max(abs(f0), 1e-300)
+        found, found_size = None, math.inf  # the best root so far
         for _ in range(MAX_ITERATIONS):
             if f1 == 0:
                 return x1
             if f1 == f0:
+                if found is not None:
+                    break
                 raise E(f"{name}(): the function is flat near x = {fmt(x1)} (f(x) = {fmt(f1)}), so the "
                         "search cannot continue. Try another guess, or an interval: solve.root(f, a, b).")
             x2 = x1 - f1 * (x1 - x0) / (f1 - f0)
@@ -131,9 +156,15 @@ def build(ctx):
             x1 = x2
             f1 = check.call_real(E, ctx, name, f, [x1])
             if abs(x1 - x0) <= 1e-14 * max(1.0, abs(x1)):
-                if abs(f1) <= 1e-9 * max(1.0, start_size):
-                    return x1
-                break
+                if abs(f1) > 1e-9 * max(1.0, start_size):
+                    break
+                if abs(f1) < found_size:
+                    found, found_size = x1, abs(f1)
+                if abs(x1 - x0) <= 1e-14 * abs(x1):
+                    break
+                # A root far below 1 (say 2e-12) needs smaller steps before its digits are right.
+        if found is not None:
+            return found
         raise E(f"{name}(): could not find a root starting from the guess {fmt(guess)} "
                 "(the search did not settle on a point where f(x) = 0). Try a different guess, "
                 "or an interval where f changes sign: solve.root(f, a, b).")
@@ -163,6 +194,9 @@ def build(ctx):
         for i, v in enumerate(b):
             if not check.is_scalar(v):
                 raise E(f"{name}(): b[{i}] must be a number, not {check.show_value(v)}.")
+        if n <= 12 and all(isinstance(v, int) for row in A + [b] for v in row):  # whole numbers: exact
+            x = gauss_solve(E, name, [[Fraction(v) for v in row] for row in A], [[Fraction(v)] for v in b])
+            return [clean(float(row[0])) for row in x]
         x = gauss_solve(E, name, [list(row) for row in A], [[v] for v in b])
         return [clean(row[0]) for row in x]
 
@@ -172,12 +206,82 @@ def build(ctx):
         check.count(E, name, args, 2, "a function and a point: solve.diff(f, x)")
         f = check.function(E, ctx, name, args[0])
         x = check.real(E, name, args[1], "x")
+        if not math.isfinite(x):
+            raise E(f"{name}(): x must be a finite number, but it is {fmt(x)}.")
+
+        def value(at):
+            return check.call_real(E, ctx, name, f, [at])
+
+        def estimate(h):
+            """(slope, slope from the inner two points only, largest |f|, whether f is flat here) from a
+            five-point central difference: exact for polynomials up to degree 4."""
+            h = (x + h) - x  # make x + h exact in floating point
+            fp1, fm1, fp2, fm2 = value(x + h), value(x - h), value(x + 2 * h), value(x - 2 * h)
+            return ((fm2 - 8 * fm1 + 8 * fp1 - fp2) / (12 * h), (fp1 - fm1) / (2 * h),
+                    max(abs(fp1), abs(fm1), abs(fp2), abs(fm2)), fp1 == fm1 == fp2 == fm2)
+
+        first = problem = None
         h = 1e-3 * max(1.0, abs(x))
-        h = (x + h) - x  # make x + h exact in floating point
-        fp1, fm1 = check.call_real(E, ctx, name, f, [x + h]), check.call_real(E, ctx, name, f, [x - h])
-        fp2, fm2 = check.call_real(E, ctx, name, f, [x + 2 * h]), check.call_real(E, ctx, name, f, [x - 2 * h])
-        # Five-point central difference: exact for polynomials up to degree 4.
-        return clean((fm2 - 8 * fm1 + 8 * fp1 - fp2) / (12 * h), 10)
+        try:
+            first, rough, size, _ = estimate(h)
+            # Two more points check it. The error of the rough slope falls with h * h; when it does, what is
+            # left over is about the error of `first`. The allowance is for a rounded or measured f.
+            h1 = (x + h / SHRINK) - x
+            left_over = (value(x + h1) - value(x - h1)) / (2 * h1) - first - (rough - first) * (h1 / h) ** 2
+            if abs(left_over) <= 1e-5 * abs(first) + 1e-3 * abs(rough - first) + 3e-9 * size / h1:
+                return clean(first, 10)
+        except LimitError:
+            raise
+        except Exception as e:  # f fails at one of the points: try closer ones
+            problem = e
+        return clean(small_step_slope(estimate, x, h, first, problem), 10)
+
+    def small_step_slope(estimate, x, h, first, problem):
+        """The slope of an f that is very fast (sin(6283 t)), or that ends or blows up close to x (1/x
+        near 0). Smaller steps are used only when three in a row agree far better than the first two did:
+        for an f that is rounded or noisy, smaller steps are worse, and `first` is the best there is."""
+        slopes, best, best_change, flat = [first], None, math.inf, 0
+        first_change = change = None
+        while h > 1e-10 * max(1e-6, abs(x)) and flat < 2:
+            h /= SHRINK
+            try:
+                slope, _, size, is_flat = estimate(h)
+            except LimitError:
+                raise
+            except Exception as e:
+                problem = problem or e
+                slopes.append(None)
+                change = None
+                continue
+            last, before = slopes[-1], change
+            slopes.append(slope)
+            flat = flat + 1 if is_flat else 0  # a rounded f: the steps are too small to see it change
+            change = None if last is None else abs(slope - last)
+            if change is None or (is_flat and first is not None):
+                continue
+            if first is not None and first_change is None:
+                first_change = change
+                continue
+            if first is not None and (before is None or max(change, before) > 0.1 * first_change
+                                      or max(change, before) > 1e-3 * abs(slope)):
+                if best is not None:
+                    break  # the steps were good, and are now too small
+                continue
+            if best is None or change < 0.1 * best_change:
+                # The smaller step is closer, unless the change is only rounding error.
+                best, best_change = (slope if change > 1e-12 * size / h else last), change
+            elif change > 10 * best_change and first is not None:
+                break
+            if change <= 1e-10 * abs(slope):
+                break
+        if best is not None:
+            return best
+        if first is not None:
+            return first
+        found = [s for s in slopes if s is not None]
+        if found:
+            return found[0]
+        raise problem
 
     def _integrate(args):
         name = "solve.integrate"
@@ -189,39 +293,110 @@ def build(ctx):
             raise E(f"{name}(): the limits must be finite numbers.")
         if a == b:
             return 0.0
-        total, scale = adaptive_simpson(lambda x: check.call_real(E, ctx, name, f, [x]), a, b)
+        total, scale, error = adaptive_simpson(lambda x: check.call_real(E, ctx, name, f, [x]), a, b)
+        if error > 1e-5 * scale:
+            raise E(f"{name}(): could not find the area under f accurately. f may grow without limit between "
+                    "the limits (like 1/x at 0), or change too often there. If it only changes often, split the "
+                    "range into shorter ones and add the areas.")
         if abs(total) <= 1e-13 * scale:
             return 0.0  # e.g. sin over a full period: what is left is rounding noise
         return clean(total)
 
     def adaptive_simpson(f, a, b):
+        """(integral, integral of |f|, estimated error)."""
         pieces = 16
-        xs = [a + (b - a) * i / (2 * pieces) for i in range(2 * pieces + 1)]
+
+        def place(i):
+            """The start of piece i. The pieces are not all equally wide: evenly spaced points would hit
+            sin(32 x) ** 2 only where it is 0."""
+            t = 2 * i / pieces - 1
+            return a + (b - a) * (t * (1 - 0.0917 * (1 - t * t)) + 1) / 2
+
+        def piece(x0, x1, y0, ym, y1, least_error=0):
+            """Simpson's rule on [x0, x1], and on its two halves: (-error, x0, ..., integral, size)."""
+            xm = (x0 + x1) / 2
+            ylm, yrm = f((x0 + xm) / 2), f((xm + x1) / 2)
+            whole = (x1 - x0) / 6 * (y0 + 4 * ym + y1)
+            halves = (x1 - x0) / 12 * (y0 + 4 * ylm + 2 * ym + 4 * yrm + y1)
+            size = abs(x1 - x0) / 12 * (abs(y0) + 4 * abs(ylm) + 2 * abs(ym) + 4 * abs(yrm) + abs(y1))
+            error = halves - whole
+            # + error / 15 is Richardson extrapolation
+            return -max(abs(error), least_error), x0, x1, y0, ylm, ym, yrm, y1, halves + error / 15, size
+
+        def split(p, least_error=0):
+            _, x0, x1, y0, ylm, ym, yrm, y1, _, _ = p
+            xm = (x0 + x1) / 2
+            return piece(x0, xm, y0, ylm, ym, least_error), piece(xm, x1, ym, yrm, y1, least_error)
+
+        def totals(ps):
+            return -math.fsum(p[0] for p in ps), math.fsum(p[-1] for p in ps)
+
+        def mostly_seen(ps):
+            """Whether the points show what f does nearly everywhere (not so for a fast wave, or pulses)."""
+            count = len(ps) * 1000
+            scale = totals(ps)[1]
+            return 10 * sum(-p[0] > 0.02 * p[-1] and p[-1] * count > scale for p in ps) <= len(ps)
+
+        xs = [a] + [place(i) for i in range(1, pieces)] + [b]
         ys = [f(x) for x in xs]
-        # Tolerance relative to the size of the integrand (the integral itself may be 0).
-        scale = sum(abs(y) for y in ys) / len(ys) * abs(b - a)
-        tol = 1e-13 * scale if scale > 0 else 1e-300
-        total = 0.0
-        stack = []
-        for i in range(pieces):
-            x0, xm, x1 = xs[2 * i], xs[2 * i + 1], xs[2 * i + 2]
-            y0, ym, y1 = ys[2 * i], ys[2 * i + 1], ys[2 * i + 2]
-            stack.append((x0, xm, x1, y0, ym, y1, (x1 - x0) / 6 * (y0 + 4 * ym + y1), tol / pieces, 0))
-        evaluations = 0
-        while stack:
-            x0, xm, x1, y0, ym, y1, whole, eps, depth = stack.pop()
-            lm, rm = (x0 + xm) / 2, (xm + x1) / 2
-            ylm, yrm = f(lm), f(rm)
-            evaluations += 2
-            left = (xm - x0) / 6 * (y0 + 4 * ylm + ym)
-            right = (x1 - xm) / 6 * (ym + 4 * yrm + y1)
-            error = left + right - whole
-            if depth >= 40 or abs(error) <= 15 * eps or evaluations > 50000:
-                total += left + right + error / 15  # Richardson extrapolation
-            else:
-                stack.append((x0, lm, xm, y0, ylm, ym, left, eps / 2, depth + 1))
-                stack.append((xm, rm, x1, ym, yrm, y1, right, eps / 2, depth + 1))
-        return total, scale
+        queue = [piece(x0, x1, y0, f((x0 + x1) / 2), y1) for x0, x1, y0, y1 in zip(xs, xs[1:], ys, ys[1:])]
+        doubtful = math.inf  # pieces wider than this may look right by luck
+        while not mostly_seen(queue):
+            # Split every piece: some of them look right only by luck.
+            if len(queue) > 4096:
+                return 0.0, 1.0, math.inf
+            queue = [half for p in queue for half in split(p)]
+            doubtful = abs(b - a) / len(queue) / 8
+
+        splits_left = 12500 - len(queue)  # 4 calls of f each
+
+        def refine(queue):
+            """Always splits the piece with the largest error, until all errors together are small compared to
+            the integral of |f| (the integral itself may be 0), or there are no splits left."""
+            nonlocal splits_left
+            heapq.heapify(queue)
+            done = []  # pieces that are as good as they get
+            done_size = 0.0
+            error, scale = totals(queue)
+            while queue and splits_left > 0:
+                if splits_left % 100 == 0 or error <= 1.5e-12 * scale:  # the running totals pick up rounding errors
+                    error, scale = totals(queue)
+                    scale += done_size
+                    if error <= 1.5e-12 * scale:
+                        break
+                old = heapq.heappop(queue)
+                _, x0, x1 = old[:3]
+                if (-old[0] <= 3e-12 * old[-1]  # what is left is the rounding of f
+                        or abs(x1 - x0) <= 1e-15 * max(abs(x0), abs(x1))
+                        or (min(x0, x1) <= 0 <= max(x0, x1) and abs(x1 - x0) <= 1e-30 * abs(b - a))):
+                    done.append(old)
+                    done_size += old[-1]
+                    error += old[0]
+                    continue
+                # On a wavy f the halves can agree by luck, so in the first splits an error much smaller than
+                # expected from the whole piece is not believed (it falls 32 times for a smooth f).
+                left, right = split(old, -old[0] / 500 if abs(x1 - x0) > doubtful else 0)
+                splits_left -= 1
+                heapq.heappush(queue, left)
+                heapq.heappush(queue, right)
+                error += old[0] - left[0] - right[0]
+                scale += left[-1] + right[-1] - old[-1]
+            return done + queue
+
+        look_inside = abs(b - a) / len(queue) / 64  # pieces wider than this
+        done = refine(queue)
+        while True:
+            # A wide piece next to a far narrower one: f is rough there, so look inside the wide one too.
+            done.sort(key=lambda p: abs(p[1] - a))
+            widths = [math.inf] + [abs(p[2] - p[1]) for p in done] + [math.inf]
+            wide = [w > look_inside and w >= 8 * min(before, after)
+                    for before, w, after in zip(widths, widths[1:], widths[2:])]
+            if not any(wide):
+                break
+            # What shows up inside (another jump of a staircase, say) is split further like the rest.
+            done = refine([part for p, look in zip(done, wide) for part in (split(p) if look else (p,))])
+        error, scale = totals(done)
+        return math.fsum(p[-2] for p in done), scale, error / 15
 
     def _ode(args):
         name = "solve.ode"
@@ -255,7 +430,7 @@ def build(ctx):
                             + (f" with {check.plural(len(result), 'item')}." if isinstance(result, list) else "."))
                 for v in result:
                     if not check.is_real(v) or not math.isfinite(v):
-                        raise E(f"{name}(): f(t, y) must return finite numbers, but {where} returned {result}.")
+                        raise E(f"{name}(): f(t, y) must return finite numbers, but {where} returned {to_text(result)}.")
                 return result
             if not check.is_real(result):
                 raise E(f"{name}(): f(t, y) must return a number (dy/dt), but {where} returned "
@@ -300,13 +475,29 @@ def build(ctx):
 
 def gauss_solve(E, name, A, B):
     """Solve A X = B (B has one or more columns) by Gaussian elimination with partial
-    pivoting. A and B are fresh copies and are modified. Used by solve.linear and matrix.inverse."""
+    pivoting. A and B are fresh copies and are modified. Used by solve.linear and matrix.inverse.
+    Entries that are all Fractions are solved exactly."""
     n = len(A)
+    exact = isinstance(A[0][0], Fraction)
+    if not exact and not all(cmath.isfinite(v) for row in A for v in row):
+        raise E(f"{name}(): every entry of the matrix must be a finite number.")
     outcome = "it has no inverse" if name.endswith("inverse") else "there is no unique solution"
     biggest = max((abs(v) for row in A for v in row), default=0)
     if biggest == 0:
         raise E(f"{name}(): the matrix is all zeros, so {outcome}.")
-    tiny = biggest * n * 1e-13
+    units = [1] * n
+    finite = all(cmath.isfinite(v) for row in B for v in row)
+    if not exact:
+        # Rows and columns can have very different sizes (ohms next to picofarads). Scale each one by a
+        # power of 2 so that its largest entry is about 1; otherwise a small one looks like a zero.
+        for r in range(n):
+            k = 1 - math.frexp(max(abs(v) for v in A[r]))[1]
+            A[r], B[r] = [scaled(v, k) for v in A[r]], [scaled(v, k) for v in B[r]]
+        for c in range(n):
+            units[c] = 1 - math.frexp(max(abs(A[r][c]) for r in range(n)))[1]
+            for r in range(n):
+                A[r][c] = scaled(A[r][c], units[c])
+    tiny = 0 if exact else n * 1e-13
     for col in range(n):
         pivot = max(range(col, n), key=lambda r: abs(A[r][col]))
         if abs(A[pivot][col]) <= tiny:
@@ -323,4 +514,18 @@ def gauss_solve(E, name, A, B):
     for r in range(n - 1, -1, -1):
         X[r] = [(B[r][k] - sum(A[r][c] * X[c][k] for c in range(r + 1, n))) / A[r][r]
                 for k in range(len(B[r]))]
+    if not exact:
+        X = [[scaled(v, units[r]) for v in row] for r, row in enumerate(X)]
+        if finite and not all(cmath.isfinite(v) for row in X for v in row):  # an entry like 1e-320 counts as 0
+            raise E(f"{name}(): the matrix is singular, or so close to it that {outcome}.")
     return X
+
+
+def scaled(v, k):
+    """v times 2^k (exact; inf when that is too large for a number)."""
+    if isinstance(v, complex):
+        return complex(scaled(v.real, k), scaled(v.imag, k))
+    try:
+        return math.ldexp(v, k)
+    except OverflowError:
+        return math.copysign(math.inf, v)

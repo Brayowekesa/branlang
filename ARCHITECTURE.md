@@ -196,8 +196,8 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   other (one lock per extension), so a module is never seen half loaded.
 - **Threads**: an extension may use `ctx.call` in threads it starts itself. Such a call never runs on the program's
   own VM or interpreter, which may be busy in another thread: it gets one of its own for that thread, with the
-  program's globals, input, time limit and Stop (`VM.on_this_thread`, `Interpreter._call_hook`). What `stdlib` keeps
-  per thread (safe mode, captured output and figures) is not carried over to those threads.
+  program's globals, input, safe mode, time limit and Stop (`VM.on_this_thread`, `Interpreter._call_hook`). Captured
+  output, figures and live updates are not carried over to those threads.
 - **Capabilities** (`"files"`, `"network"`, `"hardware"`): in safe mode an extension loads only if every
   capability it declares is in `BRANLANG_ALLOW_CAPABILITIES` (a comma list, empty by default; the sandbox worker
   receives it), and in safe mode only bundled extensions are searched, never the user folder. Otherwise the import

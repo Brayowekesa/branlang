@@ -36,7 +36,7 @@ int(infinity) -> Cannot convert float 'inf' to int.
 int(NaN) -> Cannot convert float 'nan' to int.
 int("inf") -> Cannot convert string 'inf' to int.
 round(infinity, null) -> Infinity and NaN (not a number) can't be turned into a whole number.
-average of inf and -inf -> Infinity and -infinity can't be added up: the sum has no value.
+average of inf and -inf -> stats: the data contains both inf and -inf, so its total is undefined.
 --- files ---
 read_file(a folder) -> Error reading file 'tests': it is a folder, not a file.
 Error reading file 'a?': this is not a valid file name.

@@ -21,6 +21,7 @@ import math
 import random
 import socket
 import struct
+import time
 
 from branlang.common import BranError
 
@@ -229,34 +230,63 @@ class TcpTransport:
         self.sock, self.host, self.port, self.timeout = sock, host, port, timeout
         self.where = f"{host}:{port}"
         self.transaction = 0
+        self.buffer = b""  # received, but not used yet
+        self.late = False  # whether (part of) the answer to a request that timed out may still come
 
-    def receive(self, Error, size):
-        data = b""
-        while len(data) < size:
-            try:
-                part = self.sock.recv(size - len(data))
-            except socket.timeout:
-                raise Error(f"The Modbus device at {self.where} did not answer within "
-                            f"{plural_seconds(self.timeout)}.") from None
-            except OSError:
-                raise Error(f"The connection to the Modbus device at {self.where} was lost.") from None
-            if not part:
-                raise Error(f"The Modbus device at {self.where} closed the connection.")
-            data += part
-        return data
+    def receive(self, Error, deadline):
+        """Add what arrives next to self.buffer. The deadline holds for a whole request, also when the
+        device never stops sending."""
+        try:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise socket.timeout
+            self.sock.settimeout(remaining)
+            part = self.sock.recv(4096)
+        except socket.timeout:
+            self.late = True
+            raise Error(f"The Modbus device at {self.where} did not answer within "
+                        f"{plural_seconds(self.timeout)}.") from None
+        except OSError:
+            raise Error(f"The connection to the Modbus device at {self.where} was lost.") from None
+        if not part:
+            raise Error(f"The Modbus device at {self.where} closed the connection.")
+        self.buffer += part
+
+    def find_answer(self, fc):
+        """After a timeout: drop everything before the answer to this request. The device may have sent the
+        rest of its late answer, or only a part of it, so answers can start anywhere."""
+        start = struct.pack(">HH", self.transaction, 0)
+        at = self.buffer.find(start)
+        while at >= 0:
+            frame = self.buffer[at:at + 8]
+            if len(frame) < 8 or (2 <= struct.unpack(">H", frame[4:6])[0] <= 254 and frame[7] & 0x7F == fc):
+                break
+            at = self.buffer.find(start, at + 1)
+        self.buffer = self.buffer[at:] if at >= 0 else self.buffer[-3:]
+        return at >= 0 and len(self.buffer) >= 8
 
     def request(self, Error, unit, pdu):
         self.transaction = (self.transaction + 1) & 0xFFFF
         try:
+            self.sock.settimeout(self.timeout)
             self.sock.sendall(mbap_frame(self.transaction, unit, pdu))
         except OSError:
             raise Error(f"The connection to the Modbus device at {self.where} was lost.") from None
+        deadline = time.monotonic() + self.timeout
+        while self.late and not self.find_answer(pdu[0]):
+            self.receive(Error, deadline)
         while True:
-            transaction, protocol, length, answer_unit = struct.unpack(">HHHB", self.receive(Error, 7))
+            while len(self.buffer) < 7:
+                self.receive(Error, deadline)
+            transaction, protocol, length, answer_unit = struct.unpack(">HHHB", self.buffer[:7])
             if protocol != 0 or not 2 <= length <= 254:
+                self.buffer = b""
                 raise Error(f"The device at {self.where} did not answer with Modbus TCP "
                             "(the header of its answer is wrong).")
-            body = self.receive(Error, length - 1)
+            while len(self.buffer) < 6 + length:
+                self.receive(Error, deadline)
+            body, self.buffer = self.buffer[7:6 + length], self.buffer[6 + length:]
+            self.late = bool(self.buffer)
             if transaction != self.transaction:
                 if 0 < (self.transaction - transaction) & 0xFFFF < 256:
                     continue  # a late answer to an earlier request that timed out: skip it

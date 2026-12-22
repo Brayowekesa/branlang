@@ -1,0 +1,10 @@
+// monitor: very small and very large values.
+import "monitor"
+
+show(monitor.sparkline([1e-13, 2e-13, 4e-13, 5e-13]), monitor.sparkline([1, 2, 4, 5]))
+show(monitor.sparkline([-1e308, 0, 1e308]), monitor.sparkline([0.1, 0.1]), monitor.sparkline([0, 0]), monitor.sparkline([0, 1e-17, 3e-17]))
+mem c = monitor.chart("Fast")
+try:
+    monitor.watch(c, fn(t) => t, {"rate": 1e200, "duration": 1e200})
+catch e:
+    show(e)

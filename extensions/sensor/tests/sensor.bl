@@ -33,3 +33,11 @@ try:
     sensor.read_many(probe, -1)
 catch e:
     show(e)
+try:
+    sensor.simulated(["temperature"])
+catch e:
+    show(e)
+try:
+    sensor.read({"kind": [1], "count": 0})
+catch e:
+    show(e)

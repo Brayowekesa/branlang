@@ -1,0 +1,26 @@
+// Very large numbers, inf and nan in import "math" and "eng": right answers, or a clear error.
+import "math"
+import "eng"
+mem nan = math.inf - math.inf
+
+// The nearest number to a huge x still has one sine and cosine (these came out as 0).
+show(math.sin(1e16), math.cos(1e16))
+// Multiples of pi still give a clean 0.
+show(math.sin(math.pi), math.sin(1000000 * math.pi), math.tan(math.pi))
+// Two open circuits next to each other are an open circuit.
+show(eng.parallel(math.inf, math.inf), eng.parallel(100, math.inf))
+show(math.cbrt(math.inf), math.cbrt(0 - math.inf), math.cbrt(-27))
+
+fn attempt(call):
+    try:
+        show(call())
+    catch err:
+        show(err)
+attempt(fn() => math.floor(nan))
+attempt(fn() => math.ceil(nan))
+attempt(fn() => math.polar(1, math.inf))
+attempt(fn() => math.polar(1, nan))
+attempt(fn() => math.linspace(0, math.inf, 3))
+attempt(fn() => math.linspace(-1e308, 1e308, 3))
+attempt(fn() => math.exp(1000 + math.j))
+attempt(fn() => math.cosh(1000 + math.j))

@@ -172,7 +172,10 @@ def decode_value(text):
     stripped = text.strip()
     if NUMBER.fullmatch(stripped):
         if re.fullmatch(r"-?\d+", stripped):
-            return int(stripped)
+            try:
+                return int(stripped)
+            except ValueError:  # Python refuses numbers of more than 4300 digits
+                return text
         value = float(stripped)
         return value if math.isfinite(value) else text
     if stripped in ("true", "false"):

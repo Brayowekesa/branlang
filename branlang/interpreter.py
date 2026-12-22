@@ -81,6 +81,7 @@ class Interpreter:
         self._interactive_mode = stdin_text is None
         self._stdin_lines = stdin_text.splitlines() if stdin_text is not None else []
         self._stdin_index = [0]  # shared with the interpreters of imported files
+        self._safe_limits = stdlib.limits()  # for _call_hook
         self._limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
         self._depth = 0  # BranLang function calls running now on this interpreter (for `return`)
         self._calls = [0]  # the same, shared with the interpreters of imported files (for MAX_FRAMES)
@@ -107,7 +108,8 @@ class Interpreter:
                 raise InterpreterError(RECURSION_MESSAGE)
             self._thread_calls[0] += 1
         state.interpreter = interpreter
-        try: return fn.__call__(interpreter, args)
+        try:
+            with stdlib.in_safe_mode_of(self._safe_limits): return fn.__call__(interpreter, args)
         finally:
             state.interpreter = None
             with _threads_lock: self._thread_calls[0] -= 1
