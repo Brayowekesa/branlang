@@ -239,7 +239,9 @@ class Interpreter:
         else:
             raise InterpreterError(not_iterable_message(iterable))
 
-    def visit_Show(self, node): print(*[to_text(self.visit(expr)) for expr in node.expressions])
+    def visit_Show(self, node):
+        values = [self.visit(expr) for expr in node.expressions]  # all of them before any becomes text, as on the VM
+        print(*[to_text(value) for value in values])
     def visit_When(self, node):
         if self.visit(node.condition): return self.visit(node.true_block)
         elif node.false_block: return self.visit(node.false_block)
@@ -259,9 +261,9 @@ class Interpreter:
                 env = Environment(enclosing=self.globals)
                 env.define(var_name, i)
                 self.execute_block(node.body, env)
-            except ContinueException: i += step; continue
+            except ContinueException: pass
             except BreakException: break
-            i += step
+            i = self._binary(TokenType.PLUS, i, step)  # not i += step, which changes an array in place
     def visit_Lambda(self, node): return BranFunction(node, self.globals)  # fn(params) => expr
     def visit_FnDef(self, node):
         function = BranFunction(node, self.globals); self.globals.define(node.name_node.name, function)

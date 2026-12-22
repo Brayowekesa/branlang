@@ -66,6 +66,7 @@ CHECKS = [
     ("check_ide_editor.py", "web IDE editor colours check"),
     ("check_vscode.py", "VS Code extension check"),
     ("check_packaging.py", "packaging (pip install) check"),
+    ("check_parity_fuzz.py", "random programs on both engines"),
     ("check_bench.py", "benchmark checksum check"),
 ]
 

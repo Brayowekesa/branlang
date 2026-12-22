@@ -1,0 +1,35 @@
+// Differences between the engines that tests/check_parity_fuzz.py found, each made small. Both must print the same.
+fn attempt(f):
+    try:
+        show(f())
+    catch e:
+        show("caught:", e)
+
+// show works out all its values before it writes any of them.
+mem items = [1]
+fn add(x):
+    push(items, x)
+    return len(items)
+show(items, add(2), items)
+show("{items}", add(3))
+
+// The step is added to the counter as + does it, not changed in place.
+try:
+    for i from [1] to [5]:
+        show(i)
+catch e:
+    show("caught:", e)
+mem start = [4, 2]
+try:
+    for i from start to [9] step 2:
+        push(i, 0)
+catch e:
+    show("caught:", e, start)
+
+// Dividing by a complex zero says so, whatever is divided.
+import "math"
+mem zero = math.j - math.j
+attempt(fn() => 1 / zero)
+attempt(fn() => null / zero)
+attempt(fn() => "text" / zero)
+attempt(fn() => [1] / 0)

@@ -5,6 +5,7 @@ import threading
 from .natives import (make_builtins, call_string_method, is_untouched_builtin, type_name, not_callable_message, not_iterable_message, array_index_message, string_index_message,
                      MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE)
 from . import stdlib
+from .stdlib._complex import Complex
 from .common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
 from .common import allow_deep_recursion
@@ -497,7 +498,7 @@ class VM:
                     b = pop(); stack[-1] = stack[-1] % b
                 elif op == DIV:
                     b = pop()
-                    if b.__class__ in (int, float, bool) and b == 0: raise VMError("Division by zero.")
+                    if b.__class__ in (int, float, bool, Complex, complex) and b == 0: raise VMError("Division by zero.")
                     stack[-1] = stack[-1] / b
                 elif op == SET_GLOBAL:
                     name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2

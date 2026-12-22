@@ -23,7 +23,16 @@ No program that ran before behaves differently; only error texts, documents and 
 - **README and tutorial**: first steps that work on macOS and Linux systems that refuse `pip install`, the right Python
   version, imports in every example, and the traps that give no error (`2 < x < 5`, `mem` inside a loop, counting down).
 
-Tests: `tests/beginner_hints.bl`, `tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`,
+**Random programs on both engines.** `tests/check_parity_fuzz.py` makes 6,000 random programs, runs each on the VM and on
+the AST interpreter and compares output and error text. The test run always uses the same programs; `--random` makes new
+ones, and a difference is made as small as possible before it is shown. It found three differences, now fixed:
+
+- `show(items, add(2))`, where `add` changes `items`: the AST interpreter wrote `items` as it was before the call. Now both
+  engines work out all values first, as the VM did.
+- `for i from [1] to [5]:` gave Python's own error text on the AST interpreter, and could change the array.
+- `null / z` with a complex `z` of 0 is "Division by zero." on the VM too.
+
+Tests: `tests/parity_fuzz_finds.bl`, `tests/check_parity_fuzz.py`, `tests/beginner_hints.bl`, `tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`,
 `tests/check_cli.py`.
 
 ## v0.8.0 (2026-12-22), fewer traps for beginners
