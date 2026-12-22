@@ -42,7 +42,8 @@ def build(ctx):
     def device_arg(args, function):
         """The device argument of function(device, ...), checked."""
         device = args[0] if args else None
-        if not (isinstance(device, dict) and device.get("kind") in KINDS and isinstance(device.get("count"), int)):
+        if not (isinstance(device, dict) and isinstance(device.get("kind"), str) and device["kind"] in KINDS
+                and isinstance(device.get("count"), int)):
             raise ctx.Error(f"{function}() needs a device from sensor.simulated(...) as its first argument.")
         return device
 
@@ -58,7 +59,7 @@ def build(ctx):
             raise ctx.Error("sensor.simulated(kind, seed) takes a kind and an optional seed.")
         kind = args[0]
         seed = args[1] if len(args) == 2 else 0
-        if kind not in KINDS:
+        if not isinstance(kind, str) or kind not in KINDS:
             raise ctx.Error("sensor.simulated(): the kind must be one of "
                             + ", ".join(f'"{k}"' for k in KINDS) + ".")
         if not isinstance(seed, int) or isinstance(seed, bool):

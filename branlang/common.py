@@ -79,6 +79,8 @@ FOREIGN_KEYWORD_HINTS = {
     "function": "Functions start with 'fn', like: fn area(r):",
     "func": "Functions start with 'fn', like: fn area(r):",
 }
+_LOGIC_HINT = "To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:"
+LOGIC_WORD_HINTS = {"and": _LOGIC_HINT, "or": _LOGIC_HINT}
 _PRINT_WORDS = {"print", "println", "printf", "console", "echo", "puts", "disp", "fprintf"}
 
 
@@ -96,6 +98,8 @@ def undefined_variable_message(name):
     message = f"Undefined variable '{name}'."
     if name in _PRINT_WORDS:
         message += " To print something, use show(...), like: show(\"hi\")"
+    elif name in LOGIC_WORD_HINTS:  # f(a and b): the names a, and, b
+        message += " " + LOGIC_WORD_HINTS[name]
     return message
 
 
@@ -110,6 +114,7 @@ def undeclared_assignment_message(name):
 # stops at the same depth with the same error on both engines.
 MAX_FRAMES = 1000
 RECURSION_MESSAGE = "Maximum recursion depth exceeded."
+MEMORY_MESSAGE = "BranLang Error: The program used too much memory and was stopped."
 
 # Python's own recursion limit must not stop a program first: one BranLang call takes about
 # 10 Python frames in the AST interpreter, and a VM call made from Python (map, filter, reduce,
@@ -137,8 +142,20 @@ _PYTHON_TYPE_NAMES = {
     "'str'": "'string'", "'list'": "'array'", "'dict'": "'object'", "'NoneType'": "'null'",
     "'Closure'": "'function'", "'NativeFunction'": "'function'", "'BuiltInFunction'": "'function'",
     "'BranFunction'": "'function'", "'BoundMethod'": "'function'", "'ObjBoundMethod'": "'function'",
-    "'ObjClass'": "'class'", "'ObjInstance'": "'instance'",
+    "'ObjClass'": "'class'", "'ObjInstance'": "'instance'", "'Module'": "'object'",
 }
+
+# "text" % value is Python's string formatting, whose errors speak of Python's format strings.
+_FORMATTING_ERROR = re.compile(r"string formatting|format string|incomplete format|unsupported format character"
+                               r"|format requires|^%.* (format|requires|arg)")
+FORMATTING_MESSAGE = "The % operator gives the remainder of dividing two numbers; it doesn't work on this text."
+TOO_LARGE_MESSAGE = "A number is too large for this calculation (decimal numbers go up to about 1.8e308)."
+SIZE_TOO_LARGE_MESSAGE = "This number is too large to use as a size or a count."
+NOT_WHOLE_MESSAGE = "Infinity and NaN (not a number) can't be turned into a whole number."
+INFINITIES_MESSAGE = "Infinity and -infinity can't be added up: the sum has no value."
+TOO_MANY_DIGITS_MESSAGE = "This whole number has too many digits to be turned into text or back (the most is 4300)."
+NOT_UTF8_MESSAGE = "This text can't be read, because it is not UTF-8 text."
+ENCODING_MESSAGE = "This text has a character that can't be written here: the output doesn't use UTF-8."
 
 def from_python_error(error):
     """A BranLang-style message for a Python error, using BranLang type names."""
@@ -148,18 +165,30 @@ def from_python_error(error):
     if isinstance(error, ValueError) and str(error) == "math domain error":
         return "Math domain error: the input is outside what this function accepts (e.g. sqrt of a negative number)."
     message = str(error) or type(error).__name__
+    if isinstance(error, (TypeError, ValueError, OverflowError)) and _FORMATTING_ERROR.search(message):
+        return FORMATTING_MESSAGE
+    if isinstance(error, (ValueError, OverflowError)):
+        if message.startswith("cannot convert float"): return NOT_WHOLE_MESSAGE
+        if message.endswith("in fsum") and "inf" in message: return INFINITIES_MESSAGE
+        if message.startswith("Exceeds the limit"): return TOO_MANY_DIGITS_MESSAGE
+        if isinstance(error, UnicodeDecodeError): return NOT_UTF8_MESSAGE
+        if isinstance(error, UnicodeError): return ENCODING_MESSAGE
+        if "too large to convert to C" in message or "cannot fit" in message: return SIZE_TOO_LARGE_MESSAGE
+        if isinstance(error, OverflowError): return TOO_LARGE_MESSAGE
     for python_name, bran_name in _PYTHON_TYPE_NAMES.items():
         message = message.replace(python_name, bran_name)
     if isinstance(error, TypeError):
         # Type names without quotes, e.g. 'can only concatenate list (not "int") to list'.
         # (Only for TypeError: other messages can quote the user's own text.)
-        for python_name, bran_name in (('str', 'string'), ('list', 'array'), ('dict', 'object'), ('NoneType', 'null')):
+        for quoted_python, quoted_bran in _PYTHON_TYPE_NAMES.items():
+            python_name, bran_name = quoted_python[1:-1], quoted_bran[1:-1]
             message = re.sub(rf'\b{python_name}\b', bran_name, message)
     return message[0].upper() + message[1:]
 
 def note_location(error, line=None, file=None):
-    """Record where an error happened. The innermost location wins: values already set are kept."""
-    if line and getattr(error, 'line', None) is None: error.line = line
+    """Record where an error happened. The innermost location wins: values already set are kept.
+    (An imported file's error without a line keeps none: the line of the import is in another file.)"""
+    if line and getattr(error, 'line', None) is None and getattr(error, 'file', None) is None: error.line = line
     if file and getattr(error, 'file', None) is None: error.file = file
     return error
 

@@ -1,0 +1,9 @@
+// A baud rate of inf or nan is a mistake with a clear message, like any other wrong one.
+import "serial"
+import "math"
+
+for baud in [math.inf, math.inf - math.inf, 9600.5]:
+    try:
+        serial.connect("sim", {"baud": baud})
+    catch e:
+        show(e)

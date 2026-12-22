@@ -1,0 +1,14 @@
+Plot saved to tests/_plot_test.svg
+true true false
+Plot saved to tests/_plot_test.svg
+true true false
+Plot saved to tests/_plot_test.svg
+false true
+Plot saved to tests/_plot_test.svg
+true
+Plot saved to tests/_plot_test.svg
+true
+plot.show(): the values are too large to draw.
+plot.func(): xmin and xmax are too far apart to draw.
+plot.func(): the function gave no numbers between 0 and 1 (it returned null 'null' at x = 0).
+plot.line(): x[0] is bool 'true', but every item must be a number.

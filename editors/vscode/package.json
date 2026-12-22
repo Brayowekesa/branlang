@@ -2,7 +2,7 @@
   "name": "branlang",
   "displayName": "BranLang",
   "description": "Syntax highlighting, snippets and editing support for BranLang (.bl), the plain-English language for math, engineering and plotting.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "branlang",
   "repository": {
     "type": "git",

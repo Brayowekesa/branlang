@@ -1,0 +1,20 @@
+// Importing a BranLang file, on both engines: it shares the program's input, a mistake in it can be caught,
+// and it doesn't undo the program's own variables that have the name of a built-in.
+mem max = 5
+fn len(x):
+    return "my len"
+import "tests/modules/ask_name.bl"
+show(first, ask("Second? "), ask_again(), ask("Fourth? "))
+try:
+    ask_again()
+catch e:
+    show(e)
+show(max, len([1, 2]), min(3, 2))
+try:
+    import "tests/modules/broken_text.bl"
+catch e:
+    show("caught:", e)
+try:
+    import "tests/"
+catch e:
+    show("caught:", e)

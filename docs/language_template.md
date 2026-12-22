@@ -8,7 +8,8 @@
        check: error        it must stop with an error; the ```output block after it is the error text
        check: stdin TEXT   feed TEXT to ask() (\n starts a new line)
        check: file NAME    do not run this block; save it as NAME next to the other blocks of this page
-       check: skip         do not run this block -->
+       check: skip         do not run this block
+       check: chart FILE   the first chart it draws must be FILE (an SVG, relative to docs/) -->
 # The BranLang Language Reference
 
 BranLang is a small, friendly language for math, engineering and plotting. This page describes every
@@ -138,7 +139,9 @@ show(7 / 2, 6 / 2, 7 % 3, 2 ** 10)
 3.5 3.0 1 1024
 ```
 
-`/` always gives a decimal number (`6 / 2` is `3.0`). Use `int(x)` or `round(x)` to get a whole number.
+`/` always gives a decimal number (`6 / 2` is `3.0`). `int(x)` gives a whole number by
+dropping the decimals. `round(x)` keeps a decimal number decimal (`round(2.7)` is `3.0`), so write
+`int(round(x))` for the nearest whole number.
 Dividing by zero is an error.
 
 ### Truth values

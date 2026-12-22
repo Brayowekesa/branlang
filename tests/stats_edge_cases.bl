@@ -1,0 +1,33 @@
+// Equal values, very large whole numbers, very small numbers and nan in import "stats".
+import "stats"
+import "math"
+mem nan = math.inf - math.inf
+
+// Equal values have a spread of exactly 0 (this was 0.0000000000000000139).
+show(stats.std([0.1, 0.1, 0.1]), stats.variance([0.1, 0.1, 0.1]))
+show(stats.fit_line([1, 2, 3], [0.1, 0.1, 0.1]))
+
+// Whole numbers larger than a float can hold exactly (times in nanoseconds).
+show(stats.variance([100000000000000000, 100000000000000001, 100000000000000002]))
+show(stats.std([1734739200000000001, 1734739200000000003]))
+show(stats.fit_line([1734739200000000001, 1734739200000000003], [1, 3]).slope)
+
+// Tiny numbers.
+show(stats.correlation([1e-100, 2e-100, 3e-100], [1e-100, 2e-100, 4e-100]))
+show(stats.correlation([1, 2, 3], [1, 2, 4]))
+
+fn attempt(call):
+    try:
+        show(call())
+    catch err:
+        show(err)
+attempt(fn() => stats.correlation([1, 2, 3], [0.1, 0.1, 0.1]))
+attempt(fn() => stats.fit_line([0.1, 0.1, 0.1], [1, 2, 3]))
+attempt(fn() => stats.min([1, nan]))
+attempt(fn() => stats.max([nan, 1]))
+attempt(fn() => stats.range([1, nan]))
+attempt(fn() => stats.median([3, nan, 1]))
+attempt(fn() => stats.mode([nan, nan]))
+attempt(fn() => stats.percentile([1, nan], 50))
+attempt(fn() => stats.mean([1e308, 1e308]))
+attempt(fn() => stats.mean([math.inf, 0 - math.inf]))

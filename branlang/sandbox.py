@@ -22,6 +22,8 @@ import sys
 import tempfile
 import threading
 
+from .common import MEMORY_MESSAGE  # the same text in the CLI and REPL
+
 DEFAULT_TIME_LIMIT = 5.0          # seconds of wall-clock time
 DEFAULT_OUTPUT_LIMIT = 100_000    # characters of output
 DEFAULT_MEMORY_LIMIT_MB = 512     # address space of the worker process (POSIX only)
@@ -30,7 +32,6 @@ DEFAULT_LIVE_LIMIT = 2_000_000    # characters of live chart updates per run (th
 DEFAULT_PLOT_LIMIT = 2_000_000    # characters of plot drawings (SVG) per run; later plots are dropped with a note
 ERROR_LIMIT = 10_000              # characters of an error message (a program can throw a huge string)
 
-MEMORY_MESSAGE = "BranLang Error: The program used too much memory and was stopped."
 RECURSION_MESSAGE = "BranLang Error: Maximum recursion depth exceeded."
 INTERNAL_MESSAGE = "BranLang Error: Something went wrong inside BranLang while running this program."
 TOO_LARGE_MESSAGE = "BranLang Error: The program's results were too large for the web playground and were dropped."

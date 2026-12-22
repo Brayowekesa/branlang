@@ -1,0 +1,3 @@
+// Imported by tests/import_rules.bl and tests/import_error_line.bl: line 3 is a mistake.
+mem fine = 1
+mem broken = "no closing quote

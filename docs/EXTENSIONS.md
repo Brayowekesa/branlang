@@ -123,7 +123,7 @@ def build(ctx):
   takes one argument, the list of the BranLang arguments.
 - `ctx.Error("message")` is the error to raise: `try`/`catch` can catch it, and the message should be plain
   English. Never let a raw Python exception reach the user; check the arguments yourself.
-- `ctx.call(fn, args)` calls a BranLang function value (for callbacks), `ctx.is_callable(v)` checks for one.
+- `ctx.call(fn, args)` calls a BranLang function value (for callbacks; also from a thread the extension starts, but the web IDE's page does not get what such a thread shows or plots), `ctx.is_callable(v)` checks for one.
 - `ctx.extension_dir` is the extension's folder (for data files that ship with it).
 - `ctx.safe_mode` is true when the program runs in the web playground's safe mode.
 - The folder is loaded as a Python package with its own unique name, so `extension.py` can use helper files
@@ -133,6 +133,10 @@ def build(ctx):
 - If importing or building fails with a Python error, the user sees
   `The 'my_device' extension failed to load: its extension.py raised a Python KeyError. ...`
   Run `python branpkg.py test my_device` to find the problem.
+- If a member raises a Python error that BranLang has no words for (an `ImportError`, `KeyError`, `OSError`, ...)
+  while the program runs, the user sees `my_device.read() failed: the code of the 'my_device' extension raised a
+  Python KeyError. ...` with the line number, and `try`/`catch` can catch it. Catch such errors yourself and raise
+  `ctx.Error` with a message that says what to do.
 
 Both engines (the VM and the AST interpreter) load the extension the same way, so an extension works in both
 without doing anything special.

@@ -3,7 +3,7 @@
 #   - CRC-16/MODBUS and RTU framing against known frames
 #   - the real Modbus TCP client against a small Modbus TCP server started here (127.0.0.1, a free
 #     port): every function code, an exception answer, a timeout, a wrong transaction id, a wrong
-#     unit, a late answer that must be skipped, a closed connection, a refused connection
+#     unit, a late answer that must be skipped, an answer that stops halfway, a closed connection, a refused connection
 #   - the real RTU client against a fake serial port (a fake `serial` module): reads, writes, a bad
 #     CRC, a wrong unit, no answer, a broadcast; and the message when pyserial is missing
 #   - safe mode: import "modbus" is refused on both engines, and with the capabilities allowed only
@@ -91,6 +91,7 @@ class Memory:
         self.inputs = [200 + i for i in range(10)]
         self.coils = [i % 3 == 0 for i in range(16)]
         self.discrete = [i % 2 == 1 for i in range(16)]
+        self.writes = []  # (address, value) of every fc 6 request
 
 
 def answer(memory, pdu):
@@ -118,6 +119,7 @@ def answer(memory, pdu):
         return pdu
     if fc == 6:
         address, value = struct.unpack(">HH", pdu[1:5])
+        memory.writes.append((address, value))
         if address >= len(memory.holding):
             return bytes([fc | 0x80, 2])
         if value == 9999:
@@ -141,7 +143,9 @@ MEMORY = Memory()
 
 class Handler(socketserver.BaseRequestHandler):
     # Special units: 9 never answers, 8 answers with a wrong transaction id, 7 answers for unit 6,
-    # 5 closes the connection, 4 first sends a late answer to an earlier request.
+    # 5 closes the connection, 4 first sends a late answer to an earlier request, 3 stops for 0.6 s in
+    # the middle of an answer that starts at address 5, 2 sends old answers for ever (at
+    # address 0 with short breaks, else without), 10 is like 3, but the rest of the answer never comes.
     def handle(self):
         sock = self.request
         while True:
@@ -165,9 +169,26 @@ class Handler(socketserver.BaseRequestHandler):
             reply = answer(MEMORY, pdu)
             if unit == 4:
                 sock.sendall(struct.pack(">HHHB", (tid - 1) & 0xFFFF, 0, len(reply) + 1, unit) + reply)
+            if unit == 2:
+                old = struct.pack(">HHHB", (tid - 1) & 0xFFFF, 0, len(reply) + 1, unit) + reply
+                try:
+                    while True:
+                        sock.sendall(old if pdu[1:3] == b"\x00\x00" else old * 50)
+                        if pdu[1:3] == b"\x00\x00":
+                            time.sleep(0.05)
+                except OSError:
+                    return
             sent_tid = tid + 1000 if unit == 8 else tid
             sent_unit = 6 if unit == 7 else unit
-            sock.sendall(struct.pack(">HHHB", sent_tid, 0, len(reply) + 1, sent_unit) + reply)
+            frame = struct.pack(">HHHB", sent_tid, 0, len(reply) + 1, sent_unit) + reply
+            if unit == 10 and pdu[1:3] == b"\x00\x05":
+                sock.sendall(frame[:9])
+                continue
+            if unit == 3 and pdu[1:3] == b"\x00\x05":
+                sock.sendall(frame[:9])
+                time.sleep(0.6)
+                frame = frame[9:]
+            sock.sendall(frame)
 
 
 class Server(socketserver.ThreadingTCPServer):
@@ -234,6 +255,39 @@ try:
           f"The Modbus device at {WHERE} did not answer within 0.3 seconds.")
     same("timeout took about 0.3 s", 0.2 < time.monotonic() - started < 2, True)
     call("close", slow)
+
+    # An answer that stops halfway and goes on after the timeout must not spoil the answers after it.
+    halting = call("connect", WHERE, {"unit": 3, "timeout": 0.3})
+    error("answer stops halfway", lambda: call("read_inputs", halting, 5, 2),
+          f"The Modbus device at {WHERE} did not answer within 0.3 seconds.")
+    time.sleep(0.5)
+    same("next answer is right", call("read_inputs", halting, 1, 2), [201, 202])
+    same("and the one after it", call("read_inputs", halting, 3), [203])
+    call("close", halting)
+
+    # The same when the rest never comes. A write is sent once: the device got every write exactly once.
+    cut_off = call("connect", WHERE, {"unit": 10, "timeout": 0.3})
+    error("the rest never comes", lambda: call("read_inputs", cut_off, 5, 2),
+          f"The Modbus device at {WHERE} did not answer within 0.3 seconds.")
+    same("next answer without the rest", call("read_inputs", cut_off, 1, 2), [201, 202])
+    before = len(MEMORY.writes)
+    error("the answer to a write stops halfway", lambda: call("write_register", cut_off, 5, 77),
+          f"The Modbus device at {WHERE} did not answer within 0.3 seconds.")
+    call("write_register", cut_off, 6, 78)
+    same("each write arrived once", MEMORY.writes[before:], [(5, 77), (6, 78)])
+    same("reads still work", call("read_registers", cut_off, 6), [78])
+    call("close", cut_off)
+
+    # Old answers that keep coming do not extend the timeout, with or without breaks between them.
+    for address in (0, 1):
+        flood = call("connect", WHERE, {"unit": 2, "timeout": 0.3})
+        for attempt in (1, 2):
+            started = time.monotonic()
+            error(f"endless old answers {address}, {attempt}", lambda: call("read_inputs", flood, address),
+                  f"The Modbus device at {WHERE} did not answer within 0.3 seconds.")
+            same(f"endless old answers {address}, {attempt} took about 0.3 s",
+                 0.2 < time.monotonic() - started < 2, True)
+        call("close", flood)
 
     gone = call("connect", WHERE, {"unit": 5})
     error("closed connection", lambda: call("read_coils", gone, 0),

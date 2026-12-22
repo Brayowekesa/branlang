@@ -1,0 +1,3 @@
+// A line indented for no reason: the error has its line.
+show("before")
+    show("indented")

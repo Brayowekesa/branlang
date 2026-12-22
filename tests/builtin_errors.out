@@ -1,0 +1,46 @@
+--- wrong types ---
+sqrt(text) -> sqrt() takes numbers, not string.
+sqrt(function) -> sqrt() takes numbers, not function.
+sqrt(null) -> sqrt() takes numbers, not null.
+pow(text, 1) -> pow() takes numbers, not string.
+round(null) -> round() takes numbers, not null.
+round(built-in) -> round() takes numbers, not function.
+round(1.5, text) -> round() needs a whole number of decimal places, not string.
+round(complex power) = 0+2.83j
+int(null) -> Cannot convert null 'null' to int.
+int(array) -> Cannot convert array '["a", true, null]' to int.
+float(object) -> Cannot convert object '{"a": null}' to float.
+array + function -> Can only concatenate array (not "function") to array
+array + built-in -> Can only concatenate array (not "function") to array
+module - 1 -> Unsupported operand type(s) for -: 'object' and 'int'
+[1][true] -> Array index out of bounds: true
+text % number -> The % operator gives the remainder of dividing two numbers; it doesn't work on this text.
+50% % number -> The % operator gives the remainder of dividing two numbers; it doesn't work on this text.
+--- text methods ---
+split(empty) -> split() needs at least one character to cut at.
+split(number) -> split() takes the text to cut at, not int.
+contains(number) -> contains() takes the text to look for, not int.
+replace(number, text) -> replace() takes two texts: old and new, not int.
+replace(text, null) -> replace() takes two texts: old and new, not null.
+nope() -> String has no method named 'nope'.
+--- huge numbers, infinity and NaN ---
+10.0 ** 400 -> A number is too large for this calculation (decimal numbers go up to about 1.8e308).
+10 ** 400 * 1.5 -> A number is too large for this calculation (decimal numbers go up to about 1.8e308).
+10 ** 400 / 3 -> A number is too large for this calculation (decimal numbers go up to about 1.8e308).
+pow(10, 400) -> A number is too large for this calculation (decimal numbers go up to about 1.8e308).
+sqrt(10 ** 400) -> A number is too large for this calculation (decimal numbers go up to about 1.8e308).
+range(10 ** 30) -> This number is too large to use as a size or a count.
+text * 10 ** 30 -> This number is too large to use as a size or a count.
+str(10 ** 5000) -> This whole number has too many digits to be turned into text or back (the most is 4300).
+int(infinity) -> Cannot convert float 'inf' to int.
+int(NaN) -> Cannot convert float 'nan' to int.
+int("inf") -> Cannot convert string 'inf' to int.
+round(infinity, null) -> Infinity and NaN (not a number) can't be turned into a whole number.
+average of inf and -inf -> stats: the data contains both inf and -inf, so its total is undefined.
+--- files ---
+read_file(a folder) -> Error reading file 'tests': it is a folder, not a file.
+Error reading file 'a?': this is not a valid file name.
+write_file(a folder) -> Error writing to file 'tests': it is a folder, not a file.
+write_file(no such folder) -> Error writing to file 'tests/no_such_folder/x.txt': the folder it should be in doesn't exist.
+write_file(value with no text) -> Maximum recursion depth exceeded.
+kept

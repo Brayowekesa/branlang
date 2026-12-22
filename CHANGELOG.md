@@ -4,6 +4,50 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
+## v0.7.0 (2026-12-22), a tutorial, clearer errors, better numbers, and ready for PyPI
+
+**Tutorial and examples.** New: [docs/TUTORIAL.md](docs/TUTORIAL.md), 11 short lessons that take a complete beginner
+from "hello" to a small engineering project, with common mistakes, exercises and answers. The tests run every example
+in it on both engines, and its output, errors and charts must match. Five new examples, also in the web IDE's Examples
+menu: beam bending, the best launch angle with air drag, a unit converter, heat loss through a wall, and tuning a PID
+controller for an oven.
+
+**Fixes for extensions and the web IDE.** Programs that import the same extension at the same moment (several runs
+in the web IDE's full mode) no longer sometimes fail with "has no build(ctx) function". When an extension's code
+raises a Python error while a program runs (a missing package, a `KeyError`, ...), the program gets a BranLang error
+with a line number that `try`/`catch` can catch, never a Python traceback, on both engines. The web IDE's editor now
+colours BranLang as BranLang instead of Python: `//` comments are comments, and `mem`, `fn`, `when`, `show` and every
+other keyword and built-in function have their colours. The word lists come from the lexer and `natives.py`. Pressing
+Enter in front of a line no longer moves that line into the block above, a new line after `return` goes one block out,
+and Shift+Tab unindents. Running out of memory, or stopping a program with Ctrl+C, gives a BranLang message in the CLI,
+not a Python traceback. On a shared server (safe mode) the Examples menu leaves out programs that cannot run there.
+
+**Clearer errors.** Syntax errors say in plain words what was expected and what was found, always with the right line:
+`Expected ')', but found the end of the line.` instead of `Expected token RPAREN, but got NEWLINE (at Token(...))`.
+Errors from built-ins, operators and files no longer show Python's wording. The command line and the REPL handle
+folders, files that are not UTF-8 text and closed pipes (`| head`) without a traceback.
+
+**Engine fixes**, the same on both engines: imported files share the program's input for `ask()`, a syntax error in an
+imported file can be caught with `try`/`catch`, and an import no longer resets your own variable named like a built-in
+(`max`). Long expressions (a sum of 600 terms, 200 nested brackets) work. `write_file` keeps the old file if the new
+value cannot be written. Two programs running at once in the web IDE's full mode no longer disturb each other's `map`
+and `reduce`. An extension can call BranLang functions from several threads. In the REPL, `fn f(x): // note` opens a
+block.
+
+**Better numbers**, checked against numpy, scipy and closed forms:
+- `solve.diff` is right for fast waves (up to about a million radians per second) and for points close to where a
+  function ends or blows up (1/x and log near 0). For ordinary, rounded and measured functions it gives what it gave before.
+- `solve.integrate` is right for waves and pulses that lined up with its points, and for most narrow peaks:
+  `solve.integrate(fn(x) => math.sin(32 * x) ** 2, 0, 2 * math.pi)` gives 3.14159265359 (it gave 0.0). When the area does
+  not exist (1/x across 0), or f changes too often to follow (from roughly a thousand waves, or 250 on/off pulses), it
+  gives an error. Staircases like `math.floor(x)` are closer than before, but can still be slightly off.
+- `solve`, `matrix` and `stats` work with very large, very small and very mixed sizes. The `stats` functions that put
+  the data in order refuse nan, which gave an answer that depended on where the nan stood.
+- `control`: responses of fast and slow systems, repeated poles, and the rise time of systems that jump at the start.
+- `plot`: tick labels that were all the same (times in seconds since 1970, ranges like 1.00001 to 1.00002) are now different.
+- `modbus`: a TCP connection recovers after an answer that stops halfway. A device that never stops sending old
+  answers no longer keeps a request waiting past its timeout. `daq`: very small signals keep their digits.
+
 **Ready for PyPI: one `branlang` package.** BranLang's Python code is now one package, `branlang/`
 (`branlang/vm.py`, `branlang/stdlib/`, ...), instead of 18 top-level modules with generic names (`app`, `common`,
 `vm`, `stdlib`, ...) that could clash with other packages. The wheel installs only `branlang` (the bundled

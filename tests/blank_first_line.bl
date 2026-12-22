@@ -1,0 +1,5 @@
+
+
+// The two blank lines at the start of this file count: the error is on line 5.
+show("before")
+show(1 / 0)

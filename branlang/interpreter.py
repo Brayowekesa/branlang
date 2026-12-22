@@ -1,10 +1,12 @@
 # interpreter.py
+import copy
+import threading
 from .lexer import Lexer, TokenType
 from .parser_ast import Parser, VarAccess, MemberAccess
 from .common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
-from .common import allow_deep_recursion
-from .natives import make_builtins, not_callable_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
+from .common import allow_deep_recursion, LimitError
+from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
 from .parser_ast import callee_label
 from . import stdlib
 
@@ -53,7 +55,8 @@ class BranFunction(Callable):
         return None
     def __repr__(self): return f"<fn {self.declaration.name_node.name}>"
 class BuiltInFunction(Callable):
-    def __init__(self, name, function): self.name, self.function = name, function
+    def __init__(self, name, function, builtin_name=None):
+        self.name, self.function, self.builtin_name = name, function, builtin_name
     def __call__(self, interpreter, arguments): return self.function(arguments)
     def __repr__(self): return f"<builtin fn {self.name}>"
 class BoundMethod(Callable):
@@ -64,27 +67,58 @@ class BoundMethod(Callable):
         return interpreter._call_string_method(self.obj, self.method_name, arguments)
     def __repr__(self): return f"<builtin fn {self.method_name}>"  # as in the VM
 
+class _ThreadState(threading.local):
+    """What a program's interpreters are doing in the current thread (see Interpreter._call_hook)."""
+    running = 0         # programs and imported files being run in this thread
+    interpreter = None  # the interpreter made for this thread, if an extension started it
+
+_threads_lock = threading.Lock()  # for Interpreter._thread_calls
+
 class Interpreter:
     def __init__(self, stdin_text=None):
         self.globals = Environment()
         self._module_cache = {}
         self._interactive_mode = stdin_text is None
         self._stdin_lines = stdin_text.splitlines() if stdin_text is not None else []
-        self._stdin_index = 0
+        self._stdin_index = [0]  # shared with the interpreters of imported files
+        self._safe_limits = stdlib.limits()  # for _call_hook
         self._limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
         self._depth = 0  # BranLang function calls running now on this interpreter (for `return`)
         self._calls = [0]  # the same, shared with the interpreters of imported files (for MAX_FRAMES)
+        self._thread = _ThreadState()
+        self._thread_calls = [0]  # calls running now in threads that extensions started
         self._define_builtins()
     def _define_builtins(self):
-        call = lambda fn, args: fn.__call__(self, args)  # hook for map/filter/reduce and stdlib modules
+        call = self._call_hook  # for map/filter/reduce and stdlib modules
         is_callable = lambda value: isinstance(value, Callable)
         self._hooks = (call, is_callable)
         for name, fn in make_builtins(InterpreterError, call, is_callable).items():
-            self.globals.define(name, BuiltInFunction(name, fn), is_constant=True)
+            self.globals.define(name, BuiltInFunction(name, fn, builtin_name=name), is_constant=True)
+    def _call_hook(self, fn, args):
+        """Call a BranLang function from Python code (map, ctx.call of an extension, ...). In a thread that an
+        extension started itself, the call gets an interpreter of its own: this one may be running in the
+        program's thread, and an interpreter runs one thing at a time (self.globals follows it)."""
+        state = self._thread
+        if state.interpreter is not None: return fn.__call__(state.interpreter, args)
+        if state.running: return fn.__call__(self, args)
+        interpreter = copy.copy(self)  # shares the program's variables, input, imported files and limits
+        interpreter._depth, interpreter._calls = 0, [0]
+        with _threads_lock:
+            if self._thread_calls[0] >= MAX_FRAMES:  # functions and threads that call each other without end
+                raise InterpreterError(RECURSION_MESSAGE)
+            self._thread_calls[0] += 1
+        state.interpreter = interpreter
+        try:
+            with stdlib.in_safe_mode_of(self._safe_limits): return fn.__call__(interpreter, args)
+        finally:
+            state.interpreter = None
+            with _threads_lock: self._thread_calls[0] -= 1
     def interpret(self, tree):
         allow_deep_recursion()  # so MAX_FRAMES, not Python's limit, stops deep recursion
+        self._thread.running += 1
         try: return self.execute_block(tree, self.globals)
         except ReturnValue: raise InterpreterError("Return statement used outside of a function.")
+        finally: self._thread.running -= 1
     def execute_block(self, block_node, environment):
         previous_env = self.globals; self.globals = environment; last_value = None
         try:
@@ -153,7 +187,7 @@ class Interpreter:
     def _get_member(self, callee, key):
         if isinstance(callee, list):
             if not isinstance(key, int): raise InterpreterError("Array index must be an integer.")
-            if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {key}")
+            if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {to_text(key)}")
             return callee[key]
         if isinstance(callee, dict):
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
@@ -177,7 +211,7 @@ class Interpreter:
             callee[key] = value; return value
         if isinstance(callee, list):
             if not isinstance(key, int): raise InterpreterError("Array index must be an integer.")
-            if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {key}")
+            if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {to_text(key)}")
             callee[key] = value; return value
         raise InterpreterError(MEMBER_ASSIGN_MESSAGE)
     def visit_ForEach(self, node):
@@ -234,17 +268,7 @@ class Interpreter:
     def visit_FnDef(self, node):
         function = BranFunction(node, self.globals); self.globals.define(node.name_node.name, function)
     def _call_string_method(self, string_obj, method_name, args):
-        if method_name == "upper": return string_obj.upper()
-        if method_name == "lower": return string_obj.lower()
-        if method_name == "trim": return string_obj.strip()
-        if method_name == "contains":
-            if not args: raise InterpreterError("contains() requires one argument.")
-            return args[0] in string_obj
-        if method_name == "split": return string_obj.split(args[0] if args else " ")
-        if method_name == "replace":
-            if len(args) != 2: raise InterpreterError("replace() requires two arguments.")
-            return string_obj.replace(args[0], args[1])
-        raise InterpreterError(f"String has no method named '{method_name}'.")
+        return call_string_method(InterpreterError, string_obj, method_name, args)
     def visit_FnCall(self, node):
         callee = self.visit(node.callee); arguments = [self.visit(arg) for arg in node.args]
         # .__call__(...) rather than callee(...): a plain Python method call doesn't use C stack
@@ -254,7 +278,8 @@ class Interpreter:
     def visit_TryCatch(self, node):
         try:
             return self.visit(node.try_block)
-        except InterpreterError as e:
+        except BranError as e:  # also a syntax error in an imported file, as on the VM
+            if isinstance(e, LimitError): raise
             catch_env = Environment(enclosing=self.globals)
             # A thrown value reaches catch unchanged; built-in errors arrive as their message.
             caught = e.value if isinstance(e, InterpreterThrown) else str(e)
@@ -274,14 +299,13 @@ class Interpreter:
         if filename in self._module_cache:
             env = self._module_cache[filename]
         else:
-            path = stdlib.import_file_path(filename, InterpreterError)  # also $BRANLANG_HOME/libs
-            try:
-                with open(path, 'r', encoding='utf-8') as f: code = f.read()
-            except FileNotFoundError: raise InterpreterError(f"Module not found: '{filename}'")
-            
+            code = stdlib.read_import_file(filename, InterpreterError)  # also $BRANLANG_HOME/libs
             module_interpreter = Interpreter()
             module_interpreter._calls = self._calls  # calls through the module (e.g. its map) count too
+            module_interpreter._thread, module_interpreter._thread_calls = self._thread, self._thread_calls
+            module_interpreter._limits = self._limits  # (a thread that an extension started has none of its own)
             # Use the same stdin context for the module
+            module_interpreter._interactive_mode = self._interactive_mode
             module_interpreter._stdin_lines = self._stdin_lines
             module_interpreter._stdin_index = self._stdin_index
             
@@ -293,21 +317,23 @@ class Interpreter:
             env = module_interpreter.globals
             self._module_cache[filename] = env
         for name, (value, is_const) in env.values.items():
+            if is_untouched_builtin(name, value): continue
             self.globals.define(name, value, is_constant=is_const)
     def visit_Return(self, node):
         # Checked before the value, as the VM does, so the error has the line of the return.
         if self._depth == 0: raise InterpreterError("Return statement used outside of a function.")
         raise ReturnValue(self.visit(node.expr))
     def visit_Ask(self, node):
-        prompt_text = self.visit(node.prompt) if node.prompt else ""
+        prompt = self.visit(node.prompt)
 
         if self._interactive_mode:
-            user_input = input(prompt_text)
+            try: user_input = input("" if prompt is None else to_text(prompt))
+            except EOFError: raise InterpreterError("No more input available.") from None
         else:
-            if self._stdin_index >= len(self._stdin_lines):
+            if self._stdin_index[0] >= len(self._stdin_lines):
                 raise InterpreterError("No more input available.")
-            user_input = self._stdin_lines[self._stdin_index]
-            self._stdin_index += 1
+            user_input = self._stdin_lines[self._stdin_index[0]]
+            self._stdin_index[0] += 1
 
         try:
             if node.numeric_type == "int":

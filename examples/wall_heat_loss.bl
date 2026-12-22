@@ -1,0 +1,69 @@
+// Heat loss through a wall
+// How much heat leaks out through brick, insulation and plasterboard? Charts the temperature inside the wall.
+import "plot"
+
+mem area = 12         // wall area (m^2)
+mem inside = 20       // room temperature (C)
+mem outside = -5      // temperature outdoors (C), a cold night
+
+// Thermal resistance of one layer: R = thickness / conductivity (m^2 K / W). A bigger R lets less heat through.
+fn layer(thickness, conductivity):
+  return {"thickness": thickness, "R": thickness / conductivity}
+
+// The wall from the room to the street. The air touching each side resists a little too:
+// 0.13 inside and 0.04 outside are the standard values for a wall (ISO 6946).
+fn wall(insulation):
+  return {
+    "air in the room": {"thickness": 0, "R": 0.13},
+    "plasterboard": layer(0.0125, 0.21),
+    "insulation": layer(insulation, 0.035),
+    "brick": layer(0.1025, 0.77),
+    "air outside": {"thickness": 0, "R": 0.04}
+  }
+
+// Layers in a row add up, like resistors in series
+fn total_R(layers):
+  mem total = 0
+  for name in layers:
+    total += layers[name].R
+  return total
+
+// Heat flow: Q = U x area x temperature difference (W), where U = 1 / (total R)
+fn heat_loss(layers):
+  return area * (inside - outside) / total_R(layers)
+
+mem layers = wall(0.1)
+mem Q = heat_loss(layers)
+show("Total resistance: {round(total_R(layers), 3)} m^2 K / W")
+show("U-value:          {round(1 / total_R(layers), 3)} W / (m^2 K)")
+show("Heat loss:        {round(Q, 1)} W, or {round(Q * 24 / 1000, 2)} kWh a day")
+mem bare = heat_loss(wall(0))
+show("Without insulation: {round(bare, 1)} W, {round(bare / Q, 1)} times as much")
+
+// The same heat flows through every layer, so each one takes a share of the 25 degrees: drop = Q R / area
+mem depth = 0         // how far into the wall we are (cm)
+mem T = inside
+mem depths = [depth]
+mem temperatures = [T]
+for name in layers:
+  mem drop = Q * layers[name].R / area
+  T -= drop
+  depth += layers[name].thickness * 100
+  push(depths, depth)
+  push(temperatures, T)
+  show("  {name}: drops {round(drop, 2)} degrees, to {round(T, 2)} C")
+
+// The steep part is the insulation: it does nearly all the work
+plot.line(depths, temperatures, "temperature")
+plot.points(depths, temperatures, "edges of the layers")
+plot.name("Temperature through the wall")
+plot.xlabel("distance into the wall (cm)")
+plot.ylabel("temperature (C)")
+plot.show()
+
+// More insulation helps less and less
+plot.graph(fn(cm) => heat_loss(wall(cm / 100)), 0, 30)
+plot.name("Heat loss and insulation thickness")
+plot.xlabel("insulation (cm)")
+plot.ylabel("heat loss (W)")
+plot.show()
