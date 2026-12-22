@@ -1,0 +1,38 @@
+// Ordinary functions: solve.diff and solve.integrate stay as exact, and as quick, as they can be.
+import "solve"
+import "math"
+
+// Rounded results: small steps see no change at all, so the slope must come from the larger ones.
+show(abs(solve.diff(fn(x) => round(math.sin(x), 6), 0.5) - math.cos(0.5)) < 0.001)   // 0.87758
+show(abs(solve.diff(fn(x) => round(x * x, 2), 3) - 6) < 1)
+show(abs(solve.diff(fn(h) => round(h * 12.345, 2), 40) - 12.345) < 0.5)
+
+// Slopes of sin and cos at 100 points: how many are off by more than 0.000000001.
+mem off = 0
+for i from 1 to 100:
+    mem x = i * 0.05 + 0.015
+    when abs(solve.diff(math.sin, x) - math.cos(x)) > 1e-9:
+        off += 1
+    when abs(solve.diff(math.cos, x) + math.sin(x)) > 1e-9:
+        off += 1
+show(off)
+// The slope of the slope: -sin(1.065) = -0.8748...
+show(abs(solve.diff(fn(x) => solve.diff(math.sin, x), 1.065) + math.sin(1.065)) < 0.00001)
+
+// An area of areas, and how many times the inner function runs (173673 before v0.7.0).
+mem calls = 0
+fn count(value):
+    calls += 1
+    return value
+show(solve.integrate(fn(x) => solve.integrate(fn(y) => count(math.exp(0 - x * y)), 0, 1), 0, 1), calls < 200000)
+calls = 0
+show(solve.integrate(fn(x) => count(math.sin(x)), 0, 3), calls < 2100)
+calls = 0
+show(solve.integrate(fn(x) => count(x * x), 0, 3), calls < 100)
+calls = 0
+show(solve.diff(fn(x) => count(x ** 3), 2), calls)
+
+// Staircases: the exact areas are 50, 4950 and 2475 (each jump must be found).
+show(solve.integrate(fn(x) => round(x, 1), 0, 10))
+show(solve.integrate(fn(x) => math.floor(x), 0, 100))
+show(solve.integrate(fn(x) => math.floor(2 * x), 0, 50))

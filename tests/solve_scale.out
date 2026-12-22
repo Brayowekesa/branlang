@@ -1,0 +1,15 @@
+[-1e+200, -1e-200] [-2.0, -1.0] [-1+2j, -1-2j]
+2e-12 2e-19
+2e-12
+[1.0, 1.0] [1.0, 1.0]
+[[1e-15, 0.0], [0.0, 1.0]]
+[1.0, -1.0]
+[[-94906265.0, 94906266.0], [94906266.0, -94906267.0]]
+0.0
+5e+200 5e-200
+solve.quadratic(): a must be a finite number, but it is inf.
+solve.root(): the ends of the interval must be finite numbers.
+solve.linear(): every entry of the matrix must be a finite number.
+solve.linear(): the matrix is singular (some rows depend on the others), so there is no unique solution.
+solve.linear(): the matrix is singular, or so close to it that there is no unique solution.
+solve.ode(): f(t, y) must return finite numbers, but f(0, y) returned [null, true].

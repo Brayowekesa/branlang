@@ -84,6 +84,7 @@ for pattern, topic, want in (("a/b", "a/b", True), ("a/+", "a/b", True), ("a/+",
 for text, want in (("42", 42), ("-3.5", -3.5), ("1e3", 1000.0), (" 7 ", 7), ("true", True), ("nan", "nan"),
                    ("[1, 2]", [1, 2]), ('{"a": null}', {"a": None}), ("{bad", "{bad"), ("", ""), ("12abc", "12abc")):
     same(f"decode_value({text!r})", MOD.decode_value(text), want)
+same("decode_value of a number with 5000 digits is its text", MOD.decode_value("9" * 5000), "9" * 5000)
 
 
 # ---- a small MQTT 3.1.1 broker ------------------------------------------------------------------

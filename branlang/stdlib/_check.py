@@ -3,6 +3,7 @@
 # `E` and the user-facing function name (e.g. "solve.root") for the message.
 import math
 
+from ..common import to_text
 from ..natives import type_name
 
 
@@ -44,7 +45,7 @@ def count(E, name, args, allowed, usage):
 def real(E, name, v, what="the argument"):
     if not is_real(v):
         if isinstance(v, complex):
-            raise E(f"{name}(): {what} must be a real number, not a complex number ({v}).")
+            raise E(f"{name}(): {what} must be a real number, not a complex number ({to_text(v)}).")
         raise E(f"{name}(): {what} must be a number, not {show_value(v)}.")
     return v
 

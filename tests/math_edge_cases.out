@@ -1,0 +1,12 @@
+0.779688006607 -0.626168198133
+0.0 0.0 0.0
+inf 100.0
+inf -inf -3.0
+math.floor(): nan (not a number) cannot be rounded to a whole number.
+math.ceil(): nan (not a number) cannot be rounded to a whole number.
+math.polar(): the angle must be a finite number, but it is inf.
+math.polar(): the angle must be a finite number, but it is nan.
+math.linspace(): start and stop must be finite numbers.
+math.linspace(): start and stop must be finite numbers, and not so far apart.
+math.exp(): the result is too large to represent (math.exp(1000+1j)).
+math.cosh(): the result is too large to represent (math.cosh(1000+1j)).

@@ -9,9 +9,11 @@
 # starts a fresh one; clear() throws it away.
 import math
 import os
+import re
 from html import escape
 
 from .. import stdlib
+from ..common import to_text
 from ..natives import type_name
 
 WIDTH, HEIGHT = 640, 420
@@ -32,9 +34,13 @@ def _is_finite_number(v):
     return _is_number(v) and math.isfinite(v)
 
 
+_NOT_XML = re.compile("[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+
+
 def _x(text):
-    """Escape user text for XML (attributes and element content)."""
-    return escape(str(text), quote=True)
+    """Escape user text for XML (attributes and element content). Characters that XML does not
+    allow at all, such as \\0, are left out: with them no program could open the picture."""
+    return escape(_NOT_XML.sub("", str(text)), quote=True)
 
 
 def _num_text(v):
@@ -82,7 +88,9 @@ def _tick_text(v, step):
         return "0"
     big = max(abs(v), step)
     if big >= 1e6 or step < 1e-4:
-        text = f"{v:.3g}"
+        # Enough digits to tell neighbouring ticks apart: 1.000002e6 and 1.000004e6, not 1e6 twice.
+        digits = math.floor(math.log10(big)) - math.floor(math.log10(step) + 1e-9) + 1
+        text = f"{v:.{min(max(digits, 3), 15)}g}"
         return text.replace("e+0", "e").replace("e+", "e").replace("e-0", "e-")
     decimals = max(0, -math.floor(math.log10(step) + 1e-9))
     return f"{v:.{decimals}f}"
@@ -128,7 +136,7 @@ def build(ctx):
             raise Error(f"plot.{name}(): {what} must be an array of numbers, not {type_name(value)}.")
         for i, v in enumerate(value):
             if not _is_number(v):
-                raise Error(f"plot.{name}(): {what}[{i}] is {type_name(v)} '{v}', but every item must be a number.")
+                raise Error(f"plot.{name}(): {what}[{i}] is {type_name(v)} '{to_text(v)}', but every item must be a number.")
             if not math.isfinite(v):
                 raise Error(f"plot.{name}(): {what}[{i}] is {v}; plots need finite numbers.")
         return [float(v) for v in value]
@@ -190,6 +198,8 @@ def build(ctx):
             raise Error("plot.func(): xmin and xmax must be numbers.")
         if not xmin < xmax:
             raise Error(f"plot.func(): xmin ({xmin}) must be smaller than xmax ({xmax}).")
+        if not math.isfinite(xmax - xmin):
+            raise Error("plot.func(): xmin and xmax are too far apart to draw.")
         label = text_arg("func", args[3], "label") if len(args) == 4 and args[3] is not None else None
         segments, current, first_problem = [], [], None
         for i in range(SAMPLES + 1):
@@ -198,7 +208,7 @@ def build(ctx):
                 y = ctx.call(f, [x])
                 ok = _is_finite_number(y)
                 if not ok and first_problem is None:
-                    first_problem = f"it returned {type_name(y)} '{y}' at x = {x:g}"
+                    first_problem = f"it returned {type_name(y)} '{to_text(y)}' at x = {x:g}"
             except stdlib.LimitError:
                 raise  # the web playground's time limit stops the program, it is not a bad point
             except Exception as e:  # a point the function can't handle: leave a gap
@@ -233,8 +243,11 @@ def build(ctx):
         if not fig().series:
             raise Error(f"plot.{name}(): there is nothing to {name} yet. Draw something first with "
                         "plot.line, plot.scatter, plot.bar or plot.func.")
-        svg = render(fig())
-        state["figure"] = Figure()
+        figure, state["figure"] = fig(), Figure()
+        try:
+            svg = render(figure)
+        except (OverflowError, ValueError):  # an axis would run past the largest number there is (1.8e308)
+            raise Error(f"plot.{name}(): the values are too large to draw.") from None
         return svg
 
     def show(args):
@@ -308,7 +321,7 @@ def render(figure):
             xmin, xmax = _pad_flat(xmin, xmax)
             margin = (xmax - xmin) * 0.05
             xmin, xmax = xmin - margin, xmax + margin
-        xlo, xhi, xticks, xstep = _ticks(xmin, xmax, 7, snap=False)
+        xlo, xhi, _, _ = _ticks(xmin, xmax, 7, snap=False)
 
     # Layout.
     ytexts = [_tick_text(t, ystep) for t in yticks]
@@ -375,7 +388,11 @@ def render(figure):
                        f'stroke="{ZERO}"/>')
     else:
         def sx(v): return left + (v - xlo) / (xhi - xlo) * pw
-        xtexts = [_tick_text(t, xstep) for t in xticks]
+        for target in (7, 5, 4, 3, 2):  # fewer ticks when long labels (times in milliseconds) would overlap
+            _, _, xticks, xstep = _ticks(xmin, xmax, target, snap=False)
+            xtexts = [_tick_text(t, xstep) for t in xticks]
+            if max(map(_text_width, xtexts), default=0) + 6 <= xstep / (xhi - xlo) * pw:
+                break
         for t, text in zip(xticks, xtexts):
             x = sx(t)
             if figure.grid and abs(x - left) > 0.5:

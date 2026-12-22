@@ -1,0 +1,39 @@
+// plot: tick labels that stay different, text that XML does not allow, and values too large to draw.
+import "plot"
+
+fn picture():
+    plot.save("tests/_plot_test.svg")
+    return read_file("tests/_plot_test.svg")
+
+// The ticks between 1.00001 and 1.00002 were all labelled "1".
+plot.line([1, 2], [1.00001, 1.00002])
+mem svg = picture()
+show(svg.contains(">1.00001<"), svg.contains(">1.000012<"), svg.contains(">1<"))
+// Times in seconds since 1970 were all labelled "1.73e9".
+plot.line([1734739200, 1734740200, 1734742800], [1, 2, 3])
+svg = picture()
+show(svg.contains(">1.734741e9<"), svg.contains(">1.734742e9<"), svg.contains(">1.73e9<"))
+// Times in milliseconds have long labels: fewer of them, so that they do not overlap.
+plot.line([1734739200000, 1734739205000, 1734739210000], [1, 2, 3])
+svg = picture()
+show(svg.contains(">1.734739205e12<"), svg.contains(">1.734739202e12<"))
+plot.bar(["a", "b"], [1000000, 2000000])
+show(picture().contains(">1.5e6<"))
+
+// A \0 made the whole SVG unreadable; it is left out.
+plot.line([1, 2], [3, 4])
+plot.title("nul\0 here")
+show(picture().contains(">nul here<"))
+
+fn wide():
+    plot.line([1, 2], [-1.5e308, 1.5e308])
+    plot.show()
+fn attempt(call):
+    try:
+        show(call())
+    catch err:
+        show(err)
+attempt(wide)
+attempt(fn() => plot.func(fn(x) => x, -1e308, 1e308))
+attempt(fn() => plot.func(fn(x) => null, 0, 1))
+attempt(fn() => plot.line([true], [1]))

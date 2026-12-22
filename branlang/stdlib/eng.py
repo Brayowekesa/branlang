@@ -112,6 +112,8 @@ def build(ctx):
         if any(v == 0 for v in parts):
             return 0.0  # a 0 ohm branch shorts out everything beside it
         total = sum(1 / v for v in parts)
+        if total == 0 and all(v == math.inf for v in parts):
+            return math.inf  # only open circuits
         if total == 0:
             raise E("eng.parallel(): the branches cancel out (1/r1 + 1/r2 + ... is 0), "
                     "so the total is infinite.")

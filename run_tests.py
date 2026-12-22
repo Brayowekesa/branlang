@@ -38,11 +38,14 @@ def run_single_test(test_name, engine='vm', test_dir=TEST_DIR, cwd=ROOT_DIR):
 #   check_reference.py          every built-in and module member is in the cheat sheet
 #                               (branlang/stdlib/reference.py) and used in some tests/*.bl file
 #   check_language_doc.py       docs/LANGUAGE.md matches what tools/gen_language_doc.py writes now
-#   check_language_examples.py  every example in docs/LANGUAGE.md runs on both engines
+#   check_language_examples.py  every example in docs/LANGUAGE.md and docs/TUTORIAL.md runs on both engines
 #   check_extensions.py         branlang/extensions.py (manifests, search order, safe mode, old module
 #                               names) and branlang/branpkg.py
 #   check_live_run.py           the web IDE's live run (/run_live): streaming, Stop, safe-mode limits
 #   check_server_limits.py      shared-server limits: plot size, slow readers, Stop in full mode, Host/Origin
+#   check_cli.py                the command line stops with a BranLang message on Ctrl+C
+#   check_command_line.py       python branlang.py and the REPL: unreadable files, closed pipes, blocks, cut-off programs
+#   check_ide_editor.py         the web IDE's editor colours BranLang code the way the lexer reads it (needs Node.js)
 #   check_vscode.py             the VS Code extension (editors/vscode/): grammar in step with the lexer
 #                               (tools/gen_vscode_grammar.py), highlighting samples, snippets parse
 #   check_packaging.py          pyproject.toml: build the sdist and the wheel, install it in a fresh venv,
@@ -51,12 +54,15 @@ def run_single_test(test_name, engine='vm', test_dir=TEST_DIR, cwd=ROOT_DIR):
 CHECKS = [
     ("check_reference.py", "reference/coverage check"),
     ("check_language_doc.py", "docs/LANGUAGE.md is out of date"),
-    ("check_language_examples.py", "docs/LANGUAGE.md examples"),
+    ("check_language_examples.py", "docs/LANGUAGE.md and docs/TUTORIAL.md examples"),
     ("check_safe_mode.py", "safe mode check"),
     ("check_web_guard.py", "web IDE limits check"),
     ("check_extensions.py", "extension system and branpkg check"),
     ("check_live_run.py", "web IDE live run check"),
     ("check_server_limits.py", "web IDE server limits check"),
+    ("check_cli.py", "command line check"),
+    ("check_command_line.py", "command line and REPL check"),
+    ("check_ide_editor.py", "web IDE editor colours check"),
     ("check_vscode.py", "VS Code extension check"),
     ("check_packaging.py", "packaging (pip install) check"),
     ("check_bench.py", "benchmark checksum check"),

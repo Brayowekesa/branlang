@@ -96,8 +96,9 @@ def build(ctx):
             den = coefficients(name, v["den"], f"denominator of {what}")
             if den == [0]:
                 raise E(f"{name}(): the denominator of {what} is 0, so it is not a valid system.")
-            if len(den) - 1 > MAX_ORDER:
-                raise E(f"{name}(): {what} has order {len(den) - 1}; this module handles at most {MAX_ORDER}.")
+            order = max(len(num), len(den)) - 1
+            if order > MAX_ORDER:
+                raise E(f"{name}(): {what} has order {order}; this module handles at most {MAX_ORDER}.")
             return num, den
         raise E(f"{name}(): {what} must be a transfer function made with control.tf(num, den) "
                 f"(or a number for a plain gain), not {show_value(v)}.")
@@ -122,6 +123,16 @@ def build(ctx):
             v = v * s + c
         return v
 
+    def root_size(p):
+        """The k for which 2^k is about the size of the largest root of p (descending coefficients): in
+        units of 2^k no coefficient is much larger than the leading one. 0 when every root is 0."""
+        lead = math.log2(abs(p[0]))
+        return round(max(((math.log2(abs(c)) - lead) / i for i, c in enumerate(p) if i and c != 0), default=0))
+
+    def rescale(p, k, first=0):
+        """The coefficients of p after s = 2^k s', divided by 2^(k first), 2^(k (first + 1)), ..."""
+        return [math.ldexp(c, -k * (first + i)) for i, c in enumerate(p)]
+
     def poly_roots(p):
         """All roots of a real polynomial (descending coefficients), as Python complex numbers.
         Aberth's method, then Newton polishing; clusters of a multiple root are averaged."""
@@ -135,7 +146,9 @@ def build(ctx):
         if n == 1:
             roots = [complex(-p[1] / p[0])]
         elif n >= 2:
-            a = [c / p[0] for c in p]
+            # Work in s' = s / 2^k, so that slow systems (poles near 0.001) and fast ones are solved alike.
+            size = root_size(p)
+            a = [c / p[0] for c in rescale(p, size)]
             d = [c * (n - i) for i, c in enumerate(a[:-1])]  # derivative
             radius = 1 + max(abs(c) for c in a[1:])            # Cauchy bound
             # A smaller, tighter starting circle: the geometric mean of the roots' sizes.
@@ -156,7 +169,7 @@ def build(ctx):
                     biggest = max(biggest, abs(w) / max(1.0, abs(z[k])))
                 if biggest < 1e-15:
                     break
-            roots = cluster(a, z)
+            roots = [r * 2.0 ** size for r in cluster(a, z)]
         return roots + [0j] * zeros_at_origin
 
     def derivative(p):
@@ -168,12 +181,14 @@ def build(ctx):
         1e-8 apart for a double root). Group such clusters and refine each one as a simple
         root of the (m-1)th derivative, which gives the multiple root to full accuracy."""
         out, used = [], [False] * len(z)
-        for i, zi in enumerate(z):
+        # The higher the multiplicity the wider the spread, so wide groups are tried first.
+        for i, radius in [(i, radius) for radius in (3e-2, 1e-2, 1e-3) for i in range(len(z))]:
+            zi = z[i]
             if used[i]:
                 continue
             group = [i]
-            for j in range(i + 1, len(z)):
-                if not used[j] and abs(z[j] - zi) <= 1e-3 * max(1.0, abs(zi)):
+            for j in range(len(z)):
+                if j != i and not used[j] and abs(z[j] - zi) <= radius * abs(zi):
                     group.append(j)
             if len(group) > 1:
                 m = len(group)
@@ -191,17 +206,14 @@ def build(ctx):
                         break
 
                 def small(p):
-                    size = sum(abs(c) * max(1.0, abs(r)) ** (len(p) - 1 - k) for k, c in enumerate(p))
+                    size = sum(abs(c) * abs(r) ** (len(p) - 1 - k) for k, c in enumerate(p))
                     return abs(peval(p, r)) <= 1e-12 * size
 
                 if all(small(derivs[j]) for j in range(m)):  # really a multiple root
                     for j in group:
                         used[j] = True
                     out.extend([r] * m)
-                    continue
-            used[i] = True
-            out.append(zi)
-        return out
+        return out + [zi for i, zi in enumerate(z) if not used[i]]
 
     def tidy_roots(roots):
         """Real roots as floats, complex ones as BranLang complex numbers in exact conjugate
@@ -303,21 +315,28 @@ def build(ctx):
         G1 = [X[i][n + 1] * h for i in range(n)]  # undo the time scaling of the second integral
         return Phi, G0, G1
 
-    def simulate(name, num, den, t_end, steps, inputs, x0=None):
-        """Outputs y at t = 0, h, ..., t_end for input samples `inputs` (linear between them)."""
+    def simulate(name, num, den, t_end, steps, inputs, impulse=False):
+        """Outputs y at t = 0, h, ..., t_end for input samples `inputs` (linear between them).
+        With impulse, the state starts at B, as a unit impulse at t = 0 leaves it."""
+        # Time runs in units of the system's fastest time constant: otherwise the numbers in A differ by
+        # many powers of ten for a fast system (1000^6 for six poles near 1000), and the result is noise.
+        size = root_size(den)
+        num, den = rescale(num, size, len(den) - len(num)), rescale(den, size)
+        unit = 2.0 ** size
         A, B, C, D = state_space(name, num, den)
         n = len(A)
-        h = t_end / steps
-        x = list(x0) if x0 is not None else [0.0] * n
+        h = t_end / steps * unit
+        gain = unit if impulse else 1.0  # an impulse is shorter, so higher, in the faster time
+        x = list(B) if impulse else [0.0] * n
         ys = []
         if n:
             Phi, G0, G1 = discretise(A, B, h)
         for k in range(steps + 1):
             u = inputs[k]
-            y = sum(c * xi for c, xi in zip(C, x)) + D * u
+            y = (sum(c * xi for c, xi in zip(C, x)) + D * u) * gain
             if not math.isfinite(y):
                 raise E(f"{name}(): the response grew too large to compute (it passed 1e308 near "
-                        f"t = {fmt(clean(k * h, 6))}); the system is unstable. Try a shorter time.")
+                        f"t = {fmt(clean(t_end * k / steps, 6))}); the system is unstable. Try a shorter time.")
             ys.append(clean(y))
             if k < steps and n:
                 du = (inputs[k + 1] - u) / h
@@ -486,11 +505,11 @@ def build(ctx):
         name = "control.impulse"
         check.count(E, name, args, (2, 3), "control.impulse(sys, t_end) or control.impulse(sys, t_end, steps)")
         num, den = system(name, args[0])
-        A, B, C, D = state_space(name, num, den)
+        state_space(name, num, den)  # an improper system is refused before the times are checked
         t_end, steps = time_args(name, args, 1)
         # A unit impulse sets the state to B at t = 0+; any direct feedthrough D adds a spike
         # at t = 0 that cannot be drawn, so it is left out (as most textbooks and tools do).
-        ts, ys = simulate(name, num, den, t_end, steps, [0.0] * (steps + 1), x0=B)
+        ts, ys = simulate(name, num, den, t_end, steps, [0.0] * (steps + 1), impulse=True)
         return {"t": ts, "y": ys}
 
     def _response(args):
@@ -544,9 +563,11 @@ def build(ctx):
         f = sign * final
         start = v[0]
 
+        falling = f < start  # e.g. (s + 0.5) / (s + 1) jumps to 1, then falls to 0.5
+
         def crossing(level):
             for k in range(1, len(v)):
-                if v[k] >= level:
+                if (v[k] <= level) if falling else (v[k] >= level):
                     if v[k] == v[k - 1]:
                         return t[k]
                     return t[k - 1] + (level - v[k - 1]) * (t[k] - t[k - 1]) / (v[k] - v[k - 1])
@@ -555,6 +576,8 @@ def build(ctx):
         t10 = crossing(start + 0.1 * (f - start))
         t90 = crossing(start + 0.9 * (f - start))
         rise = t90 - t10 if t10 is not None and t90 is not None else None
+        if abs(f - start) <= 1e-3 * f:
+            rise = None  # it ends where it started, so nothing rises or falls
 
         band = 0.02 * f
         last_out = None

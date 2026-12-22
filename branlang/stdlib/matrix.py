@@ -155,6 +155,9 @@ def build(ctx):
         n = len(m)
         if all(isinstance(v, int) for row in m for v in row):
             return bareiss_det(m)
+        if n <= 12 and all(check.is_real(v) and abs(v) < 2 ** 53 and v == int(v) for row in m for v in row):
+            # Whole numbers written as floats: exact too, so a singular matrix gives 0, not 6.7e-16.
+            return clean(float(bareiss_det([[int(v) for v in row] for row in m])))
         sign, result = 1, 1
         for col in range(n):
             pivot = max(range(col, n), key=lambda r: abs(m[r][col]))
@@ -224,7 +227,7 @@ def build(ctx):
         full = "matrix.norm"
         check.count(E, full, args, 1, "one vector")
         v = as_vector(full, args[0])
-        return clean(math.sqrt(math.fsum(abs(x) ** 2 for x in v)))
+        return clean(math.hypot(*(abs(x) for x in v)))
 
     def _shape(args):
         full = "matrix.shape"

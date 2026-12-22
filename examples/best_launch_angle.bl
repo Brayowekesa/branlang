@@ -1,0 +1,74 @@
+// Best launch angle with air drag
+// 45 degrees throws a ball farthest only without air. Tries many angles for a real baseball to find the best one.
+import "math"
+import "solve"
+import "plot"
+
+// The ball and the air
+mem g = 9.81            // gravity (m/s^2)
+mem speed = 40          // launch speed (m/s), a hard throw
+mem mass = 0.145        // baseball (kg)
+mem diameter = 0.074    // (m)
+mem air = 1.225         // density of air (kg/m^3)
+mem Cd = 0.35           // drag coefficient: how much this shape catches the air
+
+// Drag force = air Cd A v^2 / 2, so it slows the ball by k v^2 (m/s^2), with k = air Cd A / (2 mass)
+mem A = math.pi * diameter ** 2 / 4
+mem k = air * Cd * A / (2 * mass)
+
+// At its terminal speed a falling ball stops speeding up: drag equals weight, so v = sqrt(g / k)
+mem terminal = math.sqrt(g / k)
+show("Drag k = {round(k, 5)} per metre, terminal speed {round(terminal, 1)} m/s")
+
+// The state is [x, y, vx, vy]. Drag pulls straight back along the path.
+fn flight(t, s):
+  mem v = math.hypot(s[2], s[3])
+  return [s[2], s[3], -k * v * s[2], -g - k * v * s[3]]
+
+// Without drag there are formulas: time in the air = 2 v sin(a) / g, range = v^2 sin(2a) / g
+fn air_time(angle):
+  return 2 * speed * math.sin(math.radians(angle)) / g
+fn range_no_air(angle):
+  return speed ** 2 * math.sin(math.radians(2 * angle)) / g
+
+// With drag we simulate. The ball lands sooner than without drag, so air_time is long enough.
+fn range_with_air(angle):
+  mem a = math.radians(angle)
+  mem sim = solve.simulate(flight, [0, 0, speed * math.cos(a), speed * math.sin(a)], 0, air_time(angle), 100)
+  // Find the step that crosses the ground (y = 0) and the point between the two samples
+  for i from 1 to 100:
+    mem before = sim.y[i - 1]
+    mem after = sim.y[i]
+    when after[1] < 0:
+      mem part = before[1] / (before[1] - after[1])
+      return before[0] + part * (after[0] - before[0])
+  return sim.y[100][0]
+
+// Check the simulation with a formula: thrown straight up, the ball reaches ln(1 + k v^2 / g) / (2 k)
+mem up = solve.simulate(flight, [0, 0, 0, speed], 0, 4, 400)
+show("Straight up: {round(max(map(up.y, fn(s) => s[1])), 2)} m simulated, {round(math.log(1 + k * speed ** 2 / g) / (2 * k), 2)} m by formula")
+
+// Try every angle from 15 to 75 degrees
+mem angles = range(15, 76)
+mem with_air = map(angles, range_with_air)
+mem no_air = map(angles, range_no_air)
+
+// The angle that gives the longest range
+fn best(ranges):
+  mem top = 0
+  for i in range(len(ranges)):
+    when ranges[i] > ranges[top]:
+      top = i
+  return top
+mem b = best(with_air)
+show("No air:    best angle 45 degrees, {round(range_no_air(45), 1)} m")
+show("With air:  best angle about {angles[b]} degrees, {round(with_air[b], 1)} m")
+show("At 45 degrees air drag takes away {round(100 * (1 - range_with_air(45) / range_no_air(45)), 1)}% of the range")
+
+plot.line(angles, no_air, "no air")
+plot.line(angles, with_air, "with air drag")
+plot.points([45, angles[b]], [range_no_air(45), with_air[b]], "best angle")
+plot.name("How far a 40 m/s throw goes")
+plot.xlabel("launch angle (degrees)")
+plot.ylabel("distance (m)")
+plot.show()

@@ -122,7 +122,7 @@ def build(ctx):
             if key not in DEFAULTS:
                 raise ctx.Error(f"serial.connect(): unknown option '{key}'. Options are: "
                                 + ", ".join(DEFAULTS) + ".")
-            if key == "baud" and not (is_number(value) and value == int(value) and value > 0):
+            if key == "baud" and not (is_number(value) and math.isfinite(value) and value == int(value) and value > 0):
                 raise ctx.Error("serial.connect(): baud must be a whole number above 0, like 9600.")
             if key == "timeout" and not (is_number(value) and math.isfinite(value) and value > 0):
                 raise ctx.Error("serial.connect(): timeout must be a number of seconds above 0, like 1.")

@@ -8,19 +8,25 @@
 #   - loading: aliases, ctx.extension_dir / ctx.safe_mode, relative imports inside an extension,
 #     the old module names (import stdlib, from common import ...) for extensions written for v0.6.0 and earlier,
 #     two extensions with same-named helper files, fixed text when extension.py fails, a missing
-#     Python package, an unknown import
+#     Python package, an unknown import, fixed text when a member fails while the program runs,
+#     several threads importing the same extension at once, extensions that call BranLang functions from their
+#     own threads (results, errors, two programs at once, Stop)
 #   - safe mode: capabilities are blocked (in this process and in the sandbox worker process),
 #     BRANLANG_ALLOW_CAPABILITIES allows them, and user-folder extensions are never loaded
 #   - .bl libraries in $BRANLANG_HOME/libs
 #   - branpkg: install (folder, .bl, --force, refusals), list, info, remove, new, test
 # Everything uses a temporary BRANLANG_HOME, never the real ~/.branlang.
+import builtins
 import contextlib
 import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,6 +40,7 @@ os.chdir(TMP)
 
 from branlang import branpkg  # noqa: E402
 from branlang import extensions  # noqa: E402
+from branlang import liverun  # noqa: E402
 from branlang import sandbox  # noqa: E402
 from branlang import stdlib  # noqa: E402
 from branlang import run  # noqa: E402
@@ -46,6 +53,31 @@ CAPABILITY_EXT = extensions.BUNDLED_DIR / "zz_capability_check"
 
 failures = []
 CHECKS_RUN = [0]
+
+# An extension that calls BranLang functions from threads of its own.
+WORKERS_CODE = """import threading
+from concurrent.futures import ThreadPoolExecutor
+
+def build(ctx):
+    def pool(size):
+        return ThreadPoolExecutor(size, thread_name_prefix="branlang-workers")
+    def map_(args):
+        with pool(4) as threads:
+            return list(threads.map(lambda x: ctx.call(args[0], [x]), args[1]))
+    def in_thread(function):
+        with pool(1) as threads:
+            return threads.submit(function).result()
+    jobs = []
+    def start(args):
+        def work():
+            for x in args[1]: ctx.call(args[0], [x])
+        jobs.append(threading.Thread(target=work, daemon=True))
+        jobs[-1].start()
+        return len(jobs) - 1
+    return {"map": map_, "start": start, "wait": lambda args: jobs[args[0]].join(30),
+            "text": lambda args: in_thread(lambda: str(args[0])),
+            "sum": lambda args: in_thread(lambda: args[0] + args[1])}
+"""
 
 
 def check(name, condition, detail=""):
@@ -314,10 +346,206 @@ def main():
     same_on_both("a syntax error in extension.py", 'import "syntaxbad"', "",
                  "BranLang Error (line 1): The 'syntaxbad' extension failed to load: its extension.py raised a Python "
                  "SyntaxError. Check the extension with: python branpkg.py test syntaxbad")
+    make_extension(user_dir / "exits", None, "raise SystemExit(3)\n")
+    same_on_both("sys.exit() in extension.py", 'import "exits"', "",
+                 "BranLang Error (line 1): The 'exits' extension failed to load: its extension.py raised a Python "
+                 "SystemExit. Check the extension with: python branpkg.py test exits")
     make_extension(user_dir / "nobuild", None, "x = 1\n")
     same_on_both("no build()", 'import "nobuild"', "",
                  "BranLang Error (line 1): The 'nobuild' extension failed to load: its extension.py has no build(ctx) "
                  "function.")
+    # Problems while a member runs, too: fixed text, a line number, catchable, on both engines.
+    make_extension(user_dir / "runfails", {"name": "runfails", "version": "1.0", "aliases": {"load": "need"}},
+                   "def need(args):\n    import branlang_no_such_package\n"
+                   "def key(args):\n    return {}['missing']\n"
+                   "def build(ctx):\n"
+                   "    def own(args):\n        raise ctx.Error('Pick a port first.')\n"
+                   "    return {'need': need, 'key': key, 'own': own, 'each': lambda a: ctx.call(a[0], [1]),\n"
+                   "            'text': lambda a: 'a' + 1, 'deep': deep, 'memory': memory, 'leave': leave}\n"
+                   "def deep(args):\n    return deep(args)\n"
+                   "def memory(args):\n    raise MemoryError\n"
+                   "def leave(args):\n    raise SystemExit(3)\n")
+    failed = ("{0}() failed: the code of the 'runfails' extension raised a Python {1}. "
+              "Check the extension with: python branpkg.py test runfails")
+    # (An alias is the same function as its member, so its message has the member's name.)
+    for member, original, error in (("need", "need", "ModuleNotFoundError"), ("load", "need", "ModuleNotFoundError"),
+                                    ("key", "key", "KeyError"), ("leave", "leave", "SystemExit")):
+        text = failed.format(f"runfails.{original}", error)
+        same_on_both(f"runfails.{member}() raising a Python error", f'import "runfails"\nrunfails.{member}()', "",
+                     f"BranLang Error (line 2): {text}")
+        same_on_both(f"runfails.{member}() can be caught",
+                     f'import "runfails"\ntry:\n    runfails.{member}()\ncatch e:\n    show(e)', f"{text}\n")
+    same_on_both("ctx.Error from a member is kept", 'import "runfails"\nrunfails.own()', "",
+                 "BranLang Error (line 2): Pick a port first.")
+    same_on_both("a thrown value passes through a member unchanged",
+                 'import "runfails"\nfn boom(x):\n    throw [x, 2]\n'
+                 'try:\n    runfails.each(boom)\ncatch e:\n    show(e[1])', "2\n")
+    same_on_both("a Python TypeError in a member still reads as before", 'import "runfails"\nrunfails.text()', "",
+                 'BranLang Error (line 2): Can only concatenate string (not "int") to string')
+
+    same_on_both("a member that recurses without end", 'import "runfails"\nrunfails.deep()', "",
+                 "BranLang Error (line 2): Maximum recursion depth exceeded.")
+    memory_program = TMP / "work" / "memory.bl"
+    memory_program.parent.mkdir(parents=True, exist_ok=True)
+    memory_program.write_text('import "runfails"\nrunfails.memory()\n', encoding="utf-8")
+    for engine in ENGINES:
+        done = subprocess.run([sys.executable, str(ROOT / "branlang.py"), f"--{engine}", str(memory_program)],
+                              input="", capture_output=True, text=True, encoding="utf-8")
+        check(f"{engine} out of memory in the CLI", done.returncode == 1
+              and done.stderr == "BranLang Error: The program used too much memory and was stopped.\n", done.stderr)
+
+    last = list(liverun.stream_in_process('import "runfails"\nrunfails.memory()', ""))[-1]
+    check("out of memory in the web IDE's full mode", last["result"]["error"]
+          == "BranLang Error: The program used too much memory and was stopped.", repr(last))
+
+    # Programs in several threads (the web IDE's full mode) importing one extension at the same moment:
+    # each must wait for a slow extension.py to finish, never see it half loaded, and it runs only once.
+    make_extension(user_dir / "slowload", None,
+                   "import builtins, time\n"
+                   "builtins.branlang_slowload_runs = getattr(builtins, 'branlang_slowload_runs', 0) + 1\n"
+                   "time.sleep(0.3)\n" + SIMPLE_CODE)
+    start, results = threading.Barrier(8), []
+
+    def load_slowly():
+        start.wait()
+        try:
+            members = extensions.load_extension("slowload", BranError, lambda f, a: f(a), callable)
+            results.append(members["double"]([21]))
+        except BranError as e:
+            results.append(str(e))
+    threads = [threading.Thread(target=load_slowly) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(30)
+    check("one extension imported by 8 threads at once", results == [42] * 8, repr(results))
+    check("extension.py runs once", builtins.__dict__.pop("branlang_slowload_runs", None) == 1, "")
+
+    # An extension that is stuck while loading holds up neither other extensions nor Stop.
+    make_extension(user_dir / "stuck", None,
+                   "import builtins\nbuiltins.branlang_stuck_started.set()\nbuiltins.branlang_stuck_go.wait(30)\n"
+                   + SIMPLE_CODE)
+    builtins.branlang_stuck_started, builtins.branlang_stuck_go = threading.Event(), threading.Event()
+    load = lambda name: extensions.load_extension(name, BranError, lambda f, a: f(a), callable)
+    stuck = threading.Thread(target=load, args=("stuck",), daemon=True)
+    stuck.start()
+    builtins.branlang_stuck_started.wait(10)
+    others = []
+    other = threading.Thread(target=lambda: others.append(sorted(load("sensor"))[:1]), daemon=True)
+    other.start()
+    other.join(10)
+    check("a stuck extension does not hold up another one", len(others) == 1, "still waiting after 10 s")
+    stop = threading.Event()
+    stop.set()
+    stopped = []
+
+    def wait_and_stop():
+        with stdlib.capture_live(lambda event: None, stop):
+            try:
+                load("stuck")
+            except BranError as e:
+                stopped.append((type(e).__name__, str(e)))
+    waiter = threading.Thread(target=wait_and_stop, daemon=True)
+    waiter.start()
+    waiter.join(10)
+    check("Stop ends the wait for a stuck extension", stopped == [("LimitError", stdlib.STOPPED_MESSAGE)], repr(stopped))
+    builtins.branlang_stuck_go.set()
+    stuck.join(10)
+    del builtins.branlang_stuck_started, builtins.branlang_stuck_go
+
+    # ctx.call from threads the extension starts itself, also while the program runs in its own thread.
+    make_extension(user_dir / "workers", None, WORKERS_CODE)
+    prefix = 'import "workers"\n'
+    same_on_both("ctx.call from another thread", prefix + "show(workers.map(fn(x) => x * 2, [21]))", "[42]\n")
+    same_on_both("ctx.call from another thread: local variables, functions, map, recursion",
+                 prefix + "fn fact(n):\n    when n < 2:\n        return 1\n    return n * fact(n - 1)\n"
+                 "fn run(k):\n    mem seen = []\n    mem last = 0\n"
+                 "    fn one(x):\n        last = k\n        push(seen, x)\n"
+                 "        return reduce(map([1, 2, 3], fn(y) => x * y + k), fn(a, b) => a + b, 0) + fact(5)\n"
+                 "    mem got = workers.map(one, range(200))\n    show(len(seen), last)\n    return got\n"
+                 "mem got = run(7)\nshow(got[0], got[1], got[199], len(got))\n"
+                 "show(workers.map(len, [[1, 2], \"abc\"]), workers.map(fn(f) => f([3, 1]), [sort, max]))",
+                 "200 7\n141 147 1335 200\n[2, 3] [[1, 3], 3]\n")
+    limits_file = (ROOT / "tests/modules/scope_limits.bl").as_posix()
+    same_on_both("ctx.call from another thread: variables declared later, and by an import in the function",
+                 prefix + "fn run():\n    fn one(x):\n        later += 1\n        level += LIMIT\n        return later + level + x\n"
+                 f'    mem later = 100\n    import "{limits_file}"\n'
+                 "    show(workers.map(one, [0])[0], later, level)\n"
+                 "    fn fix(x):\n        LIMIT = x\n    try:\n        workers.map(fix, [1])\n    catch e:\n        show(e)\nrun()",
+                 "112 101 11\nCannot assign to constant 'LIMIT'.\n")
+    same_on_both("an error in ctx.call from another thread",
+                 prefix + "try:\n    workers.map(fn(x) => 1 / x, [1, 0])\ncatch e:\n    show(e)\n"
+                 "fn bad(x):\n    return x.nope()\nshow(1)\nworkers.map(bad, [\"a\"])",
+                 "Division by zero.\n1\n", "BranLang Error (line 7): String has no method named 'nope'.")
+    same_on_both("functions and threads that call each other without end",
+                 prefix + "fn again(x):\n    return workers.map(again, [x])\ntry:\n    again(1)\ncatch e:\n    show(e)",
+                 "Maximum recursion depth exceeded.\n")
+    same_on_both("a thread calls while the program runs",
+                 prefix + "mem total = 0\nfn add(x):\n    mem y = x\n    for i from 1 to 20:\n        y += 1\n"
+                 "    total += y - 20\nmem job = workers.start(add, range(300))\nmem own = 0\n"
+                 "for i from 1 to 3000:\n    own += reduce([i, 1], fn(a, b) => a * b, 1)\n"
+                 "workers.wait(job)\nshow(own, total)", "4501500 44850\n")
+    out, err = run_cli_like(
+        prefix + "class P:\n    fn init(x):\n        self.x = x\n    fn __add__(o):\n        return new P(self.x + o.x)\n"
+        '    fn __str__():\n        return "P{self.x}"\n    fn get(y):\n        return self.x + y\n'
+        "mem p = new P(1)\nshow(workers.map(fn(x) => p + new P(x), [1, 2]), workers.map(p.get, [5]), workers.map(P, [9]))\n"
+        "show(workers.text(p), workers.sum(p, p))", "vm")
+    check("[vm] classes in another thread", (out, err) == ("[P2, P3] [6] [P9]\nP1 P2\n", None), f"{out!r} {err!r}")
+
+    # Two programs at once in the web IDE's full mode, each calling its functions from threads.
+    for engine in ENGINES:
+        program = (prefix + "mem total = 0\nfor i from 1 to 40:\n    mem part = workers.map(fn(x) => map([x], fn(y) => y * K)[0], "
+                   "range(8))\n    total += reduce(part, fn(a, b) => a + b, 0)\nshow(total)\n")
+        results = {}
+
+        def run_live(k):
+            results[k] = list(liverun.stream_in_process(program.replace("K", str(k)), "", engine))[-1]["result"]
+        threads = [threading.Thread(target=run_live, args=(k,)) for k in (1, 2, 3)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+        got = {k: (r["output"], r["error"]) for k, r in results.items()}
+        check(f"[{engine}] programs at once with threads", got == {k: (f"{1120 * k}\n", None) for k in (1, 2, 3)}, repr(got))
+
+        # Stop also ends a function that runs in the extension's thread, and try/catch does not catch it.
+        stream = liverun.stream_in_process(
+            prefix + "fn forever(x):\n    loop (true):\n        x += 1\nshow(1)\n"
+            "try:\n    workers.map(forever, [1, 2])\ncatch e:\n    show(e)\n", "", engine)
+        while next(stream)["kind"] != "output":
+            pass
+        stream.close()
+        deadline, alive = time.monotonic() + 10, ["?"]
+        while alive and time.monotonic() < deadline:
+            time.sleep(0.02)
+            alive = [t.name for t in threading.enumerate() if t.name.startswith("branlang-")]
+        check(f"[{engine}] Stop ends functions in the extension's threads", not alive, repr(alive))
+
+        # The safe-mode time limit counts there too. (Safe mode never loads user extensions, so for this
+        # run the user folder counts as the folder of bundled ones.)
+        bundled, extensions.BUNDLED_DIR = extensions.BUNDLED_DIR, user_dir
+        try:
+            result = sandbox.run_safely(prefix + "fn forever(x):\n    loop (true):\n        x += 1\n"
+                                        "try:\n    workers.map(forever, [1, 2])\ncatch e:\n    show(e)",
+                                        engine=engine, time_limit=0.5)
+            secret = (Path(user_dir) / "secret.txt").as_posix()
+            files = sandbox.run_safely(prefix + f'fn use(x):\n    try:\n        write_file("{secret}", "x")\n'
+                                       '    catch e:\n        return e\n    return "written"\n'
+                                       "show(workers.map(use, [1])[0])", engine=engine)
+        finally:
+            extensions.BUNDLED_DIR = bundled
+        check(f"[{engine}] files stay blocked in the extension's threads (safe mode)",
+              files["output"].startswith("write_file() is turned off in the web playground (safe mode).")
+              and not os.path.exists(secret), repr(files))
+        check(f"[{engine}] the time limit in the extension's threads",
+              result["error"] == "BranLang Error: The program took longer than 0.5 seconds and was stopped.", repr(result))
+
+    make_extension(user_dir / "reader", None,
+                   "def build(ctx):\n    return {'read': lambda args: open(args[0], encoding='utf-8').read()}\n")
+    (TMP / "latin.txt").write_bytes(b"caf\xe9")
+    same_on_both("reading text that is not UTF-8", 'import "reader"\nreader.read("latin.txt")', "",
+                 "BranLang Error (line 2): This text can't be read, because it is not UTF-8 text.")
+
     make_extension(user_dir / "ctxerror", None, "def build(ctx):\n    raise ctx.Error('The device is not ready.')\n")
     same_on_both("ctx.Error from build() is kept and catchable",
                  'try:\n    import "ctxerror"\ncatch e:\n    show(e)', "The device is not ready.\n")

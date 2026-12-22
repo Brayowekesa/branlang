@@ -89,7 +89,10 @@ def sparkline(values, width=None):
     if not values:
         return ""
     lo, hi = min(values), max(values)
-    if hi - lo < 1e-12 * max(1.0, abs(hi)):
+    if math.isinf(hi - lo):  # more than the largest number apart
+        values = [v / 4 for v in values]
+        lo, hi = lo / 4, hi / 4
+    if hi - lo <= max(1e-12 * max(abs(lo), abs(hi)), 1e-15):  # equal, up to rounding errors
         return BLOCKS[3] * len(values)
     return "".join(BLOCKS[min(7, max(0, int(round((v - lo) / (hi - lo) * 7))))] for v in values)
 
@@ -349,7 +352,7 @@ def build(ctx):
             duration = options["duration"]
             if not is_number(duration) or not math.isfinite(duration) or duration <= 0:
                 raise Error("monitor.watch(): the duration (seconds) must be a number above 0.")
-            n = max(1, int(round(duration * rate)))
+            n = max(1, int(round(min(duration * rate, MAX_SAMPLES + 1))))
         else:
             raise Error("monitor.watch(): say how long to watch: {\"rate\": 10, \"duration\": 2} or {\"samples\": 20}.")
         if n > MAX_SAMPLES:

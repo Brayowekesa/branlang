@@ -2,7 +2,7 @@
 
 ![The BranLang IDE: lab data fitted with a straight line and charted](https://raw.githubusercontent.com/Brayowekesa/branlang/master/docs/images/ide-light.png)
 
-**Version 0.6.0** (see [CHANGELOG.md](https://github.com/Brayowekesa/branlang/blob/master/CHANGELOG.md)).
+**Version 0.7.0** (see [CHANGELOG.md](https://github.com/Brayowekesa/branlang/blob/master/CHANGELOG.md)).
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
@@ -64,7 +64,10 @@ vibecheck(speed < 200, "way too fast fr")    // throws the message if the check 
 yeet "something broke"                        // yeet = throw
 ```
 
-**3. Stuck?** The [language reference](https://github.com/Brayowekesa/branlang/blob/master/docs/LANGUAGE.md) describes every statement, operator and built-in,
+**3. New to programming?** The [tutorial](https://github.com/Brayowekesa/branlang/blob/master/docs/TUTORIAL.md) goes from "hello" to a small engineering project
+in 11 short lessons, with exercises and answers.
+
+**4. Stuck?** The [language reference](https://github.com/Brayowekesa/branlang/blob/master/docs/LANGUAGE.md) describes every statement, operator and built-in,
 with an example for each. In the IDE, open **📖 Cheat sheet**. It lists every function in plain English, has a
 search box, and clicking a function puts it into your code.
 
@@ -232,6 +235,11 @@ All in the `examples/` folder, all in the IDE's Examples menu, and all runnable 
 | `damped_spring.bl` | A mass on a spring settling down for three amounts of damping |
 | `lab_data.bl` | Measured points, `stats.best_fit`, a chart of the points with the fitted line, and a bar chart of the gaps |
 | `genz_mode.bl` | The Gen Z layer: `vibe`, `vibecheck`, `yeet` with `try`/`catch`, `genz.rate` and `genz.hype` |
+| `beam_bending.bl` | A wooden floor beam: bending moment, stress and sag from the textbook formulas, checked by simulation, for three beam depths |
+| `best_launch_angle.bl` | A baseball with real air drag: tries many launch angles and finds the best one is no longer 45 degrees |
+| `unit_converter.bl` | An American data sheet in metric units with `eng.convert`, extra units of your own, and where Celsius equals Fahrenheit |
+| `wall_heat_loss.bl` | Heat loss through brick, insulation and plasterboard, with the temperature inside the wall |
+| `oven_pid.bl` | Tuning a PID controller for an oven with the `control` extension: Ziegler-Nichols first, then by hand |
 
 To add your own, drop a `.bl` file in `examples/`. Its first comment line is the title shown in the menu and
 the second is the short description. The test suite runs every example, so a broken one is caught.
@@ -289,10 +297,10 @@ numbers, strings with their `{...}` expressions, built-in functions and modules)
 auto-closing brackets, indentation after a line ending in `:`, and plain-English snippets (`fn`, `when`,
 `for`, `forin`, `loop`, `try`, `class`, `plot`, ...), and it makes VS Code indent `.bl` files with spaces (BranLang
 does not accept tabs). It has no build step and no dependencies. Install it from a `.vsix` file
-(`code --install-extension branlang-0.6.0.vsix`), or copy the folder and reload VS Code:
+(`code --install-extension branlang-0.7.0.vsix`), or copy the folder and reload VS Code:
 
 ```bash
-cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.6.0
+cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.7.0
 ```
 
 Both ways are described in [editors/vscode/README.md](https://github.com/Brayowekesa/branlang/blob/master/editors/vscode/README.md). The grammar's keyword, built-in and module lists are
@@ -662,7 +670,8 @@ The suite also runs `tests/check_reference.py`, which fails if a built-in or mod
 its plain-English names) is missing from the cheat sheet in `branlang/stdlib/reference.py`, or if a module member
 is never used in any `tests/*.bl` file.
 It also checks that `docs/LANGUAGE.md` is up to date with its generator (`tests/check_language_doc.py`) and
-runs every example in it on both engines (`tests/check_language_examples.py`).
+runs every example in it and in `docs/TUTORIAL.md` on both engines (`tests/check_language_examples.py`). In the
+tutorial, every example must print exactly the output shown, and its charts must be the ones the examples draw.
 It also runs every program in `examples/` (in a temporary folder, so their charts don't litter the repo)
 and fails if any of them stops with an error.
 Bundled extensions are tested the same way: every `extensions/<name>/tests/*.bl` on both engines, and every
@@ -681,6 +690,7 @@ The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](h
 
 ## Project direction and contributing
 
+- [docs/TUTORIAL.md](https://github.com/Brayowekesa/branlang/blob/master/docs/TUTORIAL.md): the tutorial for complete beginners, 11 lessons with exercises.
 - [docs/LANGUAGE.md](https://github.com/Brayowekesa/branlang/blob/master/docs/LANGUAGE.md): the language reference. Every statement, operator and built-in, with a
   working example for each. It is generated by `python tools/gen_language_doc.py` from `docs/language_template.md`
   (the hand-written part) and `branlang/stdlib/reference.py` (the built-ins); edit those, not LANGUAGE.md.

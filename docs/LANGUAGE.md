@@ -204,7 +204,9 @@ show(7 / 2, 6 / 2, 7 % 3, 2 ** 10)
 3.5 3.0 1 1024
 ```
 
-`/` always gives a decimal number (`6 / 2` is `3.0`). Use `int(x)` or `round(x)` to get a whole number.
+`/` always gives a decimal number (`6 / 2` is `3.0`). `int(x)` gives a whole number by
+dropping the decimals. `round(x)` keeps a decimal number decimal (`round(2.7)` is `3.0`), so write
+`int(round(x))` for the nearest whole number.
 Dividing by zero is an error.
 
 ### Truth values
@@ -1294,7 +1296,7 @@ Always available; no import needed.
 | `int(x)` | Turn a number or text into a whole number. |  |
 | `float(x)` | Turn a number or text into a decimal number. |  |
 | `type(x)` | The kind of value: "int", "string", "array", ... |  |
-| `round(x, digits)` | Round a number (digits is optional). |  |
+| `round(x, digits)` | Round to a number of decimals (0 if left out). A decimal number stays one: round(2.7) is 3.0; use int(round(x)) for a whole number. |  |
 | `abs(x)` | Size of a number without its sign (magnitude for complex). |  |
 | `sqrt(x)` | Square root. |  |
 | `pow(x, y)` | x to the power y (same as x ** y). |  |

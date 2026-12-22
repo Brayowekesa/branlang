@@ -16,6 +16,7 @@
 import importlib
 import os
 import threading
+from contextlib import contextmanager
 
 MODULE_NAMES = ("math", "solve", "stats", "matrix", "plot", "genz", "eng")  # each needs stdlib/<name>.py
 
@@ -109,6 +110,18 @@ def import_file_path(filename, Error):
     if path is None:
         raise Error(module_not_found_message(filename))
     return path
+
+
+def read_import_file(filename, Error):
+    """The source text of the BranLang file that `import "filename"` runs."""
+    path = import_file_path(filename, Error)
+    try:
+        with open(path, 'r', encoding='utf-8-sig') as f: return f.read()  # -sig: Notepad may add a BOM
+    except FileNotFoundError:
+        raise Error(f"Module not found: '{filename}'") from None
+    except (OSError, ValueError) as e:
+        from ..natives import file_problem
+        raise Error(f"Cannot import '{filename}': {file_problem(e, path)}") from None
 
 
 def load(name, Error, call, is_callable):
@@ -358,6 +371,18 @@ def sleep_until(target):
             time.sleep(max(0.0, run_limits.deadline - now))
             raise LimitError(time_limit_message(run_limits.time_limit))
         time.sleep(min(0.1, target - now))
+
+
+@contextmanager
+def in_safe_mode_of(run_limits):
+    """For a thread that an extension started: BranLang code it calls gets the safe mode of the program it
+    belongs to (run_limits: that run's limits(), None outside safe mode), so files stay blocked there too."""
+    before = getattr(_local, 'limits', None)
+    _local.limits = run_limits
+    try:
+        yield
+    finally:
+        _local.limits = before
 
 
 def run_ticker():

@@ -66,7 +66,8 @@ def signal_value(s, t):
     if kind == "sine" or kind == "temperature":
         v = off + a * math.sin(2 * math.pi * f * t)
     elif kind == "square":
-        phase = (f * t) % 1.0
+        # record() rounds its times to 1 ns, so 1/3 s arrives as 0.333333333, just before the edge.
+        phase = (f * t + min(f * 1e-9, 1e-3)) % 1.0
         v = off + (a if phase < 0.5 else -a)
     elif kind == "ramp":
         v = off + a * t
@@ -77,7 +78,9 @@ def signal_value(s, t):
     if s["noise"]:
         v += s["noise"] * gauss(s["seed"] + 1, t)
     # Always a float, rounded to 12 digits so sin(2 pi) shows as 0.0, not -2.4e-16 (and never -0.0).
-    return round(v, 12) + 0.0
+    # A signal much smaller than 1 (microvolts, say) keeps 12 digits of its own size.
+    size = max(abs(a), abs(off), abs(s["noise"]))
+    return round(v, 11 - math.floor(math.log10(size)) if 0 < size < 1 else 12) + 0.0
 
 
 def build(ctx):
@@ -189,6 +192,8 @@ def build(ctx):
             raise Error("daq.value(): the source must be a signal from daq.signal(...) or a function of t.")
         if not is_number(t):
             raise Error("daq.value(): the time t must be a number.")
+        if not math.isfinite(t) or abs(t) > 1e300:
+            raise Error("daq.value(): the time t must be a finite number of seconds.")
         return sample("value", source, t, None)
 
     # ---- recording -------------------------------------------------------------------------
@@ -227,7 +232,7 @@ def build(ctx):
             duration = options["duration"]
             if not is_number(duration) or not math.isfinite(duration) or duration <= 0:
                 raise Error("daq.record(): the duration (seconds) must be a number above 0.")
-            n = max(1, int(round(duration * rate)))
+            n = max(1, int(round(min(duration * rate, MAX_SAMPLES + 1))))
         else:
             raise Error("daq.record(): say how long to record: {\"rate\": 10, \"duration\": 2} "
                         "or {\"samples\": 20}.")
@@ -270,7 +275,9 @@ def build(ctx):
         if not xs:
             raise Error("daq.summary(): there are no values to summarise.")
         mean = math.fsum(xs) / len(xs)
-        std = math.sqrt(math.fsum((x - mean) ** 2 for x in xs) / len(xs))
+        shifted = [x - xs[0] for x in xs]  # so equal values have a std of exactly 0
+        middle = math.fsum(shifted) / len(xs)
+        std = math.sqrt(math.fsum((x - middle) ** 2 for x in shifted) / len(xs))
         return {"count": len(xs), "min": min(xs), "max": max(xs), "mean": mean, "std": std}
 
     def moving_average(xs, window):

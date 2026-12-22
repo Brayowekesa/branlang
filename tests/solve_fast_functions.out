@@ -1,0 +1,15 @@
+-4000000.0
+1000.0
+15.8113883
+6283.185307
+562.379
+-1000000.0
+3.14159265359
+0.0
+3.6
+0.00177245385091
+solve.integrate(): could not find the area under f accurately. f may grow without limit between the limits (like 1/x at 0), or change too often there. If it only changes often, split the range into shorter ones and add the areas.
+solve.integrate(): could not find the area under f accurately. f may grow without limit between the limits (like 1/x at 0), or change too often there. If it only changes often, split the range into shorter ones and add the areas.
+solve.integrate(): could not find the area under f accurately. f may grow without limit between the limits (like 1/x at 0), or change too often there. If it only changes often, split the range into shorter ones and add the areas.
+math.log(): the logarithm is only defined for positive numbers, but got -0.001.
+solve.diff(): x must be a finite number, but it is inf.

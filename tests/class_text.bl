@@ -1,0 +1,14 @@
+// vm-only: classes
+// Values from special methods are written the BranLang way (true, null), not Python's (True, None).
+class Odd:
+    fn init(text):
+        self.text = text
+    fn __str__():
+        return self.text
+    fn __len__():
+        return self.text
+show(new Odd(null), new Odd(true), [new Odd([1, "a", null])])
+try:
+    len(new Odd(null))
+catch e:
+    show(e)

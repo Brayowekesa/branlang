@@ -1,0 +1,25 @@
+// daq: signals much smaller than 1, square waves sampled on their edges, equal values, huge numbers.
+import "daq"
+import "math"
+
+// A signal of a nanovolt keeps its digits (sin(1) = 0.841470984808), and one of 1e-15 is not 0.
+show(daq.value(daq.signal("sine", {"amplitude": 1e-9, "frequency": 1 / (2 * math.pi)}), 1))
+show(daq.value(daq.signal("step", {"amplitude": 1e-15, "delay": 0}), 1))
+show(daq.value(daq.signal("sine", {"amplitude": 1e-9}), 1))
+
+// A half-volt wave is 0 at the end of every period, not 0.0000000000001.
+mem half = daq.signal("sine", {"amplitude": 0.5})
+show(map([1, 7, 100, 1000], fn(t) => daq.value(half, t)))
+
+// 3 Hz sampled 30 times a second: 5 samples high, 5 low, every time.
+mem square = daq.record(daq.signal("square", {"frequency": 3}), {"rate": 30, "samples": 40})
+show(map(daq.channel(square, "value"), fn(v) => (v + 1) / 2))
+
+show(daq.summary([0.1, 0.1, 0.1]).std, daq.summary([1, 2, 3, 4]))
+
+mem noise = daq.signal("noise")
+for f in [fn() => daq.value(noise, math.inf), fn() => daq.record(noise, {"rate": 1e200, "duration": 1e200})]:
+    try:
+        f()
+    catch e:
+        show(e)

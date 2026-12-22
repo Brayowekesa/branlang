@@ -1,0 +1,2 @@
+null true [[1, "a", null]]
+__len__ of class 'Odd' must return a non-negative int, but returned null 'null'.

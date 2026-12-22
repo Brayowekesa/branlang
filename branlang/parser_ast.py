@@ -1,6 +1,7 @@
 # parser_ast.py
-from .lexer import Lexer, TokenType, Token
-from .common import ParserError, BranError, note_location, FOREIGN_KEYWORD_HINTS, foreign_keyword_message
+from .lexer import Lexer, TokenType, Token, KEYWORDS
+from .common import (ParserError, BranError, note_location, quote_text, FOREIGN_KEYWORD_HINTS, LOGIC_WORD_HINTS,
+                     foreign_keyword_message)
 
 class AST: pass
 class BinOp(AST):
@@ -88,14 +89,49 @@ COMPOUND_OPS = {
     TokenType.MOD_ASSIGN: TokenType.MOD, TokenType.POW_ASSIGN: TokenType.POW,
 }
 
+# ---- token names in error messages ----
+_KEYWORD_WORDS = {}  # token type -> the word people type (the first spelling: throw, not yeet)
+for _word, _type in KEYWORDS.items(): _KEYWORD_WORDS.setdefault(_type, _word)
+_TYPE_WORDS = {
+    TokenType.ID: "a name", TokenType.NUMBER: "a number", TokenType.STRING: "text in double quotes",
+    TokenType.TEMPLATE: "text in double quotes", TokenType.NEWLINE: "the end of the line",
+    TokenType.INDENT: "an indented block", TokenType.DEDENT: "the end of the block",
+    TokenType.EOF: "the end of the program",
+}
+_LINE_STARTS = (TokenType.NEWLINE, TokenType.INDENT, TokenType.DEDENT)
+
+
+def token_type_text(token_type):
+    """What an error message calls a kind of token: "')'", "a name", "the end of the line"."""
+    if token_type in _TYPE_WORDS: return _TYPE_WORDS[token_type]
+    return f"'{_KEYWORD_WORDS.get(token_type, token_type.value)}'"
+
+
+def token_text(token):
+    """What an error message calls the token it found: "the name 'x'", "the number 5", "')'"."""
+    if token.type == TokenType.ID: return f"the name '{token.value}'"
+    if token.type == TokenType.NUMBER: return f"the number {token.value}"
+    if token.type == TokenType.STRING:
+        text = token.value if len(token.value) <= 20 else token.value[:17] + "..."
+        return f"the text {quote_text(text)}"
+    if token.type == TokenType.NOT and token.value: return f"'{token.value}'"
+    return token_type_text(token.type)
+
+
 class Parser:
     def __init__(self, tokens, file=None):
         self.tokens, self.pos = tokens, 0; self.current_token = self.tokens[self.pos]
         self.file = file  # source file name, reported with runtime errors (None for the main script)
         self.in_class_body = False  # 'static fn' is only allowed directly in a class body
+        self.end_text = token_type_text(TokenType.EOF)  # what error messages call the end of the tokens
         self.loop_depth = 0  # loops around the statement being parsed, inside the current function
     def error(self, message):
-        raise note_location(ParserError(f"{message} (at {self.current_token})"), self.current_token.line, self.file)
+        raise note_location(ParserError(message), self.current_token.line, self.file)
+    def expected(self, what, hint=""):
+        """Error: what should come here, and what was found instead, in plain words."""
+        found = self.end_text if self.current_token.type == TokenType.EOF else token_text(self.current_token)
+        if self.current_token.type == TokenType.ID: hint = LOGIC_WORD_HINTS.get(self.current_token.value, hint)
+        self.error(f"Expected {what}, but found {found}." + (f" {hint}" if hint else ""))
     def advance(self):
         self.pos += 1
         if self.pos < len(self.tokens):
@@ -108,7 +144,10 @@ class Parser:
 
     def eat(self, token_type):
         if self.current_token.type == token_type: self.advance()
-        else: self.error(f"Expected token {token_type.name}, but got {self.current_token.type.name}")
+        elif token_type == TokenType.ID and self.current_token.type in _KEYWORD_WORDS:
+            word = _KEYWORD_WORDS[self.current_token.type]
+            self.error(f"Expected a name, but found '{word}', which is a reserved word of BranLang.")
+        else: self.expected(token_type_text(token_type))
 
     def skip_newlines(self):
         while self.current_token.type == TokenType.NEWLINE: self.advance()
@@ -119,8 +158,21 @@ class Parser:
             statements.append(self.statement()); self.skip_newlines()
         return Block(statements)
     def block(self):
-        self.eat(TokenType.COLON); self.eat(TokenType.NEWLINE);
-        if self.current_token.type != TokenType.INDENT: self.error("Expected an indented block.")
+        self.eat(TokenType.COLON)
+        if self.current_token.type not in (TokenType.NEWLINE, TokenType.EOF):
+            self.expected("the end of the line after ':'", "Write the block on the next lines, indented with spaces.")
+        if self.current_token.type == TokenType.NEWLINE: self.advance()
+        if self.current_token.type != TokenType.INDENT:
+            blank = self.current_token
+            self.skip_newlines()
+            if blank.type == TokenType.NEWLINE and self.current_token.type == TokenType.INDENT:
+                raise note_location(ParserError("Expected an indented block after ':', but found an empty line. "
+                                                "Remove the empty line, so that the block comes right after the ':'."),
+                                    blank.line, self.file)
+            if self.current_token.after_tab:
+                self.error("Expected an indented block after ':', but this line starts with a tab. "
+                           "Indent with spaces (four is usual), not tabs.")
+            self.expected("an indented block after ':'", "Start each line of the block with spaces (four is usual).")
         self.eat(TokenType.INDENT); self.skip_newlines()
         statements = []
         while self.current_token.type != TokenType.DEDENT and self.current_token.type != TokenType.EOF:
@@ -155,18 +207,34 @@ class Parser:
         if token_type == TokenType.STATIC: return self.static_method()
         if token_type == TokenType.RETURN: self.eat(TokenType.RETURN); return Return(self.expression())
         if token_type == TokenType.THROW: self.eat(TokenType.THROW); return Throw(self.expression())
+        if token_type in (TokenType.OTHERWISE, TokenType.CATCH):
+            self.extra_text_error(self.pos)
+            word, opener = ("otherwise", "when") if token_type == TokenType.OTHERWISE else ("catch", "try")
+            self.error(f"'{word}' has no '{opener}' that it belongs to. It must come right after the block of "
+                       f"a '{opener}', and start at the same column as that '{opener}'.")
         start = self.pos
         try:
             expr = self.expression()
         except ParserError:
             self.foreign_keyword_hint(start)
+            self.extra_text_error(start)
             raise
         # `while (x < 5):` parses as a call followed by ':', which is never valid.
         if isinstance(expr, FnCall) and self.current_token.type == TokenType.COLON:
             self.foreign_keyword_hint(start)
         if isinstance(expr, (VarAssign, MemberAssign, MemberCompoundAssign, FnCall)): return expr
         self.foreign_keyword_hint(start)
-        self.error("Invalid statement. Standalone expressions are not allowed.")
+        self.extra_text_error(start)
+        if self.current_token.type not in _LINE_STARTS + (TokenType.EOF,): self.expected("the end of the line")
+        message = "A value on its own does nothing. To print it, use show(...), like: show(1 + 2)"
+        if isinstance(expr, Ask): message = 'Keep the answer in a variable, like: mem name = ask("Your name? ")'
+        raise note_location(ParserError(message), self.tokens[start].line, self.file)
+
+    def extra_text_error(self, start):
+        """Something left over after a complete statement: `mem x = 5 cm` or `show((1 + 2)))`."""
+        if start > 0 and self.tokens[start - 1].type not in _LINE_STARTS:
+            self.pos, self.current_token = start, self.tokens[start]
+            self.expected("the end of the line")
 
     def foreign_keyword_hint(self, start):
         """A statement that failed to parse and starts with `if`, `let`, `while`, `def`...
@@ -196,7 +264,7 @@ class Parser:
         try_block = self.block()
         self.skip_newlines()
         self.eat(TokenType.CATCH)
-        if self.current_token.type != TokenType.ID: self.error("Expected an identifier for the error variable after 'catch'")
+        if self.current_token.type != TokenType.ID: self.expected("a name for the error after 'catch'", "Like: catch e:")
         error_var_node = VarAccess(self.current_token)
         self.eat(TokenType.ID); catch_block = self.block(); return TryCatch(try_block, error_var_node, catch_block)
 
@@ -204,7 +272,7 @@ class Parser:
         self.eat(TokenType.IMPORT)
         self.skip_newlines()
         if self.current_token.type != TokenType.STRING:
-            self.error("Expected a string after 'import'")
+            self.expected("a name in double quotes after 'import'", 'Like: import "math"')
         filename_token = self.current_token
         self.eat(TokenType.STRING)
         return ImportNode(filename_token)
@@ -218,7 +286,7 @@ class Parser:
         return ConstDecl(name_node, expr)
     def show_statement(self):
         self.eat(TokenType.SHOW); expressions = []
-        if self.current_token.type != TokenType.LPAREN: self.error("Expected '(' after 'show'")
+        if self.current_token.type != TokenType.LPAREN: self.expected("'(' after 'show'", 'Like: show("hi")')
         self.eat(TokenType.LPAREN)
         if self.current_token.type != TokenType.RPAREN:
             expressions.append(self.expression())
@@ -229,10 +297,15 @@ class Parser:
         false_block = None; self.skip_newlines()
         if self.current_token.type == TokenType.OTHERWISE:
             self.advance()
-            if self.current_token.type == TokenType.WHEN: false_block = self.when_statement()
+            if self.current_token.type == TokenType.WHEN:
+                # A block with just this `when`, so an error in its condition reports its own line.
+                false_block = Block([self.statement()])
             else: false_block = self.block()
         return When(condition, true_block, false_block)
-    def loop_statement(self): self.eat(TokenType.LOOP); self.eat(TokenType.LPAREN); condition = self.expression(); self.eat(TokenType.RPAREN); body = self.loop_body(); return Loop(condition, body)
+    def loop_statement(self):
+        self.eat(TokenType.LOOP)
+        if self.current_token.type != TokenType.LPAREN: self.expected("'(' after 'loop'", "Like: loop (x < 5):")
+        self.eat(TokenType.LPAREN); condition = self.expression(); self.eat(TokenType.RPAREN); body = self.loop_body(); return Loop(condition, body)
     def for_statement(self):
         self.eat(TokenType.FOR); var_name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
         if self.current_token.type == TokenType.IN:
@@ -241,7 +314,7 @@ class Parser:
             self.eat(TokenType.FROM); start = self.expression(); self.eat(TokenType.TO); end = self.expression(); step = Number(Token(TokenType.NUMBER, 1))
             if self.current_token.type == TokenType.STEP: self.eat(TokenType.STEP); step = self.expression()
             body = self.loop_body(); return For(var_name_node, start, end, step, body)
-        else: self.error("Expected 'in' or 'from' after for loop variable.")
+        else: self.expected("'in' or 'from' after the loop variable", "Like: for i from 1 to 10: or for item in items:")
     def class_definition(self):
         self.eat(TokenType.CLASS)
         name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
@@ -255,12 +328,13 @@ class Parser:
         self.in_class_body = outer
         for stmt in body.statements:
             if not isinstance(stmt, FnDef):
-                raise ParserError(f"Only methods (fn ...) are allowed in the body of class '{name_node.name}'.")
+                raise note_location(ParserError(
+                    f"Only methods (fn ...) are allowed in the body of class '{name_node.name}'."), stmt.line, self.file)
         return ClassDef(name_node, superclass, body.statements)
     def static_method(self):
-        if not self.in_class_body: self.error("'static' can only be used on methods inside a class body")
+        if not self.in_class_body: self.error("'static' can only be used on methods inside a class body.")
         self.eat(TokenType.STATIC)
-        if self.current_token.type != TokenType.FN: self.error("Expected 'fn' after 'static'")
+        if self.current_token.type != TokenType.FN: self.expected("'fn' after 'static'")
         node = self.fn_definition(); node.is_static = True
         return node
     def fn_definition(self):
@@ -280,7 +354,7 @@ class Parser:
     def lambda_expression(self):
         token = self.current_token; self.eat(TokenType.FN)
         params = self.fn_params()
-        if self.current_token.type != TokenType.ARROW: self.error("Expected '=>' after the parameters of an anonymous function.")
+        if self.current_token.type != TokenType.ARROW: self.expected("'=>' after the parameters of an anonymous function", "Like: fn(x) => x * 2")
         self.eat(TokenType.ARROW)
         node = Lambda(token, params, self.expression())
         node.body.statements[0].file = self.file
@@ -297,14 +371,14 @@ class Parser:
             self.eat(TokenType.ASSIGN); right = self.assignment()
             if isinstance(left, VarAccess): return VarAssign(left, right)
             if isinstance(left, MemberAccess): return MemberAssign(left.callee, left.member, right)
-            self.error("Invalid assignment target.")
+            self.error("Only a variable, an object property or an array item can be given a value with '='.")
         if self.current_token.type in COMPOUND_OPS:
             tok = self.current_token; self.advance()
             op = Token(COMPOUND_OPS[tok.type], tok.value[:-1], tok.line, tok.col)
             right = self.assignment()
             if isinstance(left, VarAccess): return VarAssign(left, BinOp(left, op, right))
             if isinstance(left, MemberAccess): return MemberCompoundAssign(left.callee, left.member, op, right)
-            self.error(f"Invalid target for '{tok.value}'.")
+            self.error(f"Only a variable, an object property or an array item can be changed with '{tok.value}'.")
         return left
     def logic_or(self):
         node = self.logic_and()
@@ -359,6 +433,7 @@ class Parser:
         self.eat(TokenType.LPAREN); args = []
         if self.current_token.type != TokenType.RPAREN:
             while self.current_token.type != TokenType.RPAREN:
+                if self.current_token.type in _LINE_STARTS + (TokenType.EOF,): self.expected("')'")
                 if self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA) # Skip extra/trailing commas
                 else: args.append(self.expression())
                 if self.current_token.type == TokenType.RPAREN: break # Handle trailing comma
@@ -379,7 +454,7 @@ class Parser:
             while self.current_token.type == TokenType.DOT:
                 self.eat(TokenType.DOT); member_token = self.current_token; self.eat(TokenType.ID)
                 target = MemberAccess(target, String(Token(TokenType.STRING, member_token.value)))
-            if self.current_token.type != TokenType.LPAREN: self.error("Expected '(' after the class name in 'new'.")
+            if self.current_token.type != TokenType.LPAREN: self.expected("'(' after the class name", "Like: new Dog()")
             return FnCall(callee=target, args=self.call_arguments())
         if token.type == TokenType.LBRACE:
             self.eat(TokenType.LBRACE)
@@ -392,15 +467,27 @@ class Parser:
             if self.current_token.type != TokenType.RBRACE:
                 while True:
                     self.skip_newlines()
-                    key_token = self.current_token; self.eat(TokenType.STRING); self.eat(TokenType.COLON)
+                    if is_indented and self.current_token.type == TokenType.DEDENT and self.peek_type() == TokenType.RBRACE:
+                        self.advance()  # a comma after the last value: say that '}' was found, not the end of a block
+                    self.object_line_error(is_indented)
+                    key_token = self.current_token
+                    if key_token.type != TokenType.STRING:
+                        self.expected("a key in double quotes in an object", 'Like: {"x": 1}')
+                    self.eat(TokenType.STRING); self.eat(TokenType.COLON)
                     value_node = self.expression(); pairs[key_token.value] = value_node
                     self.skip_newlines()
                     if self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA)
                     elif self.current_token.type == TokenType.RBRACE or (is_indented and self.current_token.type == TokenType.DEDENT): break
-                    else: self.error("Expected comma or '}' after object value")
+                    else:
+                        self.object_line_error(is_indented)
+                        self.expected("',' or '}' after the value in an object")
             
             self.skip_newlines()
-            if is_indented: self.eat(TokenType.DEDENT)
+            if is_indented:
+                if self.current_token.type == TokenType.RBRACE:
+                    self.error("The '}' of an object with indented lines must be on its own line, "
+                               "at the same column as the line that has the '{'.")
+                self.eat(TokenType.DEDENT)
             self.eat(TokenType.RBRACE)
             return ObjectLiteral(pairs)
         if token.type == TokenType.LBRACKET:
@@ -408,6 +495,10 @@ class Parser:
             self.skip_newlines()
             if self.current_token.type != TokenType.RBRACKET:
                 while self.current_token.type != TokenType.RBRACKET:
+                    if self.current_token.type in _LINE_STARTS:
+                        raise note_location(ParserError("An array must be written on one line, from '[' to ']'."),
+                                            token.line, self.file)
+                    if self.current_token.type == TokenType.EOF: self.expected("']'")
                     if self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA) # Skip extra/trailing commas
                     else: elements.append(self.expression())
                     if self.current_token.type == TokenType.RBRACKET: break # Handle trailing comma
@@ -429,7 +520,17 @@ class Parser:
             self.eat(TokenType.RPAREN)
             num_type = 'int' if ask_type == TokenType.ASKINT else 'float' if ask_type == TokenType.ASKFLOAT else None
             return Ask(prompt, numeric_type=num_type)
-        self.error(f"Unexpected token in expression: {token.type.name}")
+        if token.type == TokenType.INDENT:
+            if all(t.type == TokenType.NEWLINE for t in self.tokens[:self.pos]):
+                self.error("The first line of a program can't be indented. Remove the spaces at its start.")
+            self.error("This line is indented, but no block starts here. Give it the same indentation as the line before it.")
+        self.expected("a value")
+    def object_line_error(self, is_indented):
+        """An error if the next line of an object {...} starts at another column than it must."""
+        if self.current_token.type not in (TokenType.INDENT, TokenType.DEDENT): return
+        if is_indented: self.error("The indented lines of an object must all start at the same column.")
+        self.error("The next lines of an object must start at the same column as the line that has the '{'. "
+                   "To indent them, end that line right after the '{', and put the '}' on its own line.")
     def template(self, token):
         """Turn "a {x} b" into "" + "a " + x + " b"; + with a string converts the other side."""
         plus = Token(TokenType.PLUS, '+', token.line, token.col)
@@ -440,9 +541,15 @@ class Parser:
                 continue
             source, line, col = part
             try:
-                sub = Parser(Lexer(source).get_tokens())
+                tokens = Lexer(source).get_tokens()
+                for t in tokens:  # lines of the program: a lambda in {...} records its own
+                    t.line += line - 1
+                    if t.type == TokenType.TEMPLATE:
+                        t.value = [p if isinstance(p, str) else (p[0], p[1] + line - 1, p[2]) for p in t.value]
+                sub = Parser(tokens, file=self.file)
+                sub.end_text = "the closing '}'"
                 expr = sub.expression(); sub.skip_newlines()
-                if sub.current_token.type != TokenType.EOF: sub.error("Unexpected extra input")
+                if sub.current_token.type != TokenType.EOF: sub.expected("the closing '}'")
             except BranError as e:
                 raise ParserError(f"In {{{source}}} at line {line}:{col}: {e}")
             node = BinOp(node, plus, expr)

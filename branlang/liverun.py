@@ -85,7 +85,7 @@ def _merge(items):
 def stream_in_process(source, stdin_text=None, engine=None):
     from . import stdlib
     from .cli import run
-    from .common import BranError, describe
+    from .common import MEMORY_MESSAGE, BranError, describe
 
     events = queue.Queue()
     stop = threading.Event()
@@ -105,6 +105,8 @@ def stream_in_process(source, stdin_text=None, engine=None):
                     error = describe(e)
                 except RecursionError:
                     error = RECURSION_MESSAGE
+                except MemoryError:
+                    error = MEMORY_MESSAGE
                 except Exception:
                     error = INTERNAL_MESSAGE  # never show raw Python exception text
                 finally:

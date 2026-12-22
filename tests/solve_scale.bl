@@ -1,0 +1,33 @@
+// import "solve" and import "matrix" with very large, very small and very mixed sizes.
+import "solve"
+import "matrix"
+import "math"
+
+// Quadratics whose b * b or a * c does not fit in a number.
+show(solve.quadratic(1, 1e200, 1), solve.quadratic(1e-200, 3e-200, 2e-200), solve.quadratic(1e-200, 2e-200, 5e-200))
+
+// Roots much smaller than 1 keep their digits: 2e-12 from a guess, 2e-19 from an interval.
+show(solve.root(fn(x) => x * x - 4e-24, 1e-12), solve.root(fn(x) => x - 2e-19, 1e-19, 4e-19))
+show(solve.root(fn(x) => x * x - 4e-24, 0, 1))
+
+// Matrices with rows or columns of very different sizes are not singular.
+show(solve.linear([[1, 0], [0, 1e-14]], [1, 1e-14]), solve.linear([[10, 1e20], [1, 1.0]], [1e20, 2]))
+show(matrix.inverse([[1000000000000000, 0], [0, 1]]))
+// The determinant is exactly -1; whole numbers are solved exactly.
+show(solve.linear([[94906267, 94906266], [94906266, 94906265]], [1, 1]))
+show(matrix.inverse([[94906267, 94906266], [94906266, 94906265]]))
+// 1 2 3 / 4 5 6 / 7 8 9 is singular, also when written with decimals.
+show(matrix.det([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]))
+show(matrix.norm([3e200, 4e200]), matrix.norm([3e-200, 4e-200]))
+
+fn attempt(call):
+    try:
+        show(call())
+    catch err:
+        show(err)
+attempt(fn() => solve.quadratic(math.inf, 1, 1))
+attempt(fn() => solve.root(fn(x) => math.tanh(x), 0 - math.inf, math.inf))
+attempt(fn() => solve.linear([[math.inf, 1], [1, 1]], [1, 1]))
+attempt(fn() => solve.linear([[1.0, 2], [2, 4]], [1, 2]))
+attempt(fn() => solve.linear([[1e-320, 0], [0, 1]], [1, 1]))
+attempt(fn() => solve.ode(fn(t, y) => [null, true], [1, 2], 0, 1))

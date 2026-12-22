@@ -211,12 +211,12 @@ class ObjFunction:
 
 class Upvalue:
     """A variable captured by a closure. While the variable's scope is alive the
-    upvalue is 'open' and points at its stack slot; when the scope ends the value
+    upvalue is 'open' and points at its slot in the VM's stack; when the scope ends the value
     is moved into the upvalue ('closed') so the closure keeps it."""
-    __slots__ = ('slot', 'value', 'is_open')
+    __slots__ = ('stack', 'slot', 'value', 'is_open')
 
-    def __init__(self, slot):
-        self.slot, self.value, self.is_open = slot, None, True
+    def __init__(self, stack, slot):
+        self.stack, self.slot, self.value, self.is_open = stack, slot, None, True
 
 
 class Closure:
@@ -234,8 +234,8 @@ class Closure:
 
 
 class NativeFunction:
-    def __init__(self, name, fn):
-        self.name, self.fn = name, fn
+    def __init__(self, name, fn, builtin_name=None):
+        self.name, self.fn, self.builtin_name = name, fn, builtin_name
 
     def __call__(self, args):
         return self.fn(args)

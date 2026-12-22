@@ -1,5 +1,8 @@
 # vm.py - stack-based virtual machine that runs compiled BranLang bytecode
-from .natives import (make_builtins, type_name, not_callable_message, string_index_message,
+import copy
+import threading
+
+from .natives import (make_builtins, call_string_method, is_untouched_builtin, type_name, not_callable_message, string_index_message,
                      MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE)
 from . import stdlib
 from .common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
@@ -39,7 +42,15 @@ class TryHandler:
 # VMs currently running, innermost last. Operator overloading is triggered by
 # Python operators inside the dispatch loop, so the instance needs a way back
 # into the VM that is executing it.
-_ACTIVE_VMS = []
+# Each thread has its own list: the web IDE's full mode can run several programs at once, each in a thread.
+# A thread that an extension starts has none, until VM.on_this_thread gives it a VM of its own.
+class _ActiveVMs(threading.local):
+    def __init__(self):
+        self.stack = []
+
+
+_ACTIVE = _ActiveVMs()
+_threads_lock = threading.Lock()  # for VM.thread_calls
 
 BINARY_DUNDERS = {
     '__add__': ('+', '__radd__'), '__sub__': ('-', '__rsub__'), '__mul__': ('*', '__rmul__'),
@@ -51,8 +62,9 @@ BINARY_DUNDERS = {
 class ObjClass:
     bran_type = "class"
 
-    def __init__(self, name):
+    def __init__(self, name, vm):
         self.name, self.methods, self.superclass = name, {}, None
+        self.vm = vm  # the VM that made it, for calls from a thread where no VM is running
         self.statics = {}  # static methods, called on the class itself
 
     def __repr__(self):
@@ -84,7 +96,10 @@ class ObjInstance:
         self.klass, self.fields = klass, {}
 
     def _call(self, name, args):
-        return _ACTIVE_VMS[-1].call_method(self, self.klass.methods[name], args)
+        method = self.klass.methods[name]
+        if _ACTIVE.stack:
+            return _ACTIVE.stack[-1].call_method(self, method, args)
+        return self.klass.vm.on_this_thread(lambda vm: vm.call_method(self, method, args))
 
     def bran_len(self):
         """len(instance), via the class's __len__ method (used by the len() builtin)."""
@@ -93,7 +108,7 @@ class ObjInstance:
         n = self._call('__len__', [])
         if not isinstance(n, int) or isinstance(n, bool) or n < 0:
             raise VMError(f"__len__ of class '{self.klass.name}' must return a non-negative int, "
-                          f"but returned {type_name(n)} '{n}'.")
+                          f"but returned {type_name(n)} '{to_text(n)}'.")
         return n
 
     def _binary(self, name, other):
@@ -146,7 +161,7 @@ class ObjInstance:
 
     def __str__(self):
         if '__str__' in self.klass.methods:
-            return str(self._call('__str__', []))
+            return to_text(self._call('__str__', []))
         return f"<{self.klass.name} instance>"
 
     __repr__ = __str__
@@ -165,7 +180,8 @@ class InputState:
 
     def read(self, prompt):
         if self.interactive:
-            return input(prompt)
+            try: return input(prompt)
+            except EOFError: raise VMError("No more input available.") from None
         if self.index >= len(self.lines):
             raise VMError("No more input available.")
         line = self.lines[self.index]
@@ -182,23 +198,12 @@ class BoundMethod:
         return f"<builtin fn {self.method_name}>"
 
     def __call__(self, args):
-        s, name = self.obj, self.method_name
-        if name == "upper": return s.upper()
-        if name == "lower": return s.lower()
-        if name == "trim": return s.strip()
-        if name == "contains":
-            if not args: raise VMError("contains() requires one argument.")
-            return args[0] in s
-        if name == "split": return s.split(args[0] if args else " ")
-        if name == "replace":
-            if len(args) != 2: raise VMError("replace() requires two arguments.")
-            return s.replace(args[0], args[1])
-        raise VMError(f"String has no method named '{name}'.")
+        return call_string_method(VMError, self.obj, self.method_name, args)
 
 
 def _call_value(fn, args):
     """Call hook for map/filter/reduce: run fn in the VM that is executing them."""
-    return _ACTIVE_VMS[-1].call_value(fn, args)
+    return _ACTIVE.stack[-1].call_value(fn, args)
 
 
 def _is_callable(value):
@@ -219,9 +224,11 @@ class VM:
         self.handlers = []
         self.input = input_state or InputState(stdin_text)
         self.module_cache = module_cache if module_cache is not None else {}
+        self.safe_limits = stdlib.limits()  # for on_this_thread
         self.limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
+        self.thread_calls = [0]  # calls running now in threads that extensions started (on_this_thread)
         for name, fn in BUILTINS.items():
-            self.globals[name] = NativeFunction(name, fn)
+            self.globals[name] = NativeFunction(name, fn, builtin_name=name)
             self.const_globals.add(name)
 
     def reset(self, script):
@@ -234,11 +241,36 @@ class VM:
 
     def run(self):
         allow_deep_recursion()  # calls made from Python (map, ...) nest Python frames; see common.py
-        _ACTIVE_VMS.append(self)
+        _ACTIVE.stack.append(self)
         try:
             self._run_frames(0)
         finally:
-            _ACTIVE_VMS.pop()
+            _ACTIVE.stack.pop()
+
+    def call_from_module(self, callee, args):
+        """ctx.call of the modules and extensions this VM loaded: run callee in the VM that is executing
+        them or, in a thread the extension started itself, in a VM made for that thread."""
+        if _ACTIVE.stack:
+            return _ACTIVE.stack[-1].call_value(callee, args)
+        return self.on_this_thread(lambda vm: vm.call_value(callee, args))
+
+    def on_this_thread(self, run):
+        """run(vm) with a VM for this thread, where none is running yet. This VM may be running in its own
+        thread, so its stack and frames must not be touched: the new VM has its own, and shares the program's
+        globals, input, imported files, time limit and Stop. (A captured variable knows its VM's stack.)"""
+        vm = copy.copy(self)
+        vm.reset(self.frames[0].function)
+        with _threads_lock:
+            if self.thread_calls[0] >= MAX_FRAMES:  # functions and threads that call each other without end
+                raise VMError(RECURSION_MESSAGE)
+            self.thread_calls[0] += 1
+        _ACTIVE.stack.append(vm)
+        try:
+            with stdlib.in_safe_mode_of(self.safe_limits):
+                return run(vm)
+        finally:
+            _ACTIVE.stack.pop()
+            with _threads_lock: self.thread_calls[0] -= 1
 
     def call_value(self, callee, args):
         """Call any BranLang callable from Python and return its result (used by
@@ -491,10 +523,10 @@ class VM:
                     ip += 2 + ((code[ip] << 8) | code[ip + 1])
                 elif op == GET_UPVALUE:
                     up = upvalues[code[ip]]; ip += 1
-                    push(stack[up.slot] if up.is_open else up.value)
+                    push(up.stack[up.slot] if up.is_open else up.value)
                 elif op == SET_UPVALUE:
                     up = upvalues[code[ip]]; ip += 1
-                    if up.is_open: stack[up.slot] = stack[-1]
+                    if up.is_open: up.stack[up.slot] = stack[-1]
                     else: up.value = stack[-1]
                 elif op == FOR_ITER:
                     offset = (code[ip] << 8) | code[ip + 1]; ip += 2
@@ -616,7 +648,7 @@ class VM:
                 elif op == RAISE:
                     raise VMError(str(pop()))
                 elif op == CLASS:
-                    push(ObjClass(constants[(code[ip] << 8) | code[ip + 1]])); ip += 2
+                    push(ObjClass(constants[(code[ip] << 8) | code[ip + 1]], self)); ip += 2
                 elif op == INHERIT:
                     klass = pop(); superclass = stack[-1]
                     if not isinstance(superclass, ObjClass):
@@ -645,7 +677,8 @@ class VM:
                 elif op == IMPORT_SCOPED:
                     scoped = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     module_globals, module_consts = self._file_exports(scoped.filename)
-                    values = dict(module_globals)  # copies, as in the AST interpreter
+                    # Copies, as in the AST interpreter.
+                    values = {name: value for name, value in module_globals.items() if not is_untouched_builtin(name, value)}
                     consts = {name for name in module_consts if name in values}
                     stack[base + scoped.slot] = (values, consts)
                     for name, slot, flags_slot in scoped.replaced:
@@ -680,7 +713,7 @@ class VM:
     def _load(self, is_local, index, base, upvalues):
         if is_local: return self.stack[base + index]
         up = upvalues[index]
-        return self.stack[up.slot] if up.is_open else up.value
+        return up.stack[up.slot] if up.is_open else up.value  # maybe another VM's stack (on_this_thread)
 
     def _set_const_flag(self, slot, name, is_const):
         flags = self.stack[slot]
@@ -693,13 +726,13 @@ class VM:
             self.stack[base + index] = value
             return
         up = upvalues[index]
-        if up.is_open: self.stack[up.slot] = value
+        if up.is_open: up.stack[up.slot] = value
         else: up.value = value
 
     def _capture_upvalue(self, slot):
         up = self.open_upvalues.get(slot)
         if up is None:
-            up = self.open_upvalues[slot] = Upvalue(slot)
+            up = self.open_upvalues[slot] = Upvalue(self.stack, slot)
         return up
 
     def _close_upvalues(self, from_slot):
@@ -724,7 +757,7 @@ class VM:
             raise VMError(f"'{obj.klass.name}' instance has no property '{key}'.")
         if isinstance(obj, list):
             if not isinstance(key, int): raise VMError("Array index must be an integer.")
-            if not (0 <= key < len(obj)): raise VMError(f"Array index out of bounds: {key}")
+            if not (0 <= key < len(obj)): raise VMError(f"Array index out of bounds: {to_text(key)}")
             return obj[key]
         if isinstance(obj, dict):
             if not isinstance(key, str): raise VMError("Object key must be a string.")
@@ -755,7 +788,7 @@ class VM:
             obj[key] = value
         elif isinstance(obj, list):
             if not isinstance(key, int): raise VMError("Array index must be an integer.")
-            if not (0 <= key < len(obj)): raise VMError(f"Array index out of bounds: {key}")
+            if not (0 <= key < len(obj)): raise VMError(f"Array index out of bounds: {to_text(key)}")
             obj[key] = value
         else:
             raise VMError(MEMBER_ASSIGN_MESSAGE)
@@ -772,7 +805,7 @@ class VM:
                       f"but returned {type_name(items)}.")
 
     def _ask(self, prompt, kind):
-        text = self.input.read(prompt if prompt is not None else "")
+        text = self.input.read(to_text(prompt) if prompt is not None else "")
         try:
             if kind == 1: return int(text)
             if kind == 2: return float(text)
@@ -781,9 +814,8 @@ class VM:
             type_name = {1: 'int', 2: 'float'}.get(kind, 'string')
             raise VMError(f"Invalid {type_name} input: '{text}'")
 
-    @staticmethod
-    def _module(filename):
-        members = stdlib.load_module(filename, VMError, _call_value, _is_callable)
+    def _module(self, filename):
+        members = stdlib.load_module(filename, VMError, self.call_from_module, _is_callable)
         return stdlib.Module(filename, {
             key: NativeFunction(f"{filename}.{key}", value) if callable(value) else value
             for key, value in members.items()})
@@ -797,6 +829,7 @@ class VM:
         # Copies, as in the AST interpreter: the file's own functions keep using the file's globals.
         module_globals, module_consts = self._file_exports(filename)
         for name, value in module_globals.items():
+            if is_untouched_builtin(name, value): continue
             globals_[name] = value
             if name in module_consts: consts_.add(name)
             else: consts_.discard(name)
@@ -805,17 +838,14 @@ class VM:
         """(globals, names of constant globals) of a .bl file, run once per importing VM."""
         exports = self.module_cache.get(filename)
         if exports is None:
-            path = stdlib.import_file_path(filename, VMError)  # also $BRANLANG_HOME/libs
             from .lexer import Lexer
             from .parser_ast import Parser
-            try:
-                with open(path, 'r', encoding='utf-8') as f: source = f.read()
-            except FileNotFoundError:
-                raise VMError(f"Module not found: '{filename}'")
+            source = stdlib.read_import_file(filename, VMError)  # also $BRANLANG_HOME/libs
             try:
                 script = Compiler().compile(Parser(Lexer(source).get_tokens(), file=filename).parse())
                 # Its own cache, as in the AST interpreter: a file that two files import runs once for each.
                 module_vm = VM(script, input_state=self.input)
+                module_vm.limits = self.limits  # (a thread that an extension started has none of its own)
                 module_vm.run()
             except BranError as e:
                 raise note_location(e, file=filename)

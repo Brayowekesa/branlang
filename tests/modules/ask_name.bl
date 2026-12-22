@@ -1,0 +1,4 @@
+// Imported by tests/import_rules.bl: reads a line of input, and has functions that read more.
+mem first = ask("First? ")
+fn ask_again():
+    return ask("Again? ")
