@@ -18,6 +18,7 @@ import os
 import random
 import sys
 import tempfile
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -439,6 +440,20 @@ def shown(program, results):
     return "\n".join(lines)
 
 
+def with_room_to_recurse(work):
+    """work() in a thread with a big stack and no low limit from Python. On Python 3.11 a program that calls itself
+    through map without end can meet Python's limit before BranLang's (common.py), at a depth that depends on the
+    engine. This check is about BranLang's own limit, which is the same on both."""
+    results = []
+    threading.stack_size(512 * 1024 * 1024)  # only what is used takes memory
+    sys.setrecursionlimit(200_000)
+    thread = threading.Thread(target=lambda: results.append(work()))
+    thread.start()
+    thread.join()
+    if not results: raise SystemExit("The check itself failed (see the error above).")
+    return results[0]
+
+
 @contextlib.contextmanager
 def own_folder():
     here = os.getcwd()
@@ -450,7 +465,10 @@ def own_folder():
 
 def look_for_differences(job):
     """What is found in some of the programs of a seed, as texts (at most `most`)."""
-    seed, numbers, most = job
+    return with_room_to_recurse(lambda: _look_for_differences(*job))
+
+
+def _look_for_differences(seed, numbers, most):
     found = []
     with own_folder():
         for number in numbers:
@@ -475,8 +493,8 @@ def main():
     if options.only is not None:
         with own_folder():
             program = make(seed, options.only)
-            print(shown(program, [run(program, "vm"), run(program, "ast")]))
-            return 1 if difference(program) else 0
+            print(with_room_to_recurse(lambda: shown(program, [run(program, "vm"), run(program, "ast")])))
+            return with_room_to_recurse(lambda: 1 if difference(program) else 0)
     started = time.monotonic()
     jobs = [(seed, range(first, options.count, options.jobs), options.most) for first in range(options.jobs)]
     if options.jobs == 1: found = look_for_differences(jobs[0])
