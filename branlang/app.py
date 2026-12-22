@@ -365,7 +365,9 @@ def editor_words():
 
 @app.route('/')
 def index():
-    return render_template('index.html', editor_words=editor_words())
+    # The Tab key asks the AI only where /complete can answer; everywhere else it indents.
+    ai_completion = bool(app.config['AUTOCOMPLETE'] and os.getenv("GOOGLE_API_KEY"))
+    return render_template('index.html', editor_words=editor_words(), ai_completion=ai_completion)
 
 
 @app.route('/run', methods=['POST'])

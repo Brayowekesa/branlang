@@ -106,6 +106,10 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2026-12-22.** v0.8.0 changes the frozen Core surface in four places, because each one trips up beginners and few
+  programs exist yet: a plain `=` as the condition of a `when` or `loop` is an error, arrays may go over several lines,
+  empty lines are allowed between a `:` and its block, and `round(x)` without digits gives a whole number. No new
+  keywords or opcodes. In the web IDE, Tab indents when the AI autocomplete is off. Approved by the project owner.
 - **2026-12-22.** The last two scope differences between the engines are removed: the VM follows the AST interpreter for
   `import "file.bl"` inside a block (the file's names end with the block) and for a name declared with both `mem` and
   `const`. This adds opcodes 63 `IMPORT_SCOPED` and 64 `SET_CONST_FLAG`, appended after 62. Approved by the project owner.

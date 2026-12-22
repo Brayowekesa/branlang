@@ -164,12 +164,18 @@ class Lexer:
 
     def get_tokens(self):
         tokens, tab_lines = [], set()
+        open_brackets = []  # the '[' and '{' that are open, to know when a line is inside an array
         while self.current_char is not None:
             if self.col == 1:
                 if self.current_char == '\n': self.advance(); continue
                 current_indent = 0
                 while self.current_char == ' ': current_indent += 1; self.advance()
-                if self.current_char == '\t': tab_lines.add(self.line)
+                if self.current_char == '\t':
+                    tab_lines.add(self.line)
+                    after = 0
+                    while self.char_at(after) and self.char_at(after) in ' \t\r': after += 1
+                    if self.char_at(after) in ('\n', '#') or (self.char_at(after) + self.char_at(after + 1)) == '//':
+                        for _ in range(after): self.advance()  # a blank or comment-only line, as below
                 # Blank and comment-only lines (# or //) are skipped entirely:
                 # they don't affect indentation or emit NEWLINE tokens.
                 is_comment = self.current_char == '#' or (self.current_char == '/' and self.peek() == '/')
@@ -177,7 +183,8 @@ class Lexer:
                     while self.current_char is not None and self.current_char != '\n': self.advance()
                     if self.current_char == '\n': self.advance()
                     continue
-                if self.current_char is not None:
+                # Inside [...] the lines of an array may start at any column.
+                if self.current_char is not None and '[' not in open_brackets:
                     if current_indent > self.indent_stack[-1]: self.indent_stack.append(current_indent); tokens.append(Token(TokenType.INDENT, None, self.line))
                     while current_indent < self.indent_stack[-1]: self.indent_stack.pop(); tokens.append(Token(TokenType.DEDENT, None, self.line))
                     if current_indent != self.indent_stack[-1]: raise LexerError(f"Indentation error at line {self.line}")
@@ -209,6 +216,8 @@ class Lexer:
                 tokens.append(Token(TokenType.NEWLINE, '\n', max(self.line - 1, 1), self.col)); self.advance()
             elif self.match_operator(tokens): pass
             elif self.current_char in ('{', '}', '.', '[', ']', '+', '-', '*', '/', '%', '<', '>', '=', '(', ')', ':', ',', '!'):
+                if self.current_char in '[{': open_brackets.append(self.current_char)
+                elif self.current_char in ']}' and open_brackets: open_brackets.pop()
                 tokens.append(Token(TokenType(self.current_char), self.current_char, self.line, self.col)); self.advance()
             else: raise LexerError(f"Unexpected character '{self.current_char}' at line {self.line}:{self.col}")
         for token in tokens:

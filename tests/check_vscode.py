@@ -386,7 +386,7 @@ INDENT_SAMPLES = [  # (line, whether Enter after it should indent)
     ("when x > 0:", True), ("fn area(r):  # the area", True), ("otherwise:", True), ("class Dog(Animal):", True),
     ("mem motor = {", True), ('show("a:")', False), ("show(x) # note:", False), ("# heading:", False),
     ("mem x = 1", False), ('when name == "a:b":', True), ("mem s = \"x // y:\"", False),
-    ("mem xs = [", False), ("mem total = max(", False),  # only { can continue on the next line
+    ("mem xs = [", True), ("mem total = max(", False),  # only { and [ can continue on the next line
 ]
 
 OUTDENT_SAMPLES = [  # (line, whether Enter after it should go back a level)

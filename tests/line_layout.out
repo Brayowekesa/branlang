@@ -1,0 +1,23 @@
+--- empty lines after ':' ---
+big medium small
+1
+2
+oops 4
+--- arrays over several lines ---
+[12.5, 3, 4, -7] 4
+copper ["aluminium", 69]
+[] [1, 2] [1, 2]
+{"name": "bolt", "sizes": [6, 8]} nut 42
+{"name": "M1", "readings": [[1, 2], [3, 4]], "on": true}
+9 3
+a
+b
+--- = inside a condition ---
+popped 1
+popped 2
+n is 1
+--- round ---
+3 4 -4 5 1234568 int
+2 4
+3.14 3.0 1200 4
+inf 2+2j

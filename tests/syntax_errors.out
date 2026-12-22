@@ -13,19 +13,35 @@ Only methods (fn ...) are allowed in the body of class 'A'.
 Expected ')', but found the end of the program.
 Expected the end of the line, but found ')'.
 Expected '(' after 'show', but found the number 5. Like: show("hi")
-An array must be written on one line, from '[' to ']'.
 Expected ']', but found the end of the program.
 Expected ']', but found ')'.
+Expected a value, but found the end of the line.
 Expected a key in double quotes in an object, but found the name 'a'. Like: {"x": 1}
 Expected ',' or '}' after the value in an object, but found the text "b".
 Expected ':', but found the number 1.
+--- arrays over several lines ---
+Expected ',' or ']' in the array that starts on line 1, but found 'show'.
+Expected a value or ']' in the array that starts on line 1, but found 'mem'.
+Expected ',' or ']' in the array that starts on line 1, but found the end of the program.
+Expected ',' or ']' in the array that starts on line 1, but found '['.
+Expected a value, but found the end of the line.
+Expected ',' or ']' in the array that starts on line 2, but found 'return'.
+Expected a value, but found the end of the program.
+--- = in a condition ---
+A single '=' stores a value, so it can't be used as a condition. To compare, use '==', like: when x == 3:
+A single '=' stores a value, so it can't be used as a condition. To compare, use '==', like: when x == 3:
+Only a variable, an object property or an array item can be given a value with '='. To compare two values, use '=='.
+A single '=' stores a value, so it can't be used as a condition. To compare, use '==', like: when x == 3:
+Only a variable, an object property or an array item can be given a value with '='. To compare two values, use '=='.
+A single '=' stores a value, so it can't be used as a condition. To compare, use '==', like: when x == 3:
+A single '=' stores a value, so it can't be used as a condition. To compare, use '==', like: loop (x == 3):
 --- names and values ---
 Expected the end of the line, but found the name 'cm'.
 Expected '=', but found the number 5.
 Expected a value, but found the end of the program.
 Expected a name, but found 'new', which is a reserved word of BranLang.
 Expected a name, but found the number 5.
-Only a variable, an object property or an array item can be given a value with '='.
+Only a variable, an object property or an array item can be given a value with '='. To compare two values, use '=='.
 Only a variable, an object property or an array item can be changed with '+='.
 Expected a value, but found the end of the program.
 A value on its own does nothing. To print it, use show(...), like: show(1 + 2)
@@ -40,10 +56,9 @@ Expected '=>' after the parameters of an anonymous function, but found ':'. Like
 Expected '(' after the class name, but found the end of the program. Like: new Dog()
 Expected a value, but found the end of the block.
 Expected ')', but found the number 1.
---- a blank line after the ':' ---
-Expected an indented block after ':', but found an empty line. Remove the empty line, so that the block comes right after the ':'.
-Expected an indented block after ':', but found an empty line. Remove the empty line, so that the block comes right after the ':'.
+--- a blank line after the ':', but no block ---
 Expected an indented block after ':', but found 'show'. Start each line of the block with spaces (four is usual).
+Expected an indented block after ':', but this line starts with a tab. Indent with spaces (four is usual), not tabs.
 --- objects over several lines ---
 The next lines of an object must start at the same column as the line that has the '{'. To indent them, end that line right after the '{', and put the '}' on its own line.
 The next lines of an object must start at the same column as the line that has the '{'. To indent them, end that line right after the '{', and put the '}' on its own line.

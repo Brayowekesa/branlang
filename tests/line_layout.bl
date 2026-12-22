@@ -1,0 +1,106 @@
+// Empty lines after a ':', arrays over several lines, and '=' inside a condition where it is allowed.
+import "math"
+
+show("--- empty lines after ':' ---")
+fn size(x):
+
+    // a comment, then a line with spaces and one with a tab
+    
+	
+    when x > 10:
+
+        return "big"
+	// a comment after a tab doesn't end the block
+
+    otherwise when x > 5:
+
+
+        return "medium"
+    otherwise:
+
+        return "small"
+show(size(20), size(7), size(1))
+
+for i from 1 to 2:
+
+    show(i)
+mem count = 0
+loop (count < 4):
+
+    count += 1
+try:
+
+    throw "oops"
+catch e:
+
+    show(e, count)
+
+show("--- arrays over several lines ---")
+mem forces = [
+    12.5,
+    3, 4,   // two on a line, with a comment
+
+    # an empty line and a comment line
+    -7,
+]
+show(forces, len(forces))
+mem table = [["steel", 200],
+             ["copper", 120],
+             ["aluminium", 69]]
+show(table[1][0], table[2])
+show([
+], [
+    1
+    , 2], [1,
+2])
+
+fn parts():
+    mem list = [
+  {"name": "bolt", "sizes": [6,
+      8]},
+        {
+            "name": "nut",
+                "sizes": []
+        },
+        fn(x) => x * 2
+    ]
+    when len(list) == 3:
+        return list
+    return null
+mem found = parts()
+show(found[0], found[1].name, found[2](21))
+
+mem motor = {
+    "name": "M1",
+    "readings": [
+        [1, 2],
+  [3, 4]
+    ],
+    "on": true
+}
+show(motor)
+show(max([
+    3,
+    9
+]), len([1,
+    2, 3]))
+for x in [
+    "a",
+    "b"
+]:
+    show(x)
+
+show("--- = inside a condition ---")
+mem queue = [3, 2, 1]
+mem item = 0
+loop ((item = pop(queue)) != 3):
+    show("popped", item)
+mem n = 2
+loop (n -= 1):
+    show("n is", n)
+
+show("--- round ---")
+show(round(3.2), round(3.7), round(-3.7), round(5), round(1234567.8), type(round(3.2)))
+show(round(2.5), round(3.5))
+show(round(3.14159, 2), round(3.2, 0), round(1250, -2), round(3.7, null))
+show(round(1e400), round(math.complex(1.6, 2.4)))

@@ -22,7 +22,7 @@ REFERENCE = [
         {"call": "int(x)", "about": "Turn a number or text into a whole number."},
         {"call": "float(x)", "about": "Turn a number or text into a decimal number."},
         {"call": "type(x)", "about": 'The kind of value: "int", "string", "array", ...'},
-        {"call": "round(x, digits)", "about": "Round to a number of decimals (0 if left out). A decimal number stays one: round(2.7) is 3.0; use int(round(x)) for a whole number."},
+        {"call": "round(x, digits)", "about": "Round to a number of decimals. Without digits it gives the nearest whole number: round(2.7) is 3."},
         {"call": "abs(x)", "about": "Size of a number without its sign (magnitude for complex)."},
         {"call": "sqrt(x)", "about": "Square root."},
         {"call": "pow(x, y)", "about": "x to the power y (same as x ** y)."},
