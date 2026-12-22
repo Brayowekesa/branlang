@@ -4,7 +4,7 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
-## v0.8.0, fewer traps for beginners
+## v0.8.0 (2026-12-22), fewer traps for beginners
 
 Five changes to the language and the web IDE. **The first two can change a program that ran before.**
 
