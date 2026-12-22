@@ -24,7 +24,7 @@ Undefined variable 'math'. To use the math module, first write: import "math"
 20 1 2
 40
 Cannot assign to constant 'LIMIT'.
-Undefined variable 'LIMIT'.
+Undefined variable 'LIMIT'. If it is text, put it in double quotes: "LIMIT"
 parameter replaced by the import: 2
 declared again after it: 50
 --- a name declared both with mem and with const ---
