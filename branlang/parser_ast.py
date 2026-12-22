@@ -48,10 +48,13 @@ class IndexAccess(AST):
 class ObjectLiteral(AST): 
     def __init__(self, pairs): self.pairs = pairs
 class MemberAccess(AST): 
+    in_class = False  # inside a class body, where private _properties may be used (the same in the two below)
     def __init__(self, callee, member): self.callee, self.member = callee, member
 class MemberAssign(AST): 
+    in_class = False
     def __init__(self, callee, member, value): self.callee, self.member, self.value = callee, member, value
 class MemberCompoundAssign(AST):
+    in_class = False
     # obj.key op= value; obj and key are evaluated only once
     def __init__(self, callee, member, op, value): self.callee, self.member, self.op, self.value = callee, member, op, value
 class For(AST): 
@@ -122,6 +125,10 @@ def token_text(token):
     return token_type_text(token.type)
 
 
+class ClassRuleError(ParserError):
+    """Something that classes don't allow, like 'self' outside of a method."""
+
+
 class Parser:
     def __init__(self, tokens, file=None):
         self.tokens, self.pos = tokens, 0; self.current_token = self.tokens[self.pos]
@@ -129,6 +136,9 @@ class Parser:
         self.in_class_body = False  # 'static fn' is only allowed directly in a class body
         self.end_text = token_type_text(TokenType.EOF)  # what error messages call the end of the tokens
         self.in_function = False  # whether the statement being parsed is in a function (for an error's hint)
+        self.classes = []  # the classes around the code being parsed, innermost last: (name, whether it has a superclass)
+        self.method = None  # the method around it, also from inside a function in that method: (name, is it static)
+        self.in_init = False  # whether the function being parsed is itself a constructor
         self.loop_depth = 0  # loops around the statement being parsed, inside the current function
     def error(self, message):
         raise note_location(ParserError(message), self.current_token.line, self.file)
@@ -175,6 +185,21 @@ class Parser:
         if what == token_type_text(TokenType.ID) and token.type == TokenType.NUMBER:
             return "A name starts with a letter, like: x2"
         return ""
+    def class_rule_error(self, message, line=None):
+        raise note_location(ClassRuleError(message), line or self.current_token.line, self.file)
+    def check_in_method(self, keyword):
+        """'self' and 'super' need an instance: they are allowed in methods that aren't static."""
+        if not self.classes: self.class_rule_error(f"Cannot use '{keyword}' outside of a class method.")
+        name, is_static = self.method
+        if is_static:
+            self.class_rule_error(f"Cannot use '{keyword}' in static method '{name}'; static methods have no instance.")
+        class_name, has_superclass = self.classes[-1]
+        if keyword == "super" and not has_superclass:
+            self.class_rule_error(f"Cannot use 'super' in class '{class_name}', which has no superclass.")
+    def in_this_class(self, node):
+        """Mark a member node as code of a class, which may use private _properties."""
+        if self.classes: node.in_class = True
+        return node
     def advance(self):
         self.pos += 1
         if self.pos < len(self.tokens):
@@ -243,7 +268,7 @@ class Parser:
         if token_type == TokenType.FN and self.peek_type() != TokenType.LPAREN: return self.fn_definition()
         if token_type == TokenType.CLASS: return self.class_definition()
         if token_type == TokenType.STATIC: return self.static_method()
-        if token_type == TokenType.RETURN: self.eat(TokenType.RETURN); return Return(self.expression())
+        if token_type == TokenType.RETURN: return self.return_statement()
         if token_type == TokenType.THROW: self.eat(TokenType.THROW); return Throw(self.expression())
         if token_type in (TokenType.OTHERWISE, TokenType.CATCH):
             self.extra_text_error(self.pos)
@@ -366,6 +391,10 @@ class Parser:
             if self.current_token.type == TokenType.STEP: self.eat(TokenType.STEP); step = self.expression()
             body = self.loop_body(); return For(var_name_node, start, end, step, body)
         else: self.expected("'in' or 'from' after the loop variable", "Like: for i from 1 to 10: or for item in items:")
+    def return_statement(self):
+        if self.in_init:
+            self.class_rule_error("Cannot return a value from 'init'; it always returns the new instance.")
+        self.eat(TokenType.RETURN); return Return(self.expression())
     def class_definition(self):
         self.eat(TokenType.CLASS)
         name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
@@ -373,30 +402,45 @@ class Parser:
         if self.current_token.type == TokenType.LPAREN:
             self.eat(TokenType.LPAREN)
             superclass = VarAccess(self.current_token); self.eat(TokenType.ID)
+            if superclass.name == name_node.name:
+                self.class_rule_error(f"Class '{superclass.name}' can't inherit from itself.")
             self.eat(TokenType.RPAREN)
         outer, self.in_class_body = self.in_class_body, True
+        self.classes.append((name_node.name, superclass is not None))
         body = self.block()
+        self.classes.pop()
         self.in_class_body = outer
+        seen = set()
         for stmt in body.statements:
             if not isinstance(stmt, FnDef):
                 raise note_location(ParserError(
                     f"Only methods (fn ...) are allowed in the body of class '{name_node.name}'."), stmt.line, self.file)
+            name = stmt.name_node.name
+            if name in seen: self.class_rule_error(f"Method '{name}' is defined twice in class '{name_node.name}'.", stmt.line)
+            if name == "init" and stmt.is_static:
+                self.class_rule_error(f"The constructor 'init' of class '{name_node.name}' cannot be static.", stmt.line)
+            seen.add(name)
         return ClassDef(name_node, superclass, body.statements)
     def static_method(self):
         if not self.in_class_body: self.error("'static' can only be used on methods inside a class body.")
         self.eat(TokenType.STATIC)
         if self.current_token.type != TokenType.FN: self.expected("'fn' after 'static'")
-        node = self.fn_definition(); node.is_static = True
-        return node
-    def fn_definition(self):
+        return self.fn_definition(is_static=True)
+    def fn_definition(self, is_static=False):
         self.eat(TokenType.FN); name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
         params = self.fn_params()
         outer, self.in_class_body = self.in_class_body, False  # 'static' isn't allowed inside a method body
         outer_loops, self.loop_depth = self.loop_depth, 0  # a loop around the definition doesn't count
         outer_function, self.in_function = self.in_function, True
+        outer_method, outer_init = self.method, self.in_init
+        if outer: self.method = (name_node.name, is_static)  # directly in a class body
+        self.in_init = outer and name_node.name == "init" and not is_static
         body = self.block()
         self.in_class_body, self.loop_depth, self.in_function = outer, outer_loops, outer_function
-        return FnDef(name_node, params, body)
+        self.method, self.in_init = outer_method, outer_init
+        node = FnDef(name_node, params, body)
+        node.is_static = is_static
+        return node
     def fn_params(self):
         self.eat(TokenType.LPAREN); params = []
         if self.current_token.type == TokenType.ID:
@@ -422,7 +466,7 @@ class Parser:
         if self.current_token.type == TokenType.ASSIGN:
             self.eat(TokenType.ASSIGN); right = self.assignment()
             if isinstance(left, VarAccess): return VarAssign(left, right)
-            if isinstance(left, MemberAccess): return MemberAssign(left.callee, left.member, right)
+            if isinstance(left, MemberAccess): return self.in_this_class(MemberAssign(left.callee, left.member, right))
             self.error("Only a variable, an object property or an array item can be given a value with '='. "
                        "To compare two values, use '=='.")
         if self.current_token.type in COMPOUND_OPS:
@@ -430,7 +474,7 @@ class Parser:
             op = Token(COMPOUND_OPS[tok.type], tok.value[:-1], tok.line, tok.col)
             right = self.assignment()
             if isinstance(left, VarAccess): return VarAssign(left, BinOp(left, op, right))
-            if isinstance(left, MemberAccess): return MemberCompoundAssign(left.callee, left.member, op, right)
+            if isinstance(left, MemberAccess): return self.in_this_class(MemberCompoundAssign(left.callee, left.member, op, right))
             self.error(f"Only a variable, an object property or an array item can be changed with '{tok.value}'.")
         return left
     def logic_or(self):
@@ -475,11 +519,11 @@ class Parser:
                 node = FnCall(callee=node, args=self.call_arguments())
             elif self.current_token.type == TokenType.LBRACKET:
                 self.eat(TokenType.LBRACKET); index_expr = self.expression(); self.eat(TokenType.RBRACKET)
-                node = MemberAccess(callee=node, member=index_expr)
+                node = self.in_this_class(MemberAccess(callee=node, member=index_expr))
             elif self.current_token.type == TokenType.DOT:
                 self.eat(TokenType.DOT); member_token = self.current_token; self.eat(TokenType.ID)
                 member_as_string_node = String(Token(TokenType.STRING, member_token.value))
-                node = MemberAccess(callee=node, member=member_as_string_node)
+                node = self.in_this_class(MemberAccess(callee=node, member=member_as_string_node))
             else: break
         return node
     def call_arguments(self):
@@ -495,9 +539,9 @@ class Parser:
     def primary(self):
         token = self.current_token
         if token.type == TokenType.FN: return self.lambda_expression()
-        if token.type == TokenType.SELF: self.advance(); return SelfNode(token)
+        if token.type == TokenType.SELF: self.check_in_method("self"); self.advance(); return SelfNode(token)
         if token.type == TokenType.SUPER:
-            self.advance(); self.eat(TokenType.DOT)
+            self.check_in_method("super"); self.advance(); self.eat(TokenType.DOT)
             method_token = self.current_token; self.eat(TokenType.ID)
             return SuperAccess(token, method_token.value)
         if token.type == TokenType.NEW:
@@ -506,7 +550,7 @@ class Parser:
             target = VarAccess(self.current_token); self.eat(TokenType.ID)
             while self.current_token.type == TokenType.DOT:
                 self.eat(TokenType.DOT); member_token = self.current_token; self.eat(TokenType.ID)
-                target = MemberAccess(target, String(Token(TokenType.STRING, member_token.value)))
+                target = self.in_this_class(MemberAccess(target, String(Token(TokenType.STRING, member_token.value))))
             if self.current_token.type != TokenType.LPAREN: self.expected("'(' after the class name", "Like: new Dog()")
             return FnCall(callee=target, args=self.call_arguments())
         if token.type == TokenType.LBRACE:
@@ -603,8 +647,10 @@ class Parser:
                         t.value = [p if isinstance(p, str) else (p[0], p[1] + line - 1, p[2]) for p in t.value]
                 sub = Parser(tokens, file=self.file)
                 sub.end_text = "the closing '}'"
+                sub.classes, sub.method = self.classes, self.method
                 expr = sub.expression(); sub.skip_newlines()
                 if sub.current_token.type != TokenType.EOF: sub.expected("the closing '}'")
+            except ClassRuleError: raise
             except BranError as e:
                 raise ParserError(f"In {{{source}}} at line {line}:{col}: {e}")
             node = BinOp(node, plus, expr)

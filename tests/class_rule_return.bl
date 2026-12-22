@@ -1,0 +1,7 @@
+// A constructor always returns the new instance. A function inside it may return something else.
+class Tank:
+    fn init(size):
+        fn half(x):
+            return x / 2
+        self.size = half(size)
+        return self.size

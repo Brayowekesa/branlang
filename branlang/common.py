@@ -159,7 +159,7 @@ PYTHON_RUNTIME_ERRORS = (TypeError, ValueError, ZeroDivisionError, OverflowError
 _PYTHON_TYPE_NAMES = {
     "'str'": "'string'", "'list'": "'array'", "'dict'": "'object'", "'NoneType'": "'null'",
     "'Closure'": "'function'", "'NativeFunction'": "'function'", "'BuiltInFunction'": "'function'",
-    "'BranFunction'": "'function'", "'BoundMethod'": "'function'", "'ObjBoundMethod'": "'function'",
+    "'BranFunction'": "'function'", "'BoundMethod'": "'function'", "'ObjBoundMethod'": "'function'", "'InstanceMethod'": "'function'",
     "'ObjClass'": "'class'", "'ObjInstance'": "'instance'", "'Module'": "'object'",
 }
 

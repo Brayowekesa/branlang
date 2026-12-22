@@ -81,11 +81,6 @@ class UpvalueRef:
         self.index, self.is_local, self.is_const = index, is_local, is_const
 
 
-class ClassContext:
-    def __init__(self, name, has_superclass):
-        self.name, self.has_superclass = name, has_superclass
-
-
 class LoopContext:
     def __init__(self, locals_count, try_depth, continue_target=None):
         self.locals_count = locals_count      # locals that exist outside the loop body
@@ -105,7 +100,7 @@ class Compiler:
         self.is_script = enclosing is None
         self.kind = 'script' if self.is_script else kind
         self.scope_depth = 0 if self.is_script else 1
-        # Classes being compiled, innermost last; shared by nested compilers.
+        # Names of the classes being compiled, innermost last; shared by nested compilers.
         self.classes = enclosing.classes if enclosing else []
         self.function.in_class = bool(self.classes)
         # Slot 0 holds the callee; in methods it is the instance, named 'self'.
@@ -712,10 +707,8 @@ class Compiler:
             self.declare_variable(name)
 
         superclass = node.superclass
-        self.classes.append(ClassContext(name, superclass is not None))
+        self.classes.append(name)
         if superclass is not None:
-            if superclass.name == name:
-                raise CompileError(f"Class '{name}' can't inherit from itself.")
             # A hidden scope holds the superclass as 'super' for the methods to capture.
             self.begin_scope()
             self.load_variable(superclass.name)
@@ -724,18 +717,9 @@ class Compiler:
             self.emit(Op.INHERIT)
 
         self.load_variable(name)
-        seen = set()
         for method in node.methods:
             method_name = method.name_node.name
-            if method_name in seen:
-                raise CompileError(f"Method '{method_name}' is defined twice in class '{name}'.")
-            seen.add(method_name)
-            if method.is_static:
-                if method_name == 'init':
-                    raise CompileError(f"The constructor 'init' of class '{name}' cannot be static.")
-                kind = 'static'
-            else:
-                kind = 'init' if method_name == 'init' else 'method'
+            kind = 'static' if method.is_static else 'init' if method_name == 'init' else 'method'
             self.compile_function(method, kind)
             self.emit_u16(Op.METHOD, self.name_constant(method_name))
         self.emit(Op.POP)
@@ -744,27 +728,10 @@ class Compiler:
             self.end_scope()
         self.classes.pop()
 
-    def check_not_static(self, keyword):
-        """Reject self/super whose nearest enclosing method is a static method."""
-        compiler = self
-        while compiler is not None and compiler.kind not in ('method', 'init', 'static'):
-            compiler = compiler.enclosing
-        if compiler is not None and compiler.kind == 'static':
-            raise CompileError(f"Cannot use '{keyword}' in static method '{compiler.function.name}'; "
-                               f"static methods have no instance.")
-
-    def visit_SelfNode(self, node):
-        if not self.classes:
-            raise CompileError("Cannot use 'self' outside of a class method.")
-        self.check_not_static('self')
-        self.load_variable("self")
+    # The parser has checked that self and super are in a method (Parser.check_in_method).
+    def visit_SelfNode(self, node): self.load_variable("self")
 
     def visit_SuperAccess(self, node):
-        if not self.classes:
-            raise CompileError("Cannot use 'super' outside of a class method.")
-        self.check_not_static('super')
-        if not self.classes[-1].has_superclass:
-            raise CompileError(f"Cannot use 'super' in class '{self.classes[-1].name}', which has no superclass.")
         self.load_variable("self")
         self.load_variable("super")
         self.emit_u16(Op.GET_SUPER, self.name_constant(node.method))
@@ -783,7 +750,5 @@ class Compiler:
             # The interpreter only fails when the return is actually reached.
             self.emit_raise("Return statement used outside of a function.")
             return
-        if self.kind == 'init':
-            raise CompileError("Cannot return a value from 'init'; it always returns the new instance.")
         self.visit(node.expr)
         self.emit(Op.RETURN)

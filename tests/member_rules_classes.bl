@@ -1,4 +1,4 @@
-// vm-only: classes are implemented in the bytecode VM.
+// Reading and changing members of instances and classes.
 // Member rules for class instances. The VM reads and writes fields with inline fast paths
 // (vm.py GET_INDEX / SET_INDEX) and falls back to _get_member / _set_member for the rest.
 class Box:

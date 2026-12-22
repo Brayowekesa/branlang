@@ -5,7 +5,7 @@
 #   python tests/check_parity_fuzz.py --seed 7 --only 123   print program 123 of seed 7 and what each engine does
 #
 # Each program is made from the features both engines have: variables (mem, const), functions, closures and lambdas,
-# loops, arrays, objects, text, built-ins, classes where both engines have them, imports of modules and files (also
+# loops, arrays, objects, text, built-ins, classes, imports of modules and files (also
 # inside blocks), ask(), throw and try/catch. The names come from a small pool, so they are often shadowed, used too early,
 # used after their block, or wrong on purpose. Some programs are typed into the REPL, one statement at a time.
 # A program is run on the VM and on the AST interpreter, and the output, the error text and whether it failed are compared.
@@ -38,7 +38,22 @@ KEYS = ["k", "v", "name"]
 TEXTS = ["", "a", "hi there", "3", "2.5", "b,c", "Q", "\\n", "\\\"q\\\"", "\\{x\\}", "é"]
 NUMBERS = ["0", "1", "2", "3", "7", "10", "0.5", "2.0", "1e3", "2.5"]
 FILES = ["m0.bl", "m1.bl"]
-KINDS = ["number", "number", "number", "array", "array", "object", "text", "bool", "function"]
+CLASSES = ["A", "B", "C"]
+METHODS = ["m", "get", "k", "_p"]  # k is also a property that many objects have; _p is private
+# The special methods, with how many values each takes and what it should return.
+SPECIAL_METHODS = {"__str__": (0, "text"), "__len__": (0, "number"), "__iter__": (0, "array"), "__neg__": (0, None),
+                   **{f"__{name}__": (1, None) for name in ("add", "sub", "mul", "div", "mod", "pow", "radd", "rsub", "rmul", "rdiv")},
+                   **{f"__{name}__": (1, "bool") for name in ("eq", "ne", "lt", "gt", "le", "ge")}}
+KINDS = ["number", "number", "number", "array", "array", "object", "text", "bool", "function", "instance", "instance"]
+
+
+class ClassMade:
+    """What the maker knows of a class: how many values its constructor and each method take."""
+    def __init__(self, name, parent):
+        self.name, self.parent = name, parent
+        self.init = parent.init if parent else 0
+        self.methods = dict(parent.methods) if parent else {}
+        self.statics = dict(parent.statics) if parent else {}
 
 
 class Maker:
@@ -50,6 +65,9 @@ class Maker:
         self.counters = 0
         self.budget = rng.randint(3, 8) if in_file else rng.randint(6, 40)  # about how many statements it has
         self.scopes = [{}]  # the names of each open block: name -> what it holds ("number", ..., or a function's arity)
+        self.classes = {}  # name -> ClassMade
+        self.in_method = None  # the ClassMade whose method is being made: self is an instance of it
+        self.has_classes = rng.random() < 0.5
         self.functions_open = []  # the names of the functions around the statement being made
         self.slips = rng.choice([0, 0.01, 0.03, 0.08])  # how often it goes wrong on purpose
         self.guarded = rng.choice([20, 75, 90])  # percent of its statements in a try, so an error doesn't end it
@@ -82,6 +100,7 @@ class Maker:
     def value(self, kind=None, depth=2):
         """An expression that gives this kind of value (or any kind)."""
         if kind is None or self.slip(): kind = self.rng.choice(KINDS)
+        if kind == "instance" and not self.classes: kind = "object"
         if depth <= 0 or self.chance(30):
             name = self.named(kind)
             if name and self.chance(75): return name
@@ -100,6 +119,48 @@ class Maker:
 
     def simple_function(self): return "fn(x) => x"
 
+    def simple_instance(self):
+        if self.in_method and self.chance(50): return "self"
+        return self.new_instance(0)
+
+    def make_instance(self, depth): return self.pick(self.new_instance(depth), self.on_instance(depth))
+
+    def new_instance(self, depth):
+        made = self.a_class()
+        if made is self.in_method and not self.slip(): return "self"  # or making one could go on without end
+        return f"new {made.name}({self.arguments(made.init, depth)})"
+
+    def a_class(self): return self.rng.choice(list(self.classes.values()))
+
+    def arguments(self, count, depth):
+        return ", ".join(self.value("number", depth) for _ in range(count + self.slip()))
+
+    def an_instance(self):
+        if self.in_method and self.chance(50): return "self"
+        return self.named("instance") or self.simple_instance()
+
+    def on_instance(self, depth):
+        """Something done with an instance or a class: a method call, an operator, a property."""
+        made, instance = self.a_class(), self.an_instance()
+        if instance == "self" and self.in_method: made = self.in_method
+        roll = self.rng.random()
+        if roll < 0.40 and made.methods and not (self.in_method and not self.slip()):
+            name = self.rng.choice(list(made.methods))
+            special = name.startswith("__")
+            if not special or self.chance(20): return f"{instance}.{name}({self.arguments(made.methods[name], depth)})"
+        if roll < 0.50 and made.statics:
+            name = self.rng.choice(list(made.statics))
+            return f"{made.name}.{name}({self.arguments(made.statics[name], depth)})"
+        if roll < 0.70: return f"{instance}.{self.pick('k', 'k', 'v', '_p', 'm')}"
+        if self.in_method and not self.slip(): return f"{instance}.k"  # an operator could call this same method
+        if roll < 0.90:
+            both = [instance, self.pick(self.value("number", 0), self.an_instance(), self.value(None, 0))]
+            self.rng.shuffle(both)
+            return f"({both[0]} {self.pick('+', '+', '-', '*', '/', '%', '**', '==', '!=', '<', '>', '<=', '>=')} {both[1]})"
+        return self.pick(f"len({instance})", f"(-{instance})", f'"{{{instance}}}"', f"str({instance})", f"type({instance})",
+                         f"[{instance}] == [{instance}]", f"sort([{instance}, {instance}])", f"map([1, 2], {made.name})",
+                         f"{instance}[{self.simple_text()}]", f"{made.name}.{self.pick('m', 'make', '_p')}", made.name)
+
     def make_number(self, depth):
         number = lambda: self.value("number", depth)
         roll = self.rng.random()
@@ -116,6 +177,7 @@ class Maker:
         if roll < 0.82: return f"({self.value(None, depth)} ?? {number()})"
         if roll < 0.86: return f"reduce({self.value('array', depth)}, {self.function(2, depth)}, {number()})"
         if roll < 0.88: return self.pick("askInt()", 'askFloat("? ")')
+        if roll < 0.89 and self.classes: return self.on_instance(depth)
         if roll < 0.90: return "math." + self.pick("pi", f"sin({number()})", f"floor({number()})", "sine(1)")
         return self.pick(f"len({self.value(self.pick('array', 'text', 'object'), depth)})", f"int({number()})", f"float({number()})",
                          f"abs({number()})", f"round({number()})", f"round({number()}, {self.pick('0', '1', '2')})",
@@ -197,6 +259,8 @@ class Maker:
         if self.functions_open: kinds += ["return"] * 2
         if depth > 0 and self.budget > 0:
             kinds += ["fn"] * 6 + ["counter"] * 2 + ["when"] * 4 + ["for"] * 3 + ["forin"] * 3 + ["loop"] * 2 + ["try"] * 6
+            if self.has_classes: kinds += ["class"] * (4 if len(self.classes) < 2 else 1)
+        if self.classes: kinds += ["property"] * 3 + ["use"] * 4
         kinds += ["import"] * 2
         if self.slip() and self.chance(20): kinds = ["return", "leave", "throw"]  # also where they aren't allowed
         return getattr(self, "do_" + self.rng.choice(kinds))(depth, loop)
@@ -244,7 +308,9 @@ class Maker:
 
     def do_throw(self, depth, loop): return self.pick("throw ", "yeet ") + self.value()
 
-    def do_return(self, depth, loop): return "return " + self.value(None if self.chance(40) else "number")
+    def do_return(self, depth, loop):
+        if self.functions_open and self.functions_open[-1] == "init" and not self.slip(): return self.do_show(depth, loop)
+        return "return " + self.value(None if self.chance(40) else "number")
 
     def do_leave(self, depth, loop): return self.pick("break", "continue")
 
@@ -262,6 +328,53 @@ class Maker:
         body = self.block(depth, [(parameter, "number") for parameter in parameters], last=last)
         self.functions_open.pop()
         return f"fn {name}({', '.join(parameters)}):\n{body}"
+
+    def do_property(self, depth, loop):
+        target = f"{self.an_instance()}.{self.pick('k', 'k', 'v', '_p', 'm')}"
+        return f"{target} {self.pick('=', '=', '+=', '*=')} {self.value('number')}"
+
+    def do_use(self, depth, loop): return f"show({self.on_instance(1)})"
+
+    def do_class(self, depth, loop):
+        name = self.rng.choice(CLASSES)
+        parents = [made for made in self.classes.values() if made.name != name or self.slip()]
+        parent = self.rng.choice(parents) if parents and self.chance(50) else None
+        made = ClassMade(name, parent)
+        code = f"class {name}{'(' + parent.name + ')' if parent else ''}:"
+        if self.slip(): code = f"class {name}({self.pick('x', 'len', 'Z', name)}):"
+        chosen = (["init"] if self.chance(70) else []) + self.rng.sample(METHODS, self.pick(0, 1, 2)) \
+            + self.rng.sample(sorted(SPECIAL_METHODS), self.pick(0, 1, 2, 3)) + self.rng.sample(["make", "_s"], self.pick(0, 0, 1))
+        if not chosen or self.slip(): chosen.append(self.pick("m", "init"))
+        for method in chosen:
+            code += "\n" + "\n".join("    " + line for line in self.method(made, method, depth).split("\n"))
+        self.classes[name] = made
+        return code
+
+    def method(self, made, name, depth):
+        count, result = SPECIAL_METHODS.get(name, (self.pick(0, 1, 1, 2), "number"))
+        if name == "init" and made.parent: count = self.pick(made.parent.init, count)
+        is_static = name in ("make", "_s") or self.slip()
+        parameters = self.rng.sample(VARIABLES, count + (name != "init" and self.slip()))
+        outer, self.in_method = self.in_method, None if is_static and not self.slip() else made
+        outer_functions, self.functions_open = self.functions_open, self.functions_open + [name]
+        outer_functions_known, first, last = self.scopes, [], []
+        # The functions around it are left out, as they could call this method again without end.
+        self.scopes = [{known: kind for known, kind in scope.items() if not isinstance(kind, int)} for scope in self.scopes]
+        self.scopes.append({parameter: "number" for parameter in parameters})
+        if made.parent and (self.chance(60) or self.slip()) and not is_static:
+            to_call = [("init", made.parent.init)] if name == "init" else \
+                [(name, made.parent.methods[name])] if name in made.parent.methods else []
+            for called, needed in to_call: first.append(f"mem c = super.{called}({self.arguments(needed, 0)})")
+        if name == "init" and not is_static:
+            first += [f"self.{key} = {self.value('number', 1)}" for key in self.rng.sample(["k", "v", "_p"], self.pick(1, 2))]
+        elif not self.slip(): last.append(lambda: "return " + self.value(result or self.pick("number", "instance"), 1))
+        if self.slip(): last.append(lambda: "return 1")
+        body = self.block(min(depth, 2), [(parameter, "number") for parameter in parameters], first=first, last=last,
+                          count=self.pick(1, 1, 2))
+        self.scopes, self.functions_open, self.in_method = outer_functions_known, outer_functions, outer
+        if name == "init": made.init = count
+        else: (made.statics if is_static else made.methods)[name] = count
+        return f"{'static ' if is_static else ''}fn {name}({', '.join(parameters)}):\n{body}"
 
     def do_counter(self, depth, loop):
         """Closures that share a variable, or a function that calls itself and ends."""

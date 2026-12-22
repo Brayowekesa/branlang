@@ -1,4 +1,4 @@
-// vm-only: classes are implemented in the bytecode VM.
+// Classes.
 show("--- basics ---")
 class Animal:
   fn init(name, sound):

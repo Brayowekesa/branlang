@@ -13,7 +13,7 @@ How it was done:
 3. About 130 programs with typical beginner mistakes were run on both engines: habits from Python, JavaScript and MATLAB,
    typing slips, text copied from a web page, and forgetting a step.
 
-Both engines gave the same output and the same errors in all three parts, except for classes, which only the VM had.
+Both engines gave the same output and the same errors in all three parts.
 
 ## Sticking points, in the order a beginner meets them
 

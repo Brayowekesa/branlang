@@ -653,7 +653,6 @@ catch e:
 
 ## Classes
 
-<!-- check: vm-only -->
 ```branlang
 class Vec:
   fn init(x, y):          # constructor; called by new Vec(...)
@@ -679,11 +678,10 @@ show(new Vec(1, 2) + new Vec(3, 4))   # Vec(4, 6)
     `__eq__`, `__ne__`, `__lt__`, `__gt__`, `__le__`, `__ge__`, `__str__`, plus `__radd__`, `__rsub__`,
     `__rmul__` and `__rdiv__` for when the instance is on the right (e.g. `2 * v`).
 *   `static fn name(...)` declares a static method, called on the class: `Math2.square(3)`. Static methods
-    have no `self`/`super` (a compile-time error), are inherited by subclasses (`Sub.square(3)`), follow the
+    have no `self`/`super` (an error before the program starts), are inherited by subclasses (`Sub.square(3)`), follow the
     same `_private` rule, and can only be called on the class: `obj.square(3)` is an error.
 *   `len(obj)` calls the class's `__len__()`, which must return a non-negative int.
 *   `for item in obj` loops over what the class's `__iter__()` returns (an array, or an object's keys).
-*   Classes are only supported by the VM engine (the default), not by `--ast`.
 
 ## Running the Tests
 
@@ -692,7 +690,7 @@ Each `tests/<name>.bl` is run and its output compared with `tests/<name>.out`
 
 ```bash
 python run_tests.py        # bytecode VM
-python run_tests.py --ast  # AST interpreter (skips tests marked `// vm-only` on their first line)
+python run_tests.py --ast  # AST interpreter
 ```
 
 The suite also runs `tests/check_reference.py`, which fails if a built-in or module member (or one of

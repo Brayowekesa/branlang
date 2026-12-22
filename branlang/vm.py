@@ -11,6 +11,8 @@ from .common import undefined_variable_message, undeclared_assignment_message, t
 from .common import allow_deep_recursion
 from .bytecode import Op, NativeFunction, Closure, Upvalue, UNSET
 from .compiler import Compiler
+from . import objects
+from .objects import ObjClass, ObjInstance
 
 __all__ = ['VM', 'VMError', 'CompileError', 'Compiler']
 
@@ -53,25 +55,6 @@ class _ActiveVMs(threading.local):
 _ACTIVE = _ActiveVMs()
 _threads_lock = threading.Lock()  # for VM.thread_calls
 
-BINARY_DUNDERS = {
-    '__add__': ('+', '__radd__'), '__sub__': ('-', '__rsub__'), '__mul__': ('*', '__rmul__'),
-    '__div__': ('/', '__rdiv__'), '__mod__': ('%', None), '__pow__': ('**', None),
-    '__lt__': ('<', None), '__gt__': ('>', None), '__le__': ('<=', None), '__ge__': ('>=', None),
-}
-
-
-class ObjClass:
-    bran_type = "class"
-
-    def __init__(self, name, vm):
-        self.name, self.methods, self.superclass = name, {}, None
-        self.vm = vm  # the VM that made it, for calls from a thread where no VM is running
-        self.statics = {}  # static methods, called on the class itself
-
-    def __repr__(self):
-        return f"<class {self.name}>"
-
-
 class ObjBoundMethod:
     """A method looked up on an instance (or via super), remembering its receiver."""
     __slots__ = ('receiver', 'method')
@@ -82,94 +65,6 @@ class ObjBoundMethod:
 
     def __repr__(self):
         return f"<fn {self.method.function.name}>"
-
-
-class ObjInstance:
-    """An instance of a BranLang class. Python operators on it dispatch to the
-    class's __add__, __eq__, __str__, ... methods, run by the active VM."""
-    __slots__ = ('klass', 'fields')
-
-    @property
-    def bran_type(self):
-        return self.klass.name
-
-    def __init__(self, klass):
-        self.klass, self.fields = klass, {}
-
-    def _call(self, name, args):
-        method = self.klass.methods[name]
-        if _ACTIVE.stack:
-            return _ACTIVE.stack[-1].call_method(self, method, args)
-        return self.klass.vm.on_this_thread(lambda vm: vm.call_method(self, method, args))
-
-    def bran_len(self):
-        """len(instance), via the class's __len__ method (used by the len() builtin)."""
-        if '__len__' not in self.klass.methods:
-            raise VMError(f"len() needs a __len__ method, but class '{self.klass.name}' has none.")
-        n = self._call('__len__', [])
-        if not isinstance(n, int) or isinstance(n, bool) or n < 0:
-            raise VMError(f"__len__ of class '{self.klass.name}' must return a non-negative int, "
-                          f"but returned {type_name(n)} '{to_text(n)}'.")
-        return n
-
-    def _binary(self, name, other):
-        if name in self.klass.methods:
-            return self._call(name, [other])
-        symbol, reflected = BINARY_DUNDERS[name]
-        if reflected and isinstance(other, ObjInstance) and reflected in other.klass.methods:
-            return other._call(reflected, [self])
-        raise VMError(f"Unsupported operand for {symbol}: '{self.klass.name}' instance has no {name} method.")
-
-    def _reflected(self, name, other):
-        symbol = {'__radd__': '+', '__rsub__': '-', '__rmul__': '*', '__rdiv__': '/'}[name]
-        if name in self.klass.methods:
-            return self._call(name, [other])
-        raise VMError(f"Unsupported operand for {symbol}: '{self.klass.name}' instance has no {name} method.")
-
-    def __add__(self, other): return self._binary('__add__', other)
-    def __sub__(self, other): return self._binary('__sub__', other)
-    def __mul__(self, other): return self._binary('__mul__', other)
-    def __truediv__(self, other): return self._binary('__div__', other)
-    def __mod__(self, other): return self._binary('__mod__', other)
-    def __pow__(self, other): return self._binary('__pow__', other)
-    def __lt__(self, other): return self._binary('__lt__', other)
-    def __gt__(self, other): return self._binary('__gt__', other)
-    def __le__(self, other): return self._binary('__le__', other)
-    def __ge__(self, other): return self._binary('__ge__', other)
-    def __radd__(self, other): return self._reflected('__radd__', other)
-    def __rsub__(self, other): return self._reflected('__rsub__', other)
-    def __rmul__(self, other): return self._reflected('__rmul__', other)
-    def __rtruediv__(self, other): return self._reflected('__rdiv__', other)
-
-    def __neg__(self):
-        if '__neg__' in self.klass.methods:
-            return self._call('__neg__', [])
-        raise VMError(f"Unsupported operand for unary -: '{self.klass.name}' instance has no __neg__ method.")
-
-    def __eq__(self, other):
-        if '__eq__' in self.klass.methods:
-            return self._call('__eq__', [other])
-        return self is other
-
-    def __ne__(self, other):
-        if '__ne__' in self.klass.methods:
-            return self._call('__ne__', [other])
-        if '__eq__' in self.klass.methods:
-            return not self._call('__eq__', [other])
-        return self is not other
-
-    __hash__ = object.__hash__
-
-    def __str__(self):
-        if '__str__' in self.klass.methods:
-            return to_text(self._call('__str__', []))
-        return f"<{self.klass.name} instance>"
-
-    __repr__ = __str__
-
-
-def _is_private(key):
-    return key.startswith('_') and not (key.startswith('__') and key.endswith('__'))
 
 
 class InputState:
@@ -215,6 +110,8 @@ BUILTINS = make_builtins(VMError, _call_value, _is_callable)
 
 
 class VM:
+    Error = VMError  # for the classes it makes (objects.py)
+
     def __init__(self, script, stdin_text=None, input_state=None, module_cache=None):
         self.globals = {}
         self.const_globals = set()
@@ -254,6 +151,12 @@ class VM:
         if _ACTIVE.stack:
             return _ACTIVE.stack[-1].call_value(callee, args)
         return self.on_this_thread(lambda vm: vm.call_value(callee, args))
+
+    def call_method_of(self, instance, method, args):
+        """An instance's __add__, __str__, ... for objects.py: run by the VM that is executing in this thread."""
+        if _ACTIVE.stack:
+            return _ACTIVE.stack[-1].call_method(instance, method, args)
+        return self.on_this_thread(lambda vm: vm.call_method(instance, method, args))
 
     def on_this_thread(self, run):
         """run(vm) with a VM for this thread, where none is running yet. This VM may be running in its own
@@ -631,7 +534,9 @@ class VM:
                     obj = stack[-1]
                     if isinstance(obj, list): stack[-1] = iter(obj)
                     elif isinstance(obj, dict): stack[-1] = iter(list(obj))  # keys at the start; the body may add more
-                    elif isinstance(obj, ObjInstance): stack[-1] = self._iter_instance(obj)
+                    elif isinstance(obj, ObjInstance):
+                        items = objects.items_of(obj)
+                        stack[-1] = iter(items if isinstance(items, list) else list(items))
                     else: raise VMError(not_iterable_message(obj))
 
                 elif op == PRINT_N:
@@ -649,14 +554,10 @@ class VM:
                 elif op == RAISE:
                     raise VMError(str(pop()))
                 elif op == CLASS:
-                    push(ObjClass(constants[(code[ip] << 8) | code[ip + 1]], self)); ip += 2
+                    push(ObjClass(constants[(code[ip] << 8) | code[ip + 1]], self, ObjBoundMethod)); ip += 2
                 elif op == INHERIT:
-                    klass = pop(); superclass = stack[-1]
-                    if not isinstance(superclass, ObjClass):
-                        raise VMError(f"Class '{klass.name}' can only inherit from a class.")
-                    klass.methods.update(superclass.methods)
-                    klass.statics.update(superclass.statics)
-                    klass.superclass = superclass
+                    klass = pop()
+                    klass.inherit(stack[-1])
                 elif op == METHOD:
                     name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     method = pop()
@@ -665,10 +566,7 @@ class VM:
                 elif op == GET_SUPER:
                     name = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     superclass = pop(); instance = pop()
-                    method = superclass.methods.get(name)
-                    if method is None:
-                        raise VMError(f"Superclass '{superclass.name}' has no method '{name}'.")
-                    push(ObjBoundMethod(instance, method))
+                    push(superclass.method_for_super(instance, name))
                 elif op == ASK:
                     kind = code[ip]; ip += 1
                     push(self._ask(pop(), kind))
@@ -745,17 +643,7 @@ class VM:
     @staticmethod
     def _get_member(obj, key, in_class):
         # GET_INDEX in _execute has inline fast paths for the common cases; keep them in step.
-        if isinstance(obj, ObjInstance):
-            if not isinstance(key, str): raise VMError("Property name must be a string.")
-            if not in_class and _is_private(key):
-                raise VMError(f"Cannot access private property '{key}' outside of a class.")
-            if key in obj.fields: return obj.fields[key]
-            method = obj.klass.methods.get(key)
-            if method is not None: return ObjBoundMethod(obj, method)
-            if key in obj.klass.statics:
-                raise VMError(f"'{key}' is a static method of class '{obj.klass.name}'; "
-                              f"call it on the class: {obj.klass.name}.{key}(...)")
-            raise VMError(f"'{obj.klass.name}' instance has no property '{key}'.")
+        if isinstance(obj, (ObjInstance, ObjClass)): return objects.get_member(obj, key, in_class)
         if isinstance(obj, list):
             if not isinstance(key, int) or not (0 <= key < len(obj)): raise VMError(array_index_message(obj, key))
             return obj[key]
@@ -767,22 +655,12 @@ class VM:
         if isinstance(obj, str):
             if not isinstance(key, str): raise VMError(string_index_message(key))
             return BoundMethod(obj, key)
-        if isinstance(obj, ObjClass):
-            if key in obj.statics:
-                if not in_class and _is_private(key):
-                    raise VMError(f"Cannot access private static method '{key}' outside of a class.")
-                return obj.statics[key]
-            raise VMError(f"Use 'new {obj.name}(...)' to create an instance before accessing '{key}'.")
         raise VMError(MEMBER_ACCESS_MESSAGE)
 
     @staticmethod
     def _set_member(obj, key, value, in_class):
         # SET_INDEX in _execute has inline fast paths for the common cases; keep them in step.
-        if isinstance(obj, ObjInstance):
-            if not isinstance(key, str): raise VMError("Property name must be a string.")
-            if not in_class and _is_private(key):
-                raise VMError(f"Cannot access private property '{key}' outside of a class.")
-            obj.fields[key] = value
+        if isinstance(obj, ObjInstance): objects.set_property(obj, key, value, in_class)
         elif isinstance(obj, dict):
             if not isinstance(key, str): raise VMError("Object key must be a string.")
             obj[key] = value
@@ -791,17 +669,6 @@ class VM:
             obj[key] = value
         else:
             raise VMError(MEMBER_ASSIGN_MESSAGE)
-
-    def _iter_instance(self, obj):
-        """Iterator for `for item in instance`, from the class's __iter__ method."""
-        method = obj.klass.methods.get('__iter__')
-        if method is None:
-            raise VMError(f"Cannot loop over a '{obj.klass.name}' instance: its class has no __iter__ method.")
-        items = self.call_method(obj, method, [])
-        if isinstance(items, list): return iter(items)
-        if isinstance(items, dict): return iter(list(items))
-        raise VMError(f"__iter__ of class '{obj.klass.name}' must return an array or object, "
-                      f"but returned {type_name(items)}.")
 
     def _ask(self, prompt, kind):
         text = self.input.read(to_text(prompt) if prompt is not None else "")

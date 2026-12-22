@@ -28,7 +28,7 @@ two engines print different checksums.
 | `closures` | `map`/`filter`/`reduce` with lambdas, a counter closure, an adder made by a function | 60,000 (600) |
 | `strings` | interpolation, `+`, `join`, `split`, `upper`/`lower`/`trim` | 40,000 (400) |
 | `data` | matrix multiplication with nested arrays (`N` x `N`), then `N * 200` objects read and updated | 45 (8) |
-| `classes` | a 2-D vector class with `__add__`, method calls and fields (VM only: the AST engine has no classes) | 30,000 (300) |
+| `classes` | a 2-D vector class with `__add__`, method calls and fields (the AST engine got classes later, so the results below have none for it) | 30,000 (300) |
 | `engineering` | Simpson's rule on `math.sin(x) * math.exp(-x / 5)`, then an explicit-Euler damped spring with `max`/`abs` | 100,000 (1,000) |
 
 The benchmarks are **not** golden tests in `tests/` (they would be slow at full size, and `tests/` is for

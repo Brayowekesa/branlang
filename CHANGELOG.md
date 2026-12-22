@@ -32,7 +32,12 @@ ones, and a difference is made as small as possible before it is shown. It found
 - `for i from [1] to [5]:` gave Python's own error text on the AST interpreter, and could change the array.
 - `null / z` with a complex `z` of 0 is "Division by zero." on the VM too.
 
-Tests: `tests/parity_fuzz_finds.bl`, `tests/check_parity_fuzz.py`, `tests/beginner_hints.bl`, `tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`,
+**Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,
+private properties and all special methods. Both engines share the code for instances (`branlang/objects.py`), and the
+rules checked before a program starts (`return` in `init`, `self` outside a method, ...) moved from the compiler to the
+parser. The random programs use classes as well, and no feature is VM-only any more.
+
+Tests: `tests/class_*.bl`, `tests/parity_fuzz_finds.bl`, `tests/check_parity_fuzz.py`, `tests/beginner_hints.bl`, `tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`,
 `tests/check_cli.py`.
 
 ## v0.8.0 (2026-12-22), fewer traps for beginners

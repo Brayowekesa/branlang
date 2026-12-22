@@ -1,0 +1,28 @@
+5 12 ["5", "6"] 7
+["hidden"] <class Point> <Point instance> <fn plus> <Point instance> 5 Point class function
+caught: Cannot access private property '_hidden' outside of a class.
+caught: 'Point' instance has no property 'missing'.
+caught: Expected 1 arguments but got 0.
+caught: Expected 1 arguments but got 0.
+caught: Use 'new Point(...)' to create an instance before accessing 'plus'.
+caught: 'p' is a Point, not a function, so it can't be called.
+C then B then A made by A
+C then B then A
+12 21
+$6 radd 1 text $5 [$5] {"m": $5}
+10 divided
+__eq__ called
+__eq__ called
+true false
+caught: Unsupported operand for -: 'Money' instance has no __sub__ method.
+caught: Unsupported operand for -: 'Money' instance has no __rsub__ method.
+caught: Unsupported operand for unary -: 'Money' instance has no __neg__ method.
+caught: Unsupported operand for <: 'Money' instance has no __lt__ method.
+caught: len() needs a __len__ method, but class 'Money' has none.
+$6
+caught: Maximum recursion depth exceeded.
+caught: Maximum recursion depth exceeded.
+caught: Maximum recursion depth exceeded.
+caught: Maximum recursion depth exceeded.
+caught: Maximum recursion depth exceeded.
+caught: Class 'Broken' can only inherit from a class.

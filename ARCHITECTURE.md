@@ -14,7 +14,7 @@ source.bl ──► Lexer ──► tokens ──► Parser ──► AST ─┬
                                                   └─► Compiler ──► bytecode Chunk ──► VM (default)
                                                      (compiler.py)  (bytecode.py)      (vm.py)
 
-Shared by both engines:  natives.py (built-in functions)
+Shared by both engines:  natives.py (built-in functions), objects.py (classes and instances)
                          stdlib/    (import "math", "plot", ...; branlang/stdlib/)
                          common.py  (errors, line numbers, error messages)
 Front ends:              cli.py (CLI; python -m branlang), repl.py, app.py (web IDE; liverun.py, sandbox.py),
@@ -36,10 +36,11 @@ Inside it, modules import each other with relative imports (`from .common import
 | File | Job |
 |---|---|
 | `branlang/lexer.py` | Turns text into tokens. Handles keywords (including aliases such as `yeet` for `throw`), indentation (INDENT/DEDENT), string escapes, `{expr}` interpolation (TEMPLATE tokens), and numbers with `_` separators or scientific notation. |
-| `branlang/parser_ast.py` | Turns tokens into AST nodes. It stamps `node.line` and `node.file` on every statement for error messages. String interpolation becomes `"" + ...` additions here, so the engines never see it. |
+| `branlang/parser_ast.py` | Turns tokens into AST nodes. It stamps `node.line` and `node.file` on every statement for error messages. String interpolation becomes `"" + ...` additions here, so the engines never see it. The rules of classes that need no running (`self` outside a method, `return` in `init`, a method defined twice, ...) are checked here too, once for both engines. |
 | `branlang/interpreter.py` | Tree-walking engine (`python branlang.py --ast file.bl`). It is simple and acts as the reference for what the language means. |
 | `branlang/compiler.py` | Turns the AST into bytecode, and records a line table (`mark_line`) for error messages. Names are found as in the AST interpreter, which looks them up while running: a local is found at compile time, but a name that a nested function uses before its block declares it is hoisted (a local holding `UNSET` from the block's start, `hoist_names`) and looked up with `GET_DYNAMIC`/`SET_DYNAMIC`. Each closure keeps the globals of the file it was made in (`Closure.globals`). `import "file.bl"` inside a block puts the file's names in a hidden namespace local (`IMPORT_SCOPED`), and a name whose constness can change while its block runs keeps it in a hidden local (`changing_consts`), both checked by the dynamic lookups. |
 | `branlang/bytecode.py` | Opcodes, `Chunk`, and VM value types (closures, classes, instances, `NativeFunction`). |
+| `branlang/objects.py` | Classes and instances (`ObjClass`, `ObjInstance`), shared by both engines: property and method lookup, `_private` rules, inheritance, and Python's operators calling `__add__`, `__eq__`, `__str__`, ... An engine supplies its error class, what a bound method is, and `call_method_of`, which runs a method. |
 | `branlang/vm.py` | Stack-based bytecode engine, the default (`python branlang.py file.bl`). |
 | `branlang/natives.py` | `make_builtins(Error, call, is_callable)`, the built-in functions shared by both engines (`len`, `map`, `range`, `vibe`, ...), and `call_string_method` (`text.upper()`, `text.split(",")`, ...). |
 | `branlang/common.py` | `BranError` and its subclasses, `note_location`, `describe` (the user-facing error text, including the Gen Z wording), and `from_python_error` (turns Python exceptions into BranLang errors). |
@@ -73,7 +74,7 @@ These are the rules the project relies on. Breaking one is a bug, even if the ch
 1. **Both engines behave the same.** For every program, the VM and the AST interpreter print the same
    output and the same error text. Any behaviour change is made in both engines in the same change.
    `python tests/check_parity_fuzz.py --random` looks for differences with new random programs: run it after a change to an engine.
-   The only exception is a test marked `// vm-only` on its first line, for things the AST engine cannot do.
+   There are no exceptions: both engines have every feature. (A test can be marked `// vm-only` on its first line; none is.)
 2. **One parser.** Syntax lives only in `branlang/lexer.py` and `branlang/parser_ast.py`. Syntax sugar (interpolation,
    compound assignment, aliases) is removed in the parser where possible, so the engines stay small.
 3. **Built-ins live in one place.** A built-in function goes in `branlang/natives.py`, or in a stdlib module, never in only one engine.
