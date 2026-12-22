@@ -19,7 +19,7 @@ early [2, 3]
 --- try / catch ---
 before
 caught: Division by zero.
-caught: Array index out of bounds: 5
+caught: Array index out of bounds: 5. The array has 2 items: numbers 0 to 1.
 attempts 2
 caught: Undefined variable 'undefined_thing'. Declare it first with: mem undefined_thing = ...
 --- const ---

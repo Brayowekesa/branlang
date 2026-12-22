@@ -2,7 +2,7 @@
 import copy
 import threading
 
-from .natives import (make_builtins, call_string_method, is_untouched_builtin, type_name, not_callable_message, string_index_message,
+from .natives import (make_builtins, call_string_method, is_untouched_builtin, type_name, not_callable_message, not_iterable_message, array_index_message, string_index_message,
                      MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE)
 from . import stdlib
 from .common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
@@ -378,7 +378,7 @@ class VM:
                     try:
                         push(globals_[name])
                     except KeyError:
-                        raise VMError(undefined_variable_message(name)) from None
+                        raise VMError(undefined_variable_message(name, globals_)) from None
                 elif op == ADD:
                     b = pop(); a = stack[-1]
                     stack[-1] = to_text(a) + to_text(b) if isinstance(a, str) or isinstance(b, str) else a + b
@@ -427,7 +427,7 @@ class VM:
                                 continue
                             callee = init
                         else:
-                            name = frame.function.chunk.call_names.get(call_ip, 'expression')
+                            name = frame.function.chunk.call_names.get(call_ip)
                             raise VMError(not_callable_message(name, callee))
                     function = callee.function
                     if argc != function.arity:
@@ -588,7 +588,7 @@ class VM:
                         break
                     else:  # no enclosing declaration has run yet: the global
                         if name not in globals_:
-                            raise VMError(undefined_variable_message(name))
+                            raise VMError(undefined_variable_message(name, globals_))
                         push(globals_[name])
                 elif op == SET_DYNAMIC:
                     dyn = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
@@ -631,7 +631,7 @@ class VM:
                     if isinstance(obj, list): stack[-1] = iter(obj)
                     elif isinstance(obj, dict): stack[-1] = iter(list(obj))  # keys at the start; the body may add more
                     elif isinstance(obj, ObjInstance): stack[-1] = self._iter_instance(obj)
-                    else: raise VMError("ForEach only works on arrays and objects.")
+                    else: raise VMError(not_iterable_message(obj))
 
                 elif op == PRINT_N:
                     count = code[ip]; ip += 1
@@ -756,8 +756,7 @@ class VM:
                               f"call it on the class: {obj.klass.name}.{key}(...)")
             raise VMError(f"'{obj.klass.name}' instance has no property '{key}'.")
         if isinstance(obj, list):
-            if not isinstance(key, int): raise VMError("Array index must be an integer.")
-            if not (0 <= key < len(obj)): raise VMError(f"Array index out of bounds: {to_text(key)}")
+            if not isinstance(key, int) or not (0 <= key < len(obj)): raise VMError(array_index_message(obj, key))
             return obj[key]
         if isinstance(obj, dict):
             if not isinstance(key, str): raise VMError("Object key must be a string.")
@@ -787,8 +786,7 @@ class VM:
             if not isinstance(key, str): raise VMError("Object key must be a string.")
             obj[key] = value
         elif isinstance(obj, list):
-            if not isinstance(key, int): raise VMError("Array index must be an integer.")
-            if not (0 <= key < len(obj)): raise VMError(f"Array index out of bounds: {to_text(key)}")
+            if not isinstance(key, int) or not (0 <= key < len(obj)): raise VMError(array_index_message(obj, key))
             obj[key] = value
         else:
             raise VMError(MEMBER_ASSIGN_MESSAGE)

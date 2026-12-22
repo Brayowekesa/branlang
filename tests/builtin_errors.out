@@ -10,10 +10,10 @@ round(complex power) = 0+2.83j
 int(null) -> Cannot convert null 'null' to int.
 int(array) -> Cannot convert array '["a", true, null]' to int.
 float(object) -> Cannot convert object '{"a": null}' to float.
-array + function -> Can only concatenate array (not "function") to array
-array + built-in -> Can only concatenate array (not "function") to array
-module - 1 -> Unsupported operand type(s) for -: 'object' and 'int'
-[1][true] -> Array index out of bounds: true
+array + function -> Can't use '+' between array and function.
+array + built-in -> Can't use '+' between array and function.
+module - 1 -> Can't use '-' between object and int.
+[1][true] -> Array index out of bounds: true. The array has 1 item: number 0.
 text % number -> The % operator gives the remainder of dividing two numbers; it doesn't work on this text.
 50% % number -> The % operator gives the remainder of dividing two numbers; it doesn't work on this text.
 --- text methods ---

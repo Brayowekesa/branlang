@@ -128,14 +128,53 @@ class Parser:
         self.file = file  # source file name, reported with runtime errors (None for the main script)
         self.in_class_body = False  # 'static fn' is only allowed directly in a class body
         self.end_text = token_type_text(TokenType.EOF)  # what error messages call the end of the tokens
+        self.in_function = False  # whether the statement being parsed is in a function (for an error's hint)
         self.loop_depth = 0  # loops around the statement being parsed, inside the current function
     def error(self, message):
         raise note_location(ParserError(message), self.current_token.line, self.file)
     def expected(self, what, hint=""):
         """Error: what should come here, and what was found instead, in plain words."""
         found = self.end_text if self.current_token.type == TokenType.EOF else token_text(self.current_token)
-        if self.current_token.type == TokenType.ID: hint = LOGIC_WORD_HINTS.get(self.current_token.value, hint)
+        hint = self.mistake_hint(what) or hint
         self.error(f"Expected {what}, but found {found}." + (f" {hint}" if hint else ""))
+    def mistake_hint(self, what):
+        """What to write instead, for common slips that show up as an unexpected token ("" if it isn't one)."""
+        def kind(offset):
+            at = self.pos + offset
+            return self.tokens[at].type if 0 <= at < len(self.tokens) else None
+        token, before = self.current_token, kind(-1)
+        if token.type == TokenType.ID and token.value in LOGIC_WORD_HINTS: return LOGIC_WORD_HINTS[token.value]
+        previous = self.tokens[self.pos - 1] if self.pos > 0 else None
+        if before in (TokenType.STRING, TokenType.TEMPLATE) and token.line > previous.line and token.type != TokenType.EOF \
+                and token.type not in _LINE_STARTS:
+            return f"The text that starts on line {previous.line} only ends on this line: is its closing '\"' missing?"
+        if before == TokenType.NUMBER and token.type == TokenType.ID:
+            return "A number can't be followed by a name. To multiply, use '*', like: 2 * x"
+        if before == TokenType.NUMBER and token.type == TokenType.COMMA and kind(1) == TokenType.NUMBER \
+                and what == token_type_text(TokenType.NEWLINE):
+            return "Decimal numbers are written with a point, like 3.5, and big numbers without commas, like 1000 or 1_000."
+        if what == "')'" and token.type == TokenType.COMMA: return "An array is written with square brackets, like: [1, 2, 3]"
+        if token.type == TokenType.ARROW:
+            if before == TokenType.ID and what == token_type_text(TokenType.COLON) or before == TokenType.NUMBER:
+                return "For 'greater than or equal to', use '>='."
+            return "A function without a name starts with 'fn', like: fn(x) => x * 2"
+        if token.type == TokenType.LBRACE and what != "a value":
+            return "Blocks don't use { }: end the line with ':' and indent the lines of the block."
+        if what == "a value":
+            if token.type == TokenType.DIV and kind(1) == TokenType.MUL: return "Comments start with // or #, like: // a note"
+            if before == kind(-2) and before in (TokenType.PLUS, TokenType.MINUS):
+                sign = before.value
+                return f"There is no '{sign}{sign}' in BranLang. To change a number by 1, use '{sign}=', like: x {sign}= 1"
+            if before == TokenType.RETURN: return "Like: return x (or return null to leave the function without a value)"
+            if token.type == TokenType.FROM: return 'To use a module, write its name after import, like: import "math"'
+        if what == token_type_text(TokenType.ASSIGN) and kind(-2) in (TokenType.MEM, TokenType.CONST):
+            name = previous.value
+            if token.type == TokenType.ID: return f"A name can't have spaces in it; use '_', like: {name}_{token.value}"
+            if token.type == TokenType.EQ: return f"To store a value, use a single '=', like: mem {name} = 5"
+            return f"Give it a value, like: mem {name} = {token.value if token.type == TokenType.NUMBER else 0}"
+        if what == token_type_text(TokenType.ID) and token.type == TokenType.NUMBER:
+            return "A name starts with a letter, like: x2"
+        return ""
     def advance(self):
         self.pos += 1
         if self.pos < len(self.tokens):
@@ -150,7 +189,8 @@ class Parser:
         if self.current_token.type == token_type: self.advance()
         elif token_type == TokenType.ID and self.current_token.type in _KEYWORD_WORDS:
             word = _KEYWORD_WORDS[self.current_token.type]
-            self.error(f"Expected a name, but found '{word}', which is a reserved word of BranLang.")
+            self.error(f"Expected a name, but found '{word}', which is a reserved word of BranLang. "
+                       f"Choose another name, like: my_{word}")
         else: self.expected(token_type_text(token_type))
 
     def skip_newlines(self):
@@ -225,6 +265,7 @@ class Parser:
         self.extra_text_error(start)
         if self.current_token.type not in _LINE_STARTS + (TokenType.EOF,): self.expected("the end of the line")
         message = "A value on its own does nothing. To print it, use show(...), like: show(1 + 2)"
+        if self.in_function: message += ". To give it back from the function, use return, like: return 1 + 2"
         if isinstance(expr, Ask): message = 'Keep the answer in a variable, like: mem name = ask("Your name? ")'
         raise note_location(ParserError(message), self.tokens[start].line, self.file)
 
@@ -307,7 +348,10 @@ class Parser:
             if self.current_token.type == TokenType.WHEN:
                 # A block with just this `when`, so an error in its condition reports its own line.
                 false_block = Block([self.statement()])
-            else: false_block = self.block()
+            else:
+                if self.current_token.type not in (TokenType.COLON, *_LINE_STARTS, TokenType.EOF):
+                    self.expected("':' after 'otherwise'", "To check another condition, write: otherwise when x < 3:")
+                false_block = self.block()
         return When(condition, true_block, false_block)
     def loop_statement(self):
         self.eat(TokenType.LOOP)
@@ -349,8 +393,9 @@ class Parser:
         params = self.fn_params()
         outer, self.in_class_body = self.in_class_body, False  # 'static' isn't allowed inside a method body
         outer_loops, self.loop_depth = self.loop_depth, 0  # a loop around the definition doesn't count
+        outer_function, self.in_function = self.in_function, True
         body = self.block()
-        self.in_class_body, self.loop_depth = outer, outer_loops
+        self.in_class_body, self.loop_depth, self.in_function = outer, outer_loops, outer_function
         return FnDef(name_node, params, body)
     def fn_params(self):
         self.eat(TokenType.LPAREN); params = []
@@ -578,10 +623,16 @@ def stores_value(node):
 
 
 def callee_label(node):
-    """How a called expression reads in error messages: square, math.sine, self.update, ..."""
+    """How a called expression reads in error messages: square, math.sine, self.update, ...
+    None when it has no name, like the 3 of 3(x + 1)."""
+    label = _label(node)
+    return None if label == "..." else label
+
+
+def _label(node):
     if isinstance(node, VarAccess): return node.name
     if isinstance(node, SelfNode): return "self"
     if isinstance(node, MemberAccess) and isinstance(node.member, String):
-        return f"{callee_label(node.callee)}.{node.member.value}"
-    if isinstance(node, MemberAccess): return f"{callee_label(node.callee)}[...]"
-    return "expression"
+        return f"{_label(node.callee)}.{node.member.value}"
+    if isinstance(node, MemberAccess): return f"{_label(node.callee)}[...]"
+    return "..."

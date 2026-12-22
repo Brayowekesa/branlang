@@ -6,7 +6,7 @@ from .parser_ast import Parser, VarAccess, MemberAccess
 from .common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
 from .common import allow_deep_recursion, LimitError
-from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
+from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, not_iterable_message, array_index_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
 from .parser_ast import callee_label
 from . import stdlib
 
@@ -30,7 +30,7 @@ class Environment:
         if name in self.values:
             val, _ = self.values[name]; return val
         if self.enclosing is not None: return self.enclosing.get(name)
-        raise InterpreterError(undefined_variable_message(name))
+        raise InterpreterError(undefined_variable_message(name, self.values))
 
 class Callable:
     def __call__(self, interpreter, arguments): raise NotImplementedError
@@ -186,8 +186,7 @@ class Interpreter:
         return self._get_member(self.visit(node.callee), self.visit(node.member))
     def _get_member(self, callee, key):
         if isinstance(callee, list):
-            if not isinstance(key, int): raise InterpreterError("Array index must be an integer.")
-            if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {to_text(key)}")
+            if not isinstance(key, int) or not (0 <= key < len(callee)): raise InterpreterError(array_index_message(callee, key))
             return callee[key]
         if isinstance(callee, dict):
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
@@ -210,8 +209,7 @@ class Interpreter:
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
             callee[key] = value; return value
         if isinstance(callee, list):
-            if not isinstance(key, int): raise InterpreterError("Array index must be an integer.")
-            if not (0 <= key < len(callee)): raise InterpreterError(f"Array index out of bounds: {to_text(key)}")
+            if not isinstance(key, int) or not (0 <= key < len(callee)): raise InterpreterError(array_index_message(callee, key))
             callee[key] = value; return value
         raise InterpreterError(MEMBER_ASSIGN_MESSAGE)
     def visit_ForEach(self, node):
@@ -239,7 +237,7 @@ class Interpreter:
                 except BreakException: break
 
         else:
-            raise InterpreterError("ForEach only works on arrays and objects.")
+            raise InterpreterError(not_iterable_message(iterable))
 
     def visit_Show(self, node): print(*[to_text(self.visit(expr)) for expr in node.expressions])
     def visit_When(self, node):

@@ -36,25 +36,25 @@ Only a variable, an object property or an array item can be given a value with '
 A single '=' stores a value, so it can't be used as a condition. To compare, use '==', like: when x == 3:
 A single '=' stores a value, so it can't be used as a condition. To compare, use '==', like: loop (x == 3):
 --- names and values ---
-Expected the end of the line, but found the name 'cm'.
-Expected '=', but found the number 5.
+Expected the end of the line, but found the name 'cm'. A number can't be followed by a name. To multiply, use '*', like: 2 * x
+Expected '=', but found the number 5. Give it a value, like: mem x = 5
 Expected a value, but found the end of the program.
-Expected a name, but found 'new', which is a reserved word of BranLang.
-Expected a name, but found the number 5.
+Expected a name, but found 'new', which is a reserved word of BranLang. Choose another name, like: my_new
+Expected a name, but found the number 5. A name starts with a letter, like: x2
 Only a variable, an object property or an array item can be given a value with '='. To compare two values, use '=='.
 Only a variable, an object property or an array item can be changed with '+='.
-Expected a value, but found the end of the program.
+Expected a value, but found the end of the program. There is no '++' in BranLang. To change a number by 1, use '+=', like: x += 1
 A value on its own does nothing. To print it, use show(...), like: show(1 + 2)
 Keep the answer in a variable, like: mem name = ask("Your name? ")
 In {1 2} at line 1:7: Expected the closing '}', but found the number 2.
 In {(1} at line 1:7: Expected ')', but found the closing '}'.
-Unexpected character '²' at line 1:7
+Unexpected character '²' at line 1:7. For powers, use '**', like: x ** 2
 --- other statements ---
 Expected 'in' or 'from' after the loop variable, but found 'to'. Like: for i from 1 to 10: or for item in items:
 Expected a name in double quotes after 'import', but found the name 'math'. Like: import "math"
 Expected '=>' after the parameters of an anonymous function, but found ':'. Like: fn(x) => x * 2
 Expected '(' after the class name, but found the end of the program. Like: new Dog()
-Expected a value, but found the end of the block.
+Expected a value, but found the end of the block. Like: return x (or return null to leave the function without a value)
 Expected ')', but found the number 1.
 --- a blank line after the ':', but no block ---
 Expected an indented block after ':', but found 'show'. Start each line of the block with spaces (four is usual).

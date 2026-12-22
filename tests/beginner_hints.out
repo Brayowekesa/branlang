@@ -1,0 +1,75 @@
+--- characters from other languages, or copied from a web page ---
+Unexpected character ''' at line 1:6. Text goes in straight double quotes, like: "hello"
+Unexpected character '“' at line 1:6. Text goes in straight double quotes, like: "hello"
+Unexpected character ';' at line 1:10. Lines don't end with ';' in BranLang: leave it out.
+Unexpected character '^' at line 1:7. For powers, use '**', like: x ** 2
+Unexpected character '×' at line 1:8. To multiply, use '*'.
+Unexpected character '&' at line 1:8. For 'and', use '&&'.
+Unterminated string starting at line 1:6. Its closing '"' is missing.
+Unterminated string starting at line 2:8. A '"' is missing, maybe on line 1: the text that starts there goes over several lines.
+Expected ')', but found the name 'b'. The text that starts on line 1 only ends on this line: is its closing '"' missing?
+Expected ')', but found the number 5. The text that starts on line 1 only ends on this line: is its closing '"' missing?
+--- names and values ---
+Expected '=', but found '=='. To store a value, use a single '=', like: mem x = 5
+Expected '=', but found the end of the program. Give it a value, like: mem x = 0
+Expected a name, but found the number 2. A name starts with a letter, like: x2
+Expected '=', but found the name 'var'. A name can't have spaces in it; use '_', like: my_var
+Expected a name, but found 'step', which is a reserved word of BranLang. Choose another name, like: my_step
+Expected the end of the line, but found ','. Decimal numbers are written with a point, like 3.5, and big numbers without commas, like 1000 or 1_000.
+Expected ')', but found ','. An array is written with square brackets, like: [1, 2, 3]
+Expected the end of the line, but found the name 'm'. A number can't be followed by a name. To multiply, use '*', like: 2 * x
+Expected ')', but found the name 'x'. A number can't be followed by a name. To multiply, use '*', like: 2 * x
+Expected a value, but found the end of the program. There is no '++' in BranLang. To change a number by 1, use '+=', like: x += 1
+Expected a value, but found the end of the program. There is no '--' in BranLang. To change a number by 1, use '-=', like: x -= 1
+Expected the end of the line, but found '=>'. A function without a name starts with 'fn', like: fn(x) => x * 2
+Expected a value, but found '/'. Comments start with // or #, like: // a note
+Expected a value, but found 'from'. To use a module, write its name after import, like: import "math"
+--- blocks ---
+Expected ':', but found '=>'. For 'greater than or equal to', use '>='.
+Expected ':', but found the name 'is'. To compare two values, use '==', like: when x == 5:
+Expected ':', but found the name 'mod'. For the remainder of a division, use '%', like: 10 % 3
+Expected ':', but found '{'. Blocks don't use { }: end the line with ':' and indent the lines of the block.
+Expected ':' after 'otherwise', but found the name 'x'. To check another condition, write: otherwise when x < 3:
+Indentation error at line 3: this line starts with 2 spaces, but the lines above it start with 0 or 4. Lines of the same block start at the same column.
+Expected a value, but found the end of the line. Like: return x (or return null to leave the function without a value)
+A value on its own does nothing. To print it, use show(...), like: show(1 + 2). To give it back from the function, use return, like: return 1 + 2
+A value on its own does nothing. To print it, use show(...), like: show(1 + 2)
+--- names that don't exist ---
+Undefined variable 'Radius'. Did you mean 'radius'? Capital letters matter.
+Undefined variable 'raduis'. Did you mean 'radius'?
+Undefined variable 'Show'. Did you mean 'show'? Capital letters matter.
+Undefined variable 'True'. Did you mean 'true'? Capital letters matter.
+Undefined variable 'None'. Did you mean 'null'?
+Undefined variable 'sin'. It is in the math module: write import "math" first, then math.sin
+Undefined variable 'pi'. It is in the math module: write import "math" first, then math.pi
+Undefined variable 'math'. To use the math module, first write: import "math"
+Undefined variable 'daq'. To use the daq module, first write: import "daq"
+Undefined variable 'something_else'.
+Undefined variable 'qq'.
+Undefined variable 'sin'. It is in the math module: math.sin
+--- arrays, text and numbers ---
+Array index out of bounds: 3. The array has 3 items: numbers 0 to 2.
+Array index out of bounds: -1. The array has 3 items: numbers 0 to 2. The last one is array[len(array) - 1].
+Array index out of bounds: 0. The array is empty.
+Array index out of bounds: 1. The array has 1 item: number 0.
+Array index must be an integer, not a float. To turn it into one, use int(...).
+Array index must be an integer, not null.
+Array index must be an integer, not the text "push". To add an item, use: push(array, item)
+Array index must be an integer, not the text "length". For the number of items, use: len(array)
+Array index must be an integer, not the text "other". The first item is array[0].
+'a' is an array, not a function, so it can't be called. To read an item, use square brackets, like: a[0]
+This value is an int, not a function, so it can't be called. To multiply, use '*', like: 3 * (x + 1)
+'radius' is an int, not a function, so it can't be called. Use it without ( ).
+This value is null, so it can't be called. Is the name spelled right?
+Can't use '+' between array and int. To change every item of an array, use map, like: map(a, fn(x) => x + 1)
+Can't use '/' between array and int. To change every item of an array, use map, like: map(a, fn(x) => x + 1)
+Text and arrays can only be repeated a whole number of times. To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)
+Can't use '-' between string and int. To turn text into a number, use int(...) or float(...).
+Can't compare string and int with '>'. To turn text into a number, use int(...) or float(...).
+Can't use '-' in front of string. To turn text into a number, use int(...) or float(...).
+Can't use '+' between null and int. null means there is no value.
+Can't use '*' between null and int. null means there is no value.
+Can't use '-' between object and int.
+String has no method named 'length'. For the length of a text, use len(text).
+A 'for ... in' loop goes over an array or an object, not an int. To count, use: for i from 1 to 10:
+A 'for ... in' loop goes over an array or an object, not a string.
