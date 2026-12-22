@@ -20,3 +20,5 @@ show(filter([1, 2, 3, 4], fn(k) => not is_even(k)))
 mem nothing = 1
 mem note = "ok"
 show(nothing, note)
+// The answer of a comparison can be compared, in brackets
+show((x > 1) == true, (x > 1) != (x > 9), (1 < 2) < 5)

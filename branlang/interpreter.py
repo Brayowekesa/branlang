@@ -171,6 +171,9 @@ class Interpreter:
         raise InterpreterError(f'No visit_{type(node).__name__} method')
     def visit_Block(self, node): return self.execute_block(node, Environment(enclosing=self.globals))
     def visit_BinOp(self, node):
+        # && and || only work out their right side when the left side doesn't decide the answer.
+        if node.op.type == TokenType.AND: return bool(self.visit(node.right)) if self.visit(node.left) else False
+        if node.op.type == TokenType.OR: return True if self.visit(node.left) else bool(self.visit(node.right))
         return self._binary(node.op.type, self.visit(node.left), self.visit(node.right))
     def _binary(self, op, left, right):
         if op == TokenType.PLUS:
@@ -190,8 +193,6 @@ class Interpreter:
         if op == TokenType.GT: return left > right
         if op == TokenType.LTE: return left <= right
         if op == TokenType.GTE: return left >= right
-        if op == TokenType.AND: return bool(left and right)
-        if op == TokenType.OR: return bool(left or right)
         if op == TokenType.NULL_COALESCE: return left if left is not None else right
     def visit_UnaryOp(self, node):
         val = self.visit(node.expr)

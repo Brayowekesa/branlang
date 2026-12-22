@@ -11,7 +11,7 @@ BINARY_OPS = {
     TokenType.EQ: Op.EQ, TokenType.NE: Op.NE, TokenType.LT: Op.LT, TokenType.GT: Op.GT,
     TokenType.LTE: Op.LTE, TokenType.GTE: Op.GTE,
     # Like the AST interpreter, &&, || and ?? evaluate both operands.
-    TokenType.AND: Op.AND, TokenType.OR: Op.OR, TokenType.NULL_COALESCE: Op.COALESCE,
+    TokenType.NULL_COALESCE: Op.COALESCE,
 }
 
 # Nodes that leave nothing on the stack; any other statement is an expression
@@ -399,6 +399,10 @@ class Compiler:
     def visit_NullNode(self, node): self.emit(Op.NULL)
 
     def visit_BinOp(self, node):
+        if node.op.type in (TokenType.AND, TokenType.OR):
+            self.visit_truth(node)
+            self.emit(Op.NOT, Op.NOT)  # && and || give true or false, whatever their sides are
+            return
         self.visit(node.left)
         self.visit(node.right)
         op = BINARY_OPS.get(node.op.type)
@@ -406,8 +410,24 @@ class Compiler:
             raise CompileError(f"Unknown binary operator {node.op.type.name}")
         self.emit(op)
 
+    def visit_truth(self, node):
+        """Leave a value on the stack of which only the truth counts. && and || jump over their right side when the
+        left side decides the answer, and leave the side that decided it."""
+        if not isinstance(node, BinOp) or node.op.type not in (TokenType.AND, TokenType.OR):
+            self.visit(node)
+            return
+        self.visit_truth(node.left)
+        end = self.emit_jump(Op.JUMP_IF_FALSE)  # looks at the value and leaves it
+        if node.op.type == TokenType.OR:
+            right, end = end, self.emit_jump(Op.JUMP)
+            self.patch_jump(right)
+        self.emit(Op.POP)
+        self.visit_truth(node.right)
+        self.patch_jump(end)
+
     def visit_UnaryOp(self, node):
-        self.visit(node.expr)
+        if node.op.type == TokenType.NOT: self.visit_truth(node.expr)
+        else: self.visit(node.expr)
         if node.op.type == TokenType.MINUS:
             self.emit(Op.NEGATE)
         elif node.op.type == TokenType.NOT:
@@ -496,7 +516,7 @@ class Compiler:
         self.emit(Op.PRINT_N, len(node.expressions))
 
     def visit_When(self, node):
-        self.visit(node.condition)
+        self.visit_truth(node.condition)
         then_jump = self.emit_jump(Op.JUMP_IF_FALSE)
         self.emit(Op.POP)
         self.scoped_block(node.true_block)
@@ -517,7 +537,7 @@ class Compiler:
 
     def visit_Loop(self, node):
         loop_start = len(self.chunk.code)
-        self.visit(node.condition)
+        self.visit_truth(node.condition)
         exit_jump = self.emit_jump(Op.JUMP_IF_FALSE)
         self.emit(Op.POP)
         ctx = LoopContext(len(self.locals), self.try_depth, continue_target=loop_start)

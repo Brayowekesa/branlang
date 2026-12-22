@@ -513,19 +513,19 @@ BranLang Error (line 2): A single '=' stores a value, so it can't be used as a c
 
 To compare, write `when level == 5:`.
 
-**Checking a range the way you write it in maths.** `2 < level < 5` gives no error, but it doesn't check both ends. Here
-9 is not between 2 and 5, and the first `when` still runs. Write two comparisons with `&&` (and) between them:
+**Checking a range the way you write it in maths.** `2 < level < 5` is an error:
 
+<!-- check: error -->
 ```branlang
 mem level = 9
 when 2 < level < 5:
-    show("Wrong: {level} is between 2 and 5")
-when level > 2 && level < 5:
-    show("This one is right, so it prints nothing")
+    show("Between 2 and 5")
 ```
 ```output
-Wrong: 9 is between 2 and 5
+BranLang Error (line 2): Comparisons can't be chained. Join two comparisons with '&&' (and), like: a < b && b < c
 ```
+
+Write two comparisons with `&&` (and) between them: `when level > 2 && level < 5:`.
 
 ### Exercises
 

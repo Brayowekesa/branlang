@@ -4,9 +4,20 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
+**Two changes to the language. Both can change a program that ran before.**
+
+- **Comparisons can't be chained.** `2 < x < 5` compared the answer of `2 < x` with 5, so it was always true. Now it is an
+  error that says to write `2 < x && x < 5`. This counts for all of `<`, `>`, `<=`, `>=`, `==` and `!=`, so
+  `a == b == c` is an error too. Comparing the answer of a comparison still works with brackets: `(a < b) == c`.
+- **`&&` and `||` stop early**, as in most languages: when the left side decides the answer, the right side is not worked
+  out. `i < len(a) && a[i] > 0` no longer reads past the end of the array. A function call, `ask()` or assignment on the
+  right side now only happens when it is needed. The answer is still always `true` or `false`.
+
+Tests: `tests/early_stop.bl`, `tests/syntax_errors.bl`, `tests/not_operator.bl`.
+
 **A walk through BranLang as a beginner.** [docs/BEGINNER_AUDIT.md](docs/BEGINNER_AUDIT.md) lists every place where a
 first-year student following the README and the tutorial gets stuck, what was done about it and what is left.
-No program that ran before behaves differently; only error texts, documents and the command line changed.
+This part changes no program that ran before; only error texts, documents and the command line changed.
 
 - **Error messages say what to write instead**, on both engines. Quotes copied from a web page, `'text'`, a missing `"`,
   `;`, `^`, `x++`, `2x`, `3,5`, `x is 5`, `=>` for `>=`, `{ }` blocks, `return` without a value, names with spaces or
@@ -21,7 +32,7 @@ No program that ran before behaves differently; only error texts, documents and 
   longer waits when its input is a pipe that stays open (an editor's Run button); `help` at the prompt.
 - **Web IDE**: a port that is in use gives a plain message that says how to choose another.
 - **README and tutorial**: first steps that work on macOS and Linux systems that refuse `pip install`, the right Python
-  version, imports in every example, and the traps that give no error (`2 < x < 5`, `mem` inside a loop, counting down).
+  version, imports in every example, and the traps that give no error (`mem` inside a loop, counting down).
 
 **Random programs on both engines.** `tests/check_parity_fuzz.py` makes 7,000 random programs, runs each on the VM and on
 the AST interpreter and compares output and error text. The test run always uses the same programs; `--random` makes new

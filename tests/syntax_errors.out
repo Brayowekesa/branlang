@@ -76,3 +76,11 @@ The first line of a program can't be indented. Remove the spaces at its start.
 --- what those messages suggest works ---
 {"a": 1, "b": 2} {"a": 1, "b": 2}
 5
+--- comparisons in a row ---
+Comparisons can't be chained. Join two comparisons with '&&' (and), like: a < b && b < c
+Comparisons can't be chained. Join two comparisons with '&&' (and), like: a <= b && b <= c
+Comparisons can't be chained. Join two comparisons with '&&' (and), like: a == b && b == c. To compare the answer of the first one, use brackets, like: (a == b) == c
+Comparisons can't be chained. Join two comparisons with '&&' (and), like: a < b && b != c. To compare the answer of the first one, use brackets, like: (a < b) != c
+Comparisons can't be chained. Join two comparisons with '&&' (and), like: a < b && b > c
+In {1 < x < 2} at line 2:7: Comparisons can't be chained. Join two comparisons with '&&' (and), like: a < b && b < c
+Comparisons can't be chained. Join two comparisons with '&&' (and), like: a < b && b < c
