@@ -138,6 +138,9 @@ class Interpreter:
             with _threads_lock: self._thread_calls[0] -= 1
     def call_method_of(self, instance, method, args):
         """An instance's __add__, __str__, ... for objects.py."""
+        state = self._thread
+        if state.interpreter is None and state.running:  # the usual case, with few Python calls: see MAX_FRAMES
+            return method.__call__(self, args, instance)
         return self._call_hook(InstanceMethod(instance, method), args)
     def interpret(self, tree):
         allow_deep_recursion()  # so MAX_FRAMES, not Python's limit, stops deep recursion
