@@ -49,19 +49,15 @@ KINDS = ["number", "number", "number", "array", "array", "object", "text", "bool
 
 # Differences that were found and need the room to recurse that this check gives (others are in parity_fuzz_finds.bl).
 FOUND_BEFORE = ["""
+mem n = 0
 class Box:
-    fn init(inside):
-        self.inside = inside
     fn __str__():
-        return join([{"k": self.inside}], "")
-mem box = null
-for i from 1 to 1100:
-    box = new Box(box)
-    try:
-        str(box)
-    catch e:
-        show(e, i)
-        break
+        n += 1
+        return join([{"inside": self}], "")
+try:
+    show(new Box())
+catch e:
+    show(e, n)
 """]
 
 
