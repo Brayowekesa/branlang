@@ -69,8 +69,8 @@ Leave the terminal open, because the IDE stops when you close it. Open http://12
 editor already holds a small sample program. Click in it, select everything (Ctrl+A, or ⌘+A on a Mac) and delete it.
 Then type your own program and press **RUN**. The output appears on the same page.
 
-Don't press the **Tab** key in this editor. It asks an AI to finish your code, which you don't want while you are
-learning.
+The **Tab** key in this editor adds spaces. Look at the line under the editor: if it says that Tab asks the AI, someone
+has set up an AI helper, and Tab lets it finish your code. Then don't press it, because you want to learn it yourself.
 
 **In a terminal.** Write your program in a plain text editor, such as Notepad or VS Code. Save it in the BranLang
 folder, in a file whose name ends in `.bl`, such as `hello.bl`. (In Notepad, choose "All files" when you save, or the
@@ -243,12 +243,16 @@ mem third = 10 / 3
 show(third)
 show(round(third, 2))
 show(0.1 + 0.2, round(0.1 + 0.2, 2))
+show(round(third))
 ```
 ```output
 3.3333333333333335
 3.33
 0.30000000000000004 0.3
+3
 ```
+
+Without the second number, as on the last line, `round` gives a whole number.
 
 Big and small numbers have a short form. `11e9` is 11 followed by nine zeros, and `5e-3` is 0.005.
 
@@ -483,18 +487,16 @@ show("High")
 BranLang Error (line 3): Expected an indented block after ':', but found 'show'. Start each line of the block with spaces (four is usual).
 ```
 
-**Writing `=` when you mean `==`.** This one is sneaky, because there is no error. `level = 5` *stores* 5 in
-`level`, and then the `when` runs:
+**Writing `=` when you mean `==`.** `level = 5` *stores* 5 in `level`. It doesn't ask a question:
 
+<!-- check: error -->
 ```branlang
 mem level = 3
 when level = 5:
-    show("This should not happen!")
-show(level)
+    show("The tank is full")
 ```
 ```output
-This should not happen!
-5
+BranLang Error (line 2): A single '=' stores a value, so it can't be used as a condition. To compare, use '==', like: when x == 3:
 ```
 
 To compare, write `when level == 5:`.
@@ -827,8 +829,20 @@ show(pump.pwoer)
 null
 ```
 
-**Writing an array over several lines.** An array must be on one line. For a long list, start with `[]` and use
-`push`, as above. An object *can* go over several lines.
+**Forgetting a comma in a long array.** An array can go over several lines, but every value except the last still needs
+its comma. Here the comma after `18` is missing:
+
+<!-- check: error -->
+```branlang
+mem temperatures = [
+    18
+    21,
+    25
+]
+```
+```output
+BranLang Error (line 3): Expected ',' or ']' in the array that starts on line 1, but found the number 21.
+```
 
 ### Exercises
 

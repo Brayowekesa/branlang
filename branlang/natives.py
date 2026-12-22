@@ -238,11 +238,14 @@ def make_builtins(Error, call, is_callable):
 
     def _round(args):
         if not 1 <= len(args) <= 2: raise Error("round() takes a number and an optional number of decimal places.")
-        value, places = args[0], args[1] if len(args) > 1 else 0
+        value, places = args[0], args[1] if len(args) > 1 else None
         need_number("round", value, (int, float, complex))
         if places is not None and not isinstance(places, int):
             raise Error(f"round() needs a whole number of decimal places, not {type_name(places)}.")
         if isinstance(value, complex): value = stdlib_complex(value)  # e.g. (-8) ** 0.5
+        if len(args) == 1:  # the nearest whole number; infinity, nan and complex numbers have none and stay as they are
+            if isinstance(value, float) and not math.isfinite(value): return value
+            if isinstance(value, complex): return round(value, 0)
         return round(value, places)
 
     def extreme(name, pick, args):

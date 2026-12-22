@@ -135,8 +135,18 @@ const enter = ([lines, line, ch], cursors = 1, selected = false) => {
   if (!moved || moved.line !== line + 1 || code.slice(0, moved.ch).trim() || code[moved.ch] === ' ') return 'cursor ' + JSON.stringify(moved);
   return lines;
 };
+// Tab with the cursors at these columns: the texts typed there, or 'add' when lines are selected.
+const tab = (columns, selected = false) => {
+  let typed = null;
+  branlangTab({
+    somethingSelected: () => selected, indentSelection: (how) => { typed = how; }, getOption: () => 2,
+    listSelections: () => columns.map((ch) => ({ head: { line: 0, ch } })), replaceSelections: (texts) => { typed = texts; },
+  });
+  return typed;
+};
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 process.stdout.write(JSON.stringify({ read: input.read.map(read), enter: input.enter.map((c) => enter(c)),
+  tabs: [tab([0]), tab([3]), tab([4, 5]), tab([0], true)],
   others: [enter(input.enter[0], 2), enter(input.enter[0], 1, true)],
   electric: ['  }', ']', ' )', '}x', 'a}'].map((text) => mode.electricInput.test(text)) }));
 """
@@ -165,6 +175,25 @@ def mode_kinds(pieces):
             if colour not in ("operator", "comment") and not goes_on and text != ">"]
 
 
+def page_with(key, autocomplete):
+    """The page as it is with this API key (or None) and this AUTOCOMPLETE setting."""
+    saved_key, saved_setting = os.environ.pop("GOOGLE_API_KEY", None), app.config["AUTOCOMPLETE"]
+    if key: os.environ["GOOGLE_API_KEY"] = key
+    app.config["AUTOCOMPLETE"] = autocomplete
+    try:
+        return app.test_client().get("/").get_data(as_text=True)
+    finally:
+        app.config["AUTOCOMPLETE"] = saved_setting
+        os.environ.pop("GOOGLE_API_KEY", None)
+        if saved_key is not None: os.environ["GOOGLE_API_KEY"] = saved_key
+
+
+for key, autocomplete in (("not-a-real-key", True), ("not-a-real-key", False), (None, True), (None, False)):
+    text, ai = page_with(key, autocomplete), bool(key and autocomplete)
+    about = f"with {'an' if key else 'no'} API key and autocomplete {'on' if autocomplete else 'off'}"
+    check(("const AI_COMPLETION = true;" in text) == ai, f"Tab asks the AI {about}: expected {ai}")
+    check(("asks the AI" in text) == ai and ("</kbd> indents" in text) != ai, f"the hint under the editor {about}")
+    check("not-a-real-key" not in text, "the page shows the API key")
 page = app.test_client().get("/").get_data(as_text=True)
 script = re.search(r"// editor-mode:start\n(.*?)// editor-mode:end", page, re.S)
 words = re.search(r"const BRANLANG_WORDS = (\{.*?\});", page)
@@ -197,6 +226,7 @@ if node and script:
     if result.returncode == 0:
         everything = json.loads(result.stdout)
         answers = everything["read"]
+        check(everything["tabs"] == [["  "], [" "], ["  ", " "], "add"], f"Tab without the AI types {everything['tabs']}")
         check(everything["others"] == [None, None], "Enter with several cursors or a selection is the editor's own")
         check(everything["electric"] == [True, True, True, False, False], "a closing bracket typed first on a line")
         for (lines, line, ch, expected), got in zip(ENTERS, everything["enter"]):

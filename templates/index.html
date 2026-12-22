@@ -141,7 +141,7 @@ plot.graph(fn(x) => math.cos(x), 0, 2 * math.pi, "cos(x)")
 plot.name("Sine and cosine")
 plot.show()
 </textarea>
-            <div class="editor-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs your code · <kbd>Tab</kbd> asks the AI to finish it</div>
+            <div class="editor-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs your code · {% if ai_completion %}<kbd>Tab</kbd> asks the AI to finish it{% else %}<kbd>Tab</kbd> indents, <kbd>Shift</kbd>+<kbd>Tab</kbd> goes back{% endif %}</div>
         </div>
         <div class="io-pane">
             <div class="io-box"><h3>STDIN</h3><textarea id="stdin-area" placeholder="Provide all input here, one line per ask() call."></textarea></div>
@@ -253,6 +253,13 @@ plot.show()
             const indentation = text.match(/^\s*/)[0];
             cm.replaceRange(indentation + '\n', { line, ch: 0 }, undefined, '+input');
             cm.setCursor({ line: line + 1, ch: indentation.length });
+        };
+        // Tab without the AI: spaces up to the next step (never a tab, which BranLang refuses), or the selected lines
+        // one step deeper.
+        const branlangTab = (cm) => {
+            if (cm.somethingSelected()) { cm.indentSelection('add'); return; }
+            const unit = cm.getOption('indentUnit');
+            cm.replaceSelections(cm.listSelections().map(({ head }) => ' '.repeat(unit - head.ch % unit)), 'end', '+input');
         };
         // editor-mode:end
         CodeMirror.defineMode('branlang', (config) => branlangMode(BRANLANG_WORDS, config.indentUnit, CodeMirror.Pass));
@@ -648,12 +655,13 @@ plot.show()
             else if (e.key === 'Escape' && running) stopRun();
         });
 
+        const AI_COMPLETION = {{ ai_completion | tojson }};  // off: no API key, or turned off on this server
         editor.setOption("extraKeys", {
             Enter: branlangEnter(CodeMirror.Pass),
             "Shift-Tab": "indentLess",  // CodeMirror's own Shift-Tab re-indents, which can move code into a block
             "Ctrl-Enter": () => runCode(),
             "Cmd-Enter": () => runCode(),
-            Tab: function(cm) {
+            Tab: !AI_COMPLETION ? branlangTab : function(cm) {
                 const cursor = cm.getCursor();
                 const codeUpToCursor = cm.getRange({line: 0, ch: 0}, cursor);
                 const thinkingWidget = document.createElement('span');

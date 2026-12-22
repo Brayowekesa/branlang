@@ -2,7 +2,7 @@
 
 ![The BranLang IDE: lab data fitted with a straight line and charted](https://raw.githubusercontent.com/Brayowekesa/branlang/master/docs/images/ide-light.png)
 
-**Version 0.7.0** (see [CHANGELOG.md](https://github.com/Brayowekesa/branlang/blob/master/CHANGELOG.md)).
+**Version 0.8.0** (see [CHANGELOG.md](https://github.com/Brayowekesa/branlang/blob/master/CHANGELOG.md)).
 
 Welcome to the official repository for **BranLang™**, a dynamic, interpreted programming language built from the ground up in Python. BranLang is designed to be simple, readable, and powerful, incorporating modern features like arrays and objects with an intuitive, unique syntax.
 
@@ -137,7 +137,7 @@ BranLang is a fully-featured scripting language that supports:
 *   **AI-Augmented Web IDE:**
     *   A beautiful web-based editor with syntax highlighting.
     *   A menu of ready-to-run examples, a searchable cheat sheet, and charts you can download as SVG or PNG.
-    *   AI-powered code completion (press `Tab` to complete your code) using Google Gemini.
+    *   AI-powered code completion (press `Tab` to complete your code) using Google Gemini, when you add an API key.
     *   Light and Dark mode support.
 
 ## 🕹️ The BranLang™ Playground (Web IDE)
@@ -218,7 +218,7 @@ another name, list that name in `BRANLANG_ALLOWED_HOSTS` (comma-separated). To l
 *   **📖 Cheat sheet:** opens a side panel listing every built-in function and module function in plain English,
     with a search box (try `average`, `roots` or `chart`). Click an entry to put it into your code at the cursor;
     if it needs a module, the `import` line is added at the top for you. Press `Esc` to close it.
-*   **Tab** asks the AI to finish your code (needs a Google API key, see above).
+*   **Tab** indents, and **Shift+Tab** goes back. With a Google API key (see above), Tab asks the AI to finish your code instead.
 *   The layout stacks the editor above the output on narrow windows and phones.
 
 ### Examples
@@ -297,10 +297,10 @@ numbers, strings with their `{...}` expressions, built-in functions and modules)
 auto-closing brackets, indentation after a line ending in `:`, and plain-English snippets (`fn`, `when`,
 `for`, `forin`, `loop`, `try`, `class`, `plot`, ...), and it makes VS Code indent `.bl` files with spaces (BranLang
 does not accept tabs). It has no build step and no dependencies. Install it from a `.vsix` file
-(`code --install-extension branlang-0.7.0.vsix`), or copy the folder and reload VS Code:
+(`code --install-extension branlang-0.8.0.vsix`), or copy the folder and reload VS Code:
 
 ```bash
-cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.7.0
+cp -r editors/vscode ~/.vscode/extensions/branlang.branlang-0.8.0
 ```
 
 Both ways are described in [editors/vscode/README.md](https://github.com/Brayowekesa/branlang/blob/master/editors/vscode/README.md). The grammar's keyword, built-in and module lists are

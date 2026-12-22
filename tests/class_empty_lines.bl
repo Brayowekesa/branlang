@@ -1,0 +1,18 @@
+// vm-only
+// Empty lines after the ':' of a class and its methods.
+class Counter:
+
+    fn init():
+
+        self.count = 0
+
+    // a comment
+
+    fn add():
+
+
+        self.count += 1
+        return self.count
+
+mem counter = new Counter()
+show(counter.add(), counter.add())

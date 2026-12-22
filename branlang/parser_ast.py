@@ -99,6 +99,10 @@ _TYPE_WORDS = {
     TokenType.EOF: "the end of the program",
 }
 _LINE_STARTS = (TokenType.NEWLINE, TokenType.INDENT, TokenType.DEDENT)
+# Words that start a statement, never a value: in an array they mean that its ']' is missing.
+_NEVER_VALUES = (TokenType.MEM, TokenType.CONST, TokenType.SHOW, TokenType.WHEN, TokenType.OTHERWISE, TokenType.LOOP,
+                 TokenType.FOR, TokenType.TRY, TokenType.CATCH, TokenType.CLASS, TokenType.STATIC, TokenType.RETURN,
+                 TokenType.THROW, TokenType.IMPORT, TokenType.BREAK, TokenType.CONTINUE)
 
 
 def token_type_text(token_type):
@@ -161,14 +165,8 @@ class Parser:
         self.eat(TokenType.COLON)
         if self.current_token.type not in (TokenType.NEWLINE, TokenType.EOF):
             self.expected("the end of the line after ':'", "Write the block on the next lines, indented with spaces.")
-        if self.current_token.type == TokenType.NEWLINE: self.advance()
+        self.skip_newlines()  # the end of the line, and any empty lines before the block
         if self.current_token.type != TokenType.INDENT:
-            blank = self.current_token
-            self.skip_newlines()
-            if blank.type == TokenType.NEWLINE and self.current_token.type == TokenType.INDENT:
-                raise note_location(ParserError("Expected an indented block after ':', but found an empty line. "
-                                                "Remove the empty line, so that the block comes right after the ':'."),
-                                    blank.line, self.file)
             if self.current_token.after_tab:
                 self.error("Expected an indented block after ':', but this line starts with a tab. "
                            "Indent with spaces (four is usual), not tabs.")
@@ -292,8 +290,17 @@ class Parser:
             expressions.append(self.expression())
             while self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA); expressions.append(self.expression())
         self.eat(TokenType.RPAREN); return Show(expressions)
+    def condition(self, example):
+        """The condition of a `when` or `loop`. `when x = 3:` would change x, so '=' is refused where its value is
+        the condition itself; `loop ((line = next()) != null):` compares it, and is fine."""
+        line = self.current_token.line
+        node = self.expression()
+        if stores_value(node):
+            raise note_location(ParserError("A single '=' stores a value, so it can't be used as a condition. "
+                                            f"To compare, use '==', like: {example}"), line, self.file)
+        return node
     def when_statement(self):
-        self.eat(TokenType.WHEN); condition = self.expression(); true_block = self.block()
+        self.eat(TokenType.WHEN); condition = self.condition("when x == 3:"); true_block = self.block()
         false_block = None; self.skip_newlines()
         if self.current_token.type == TokenType.OTHERWISE:
             self.advance()
@@ -305,7 +312,7 @@ class Parser:
     def loop_statement(self):
         self.eat(TokenType.LOOP)
         if self.current_token.type != TokenType.LPAREN: self.expected("'(' after 'loop'", "Like: loop (x < 5):")
-        self.eat(TokenType.LPAREN); condition = self.expression(); self.eat(TokenType.RPAREN); body = self.loop_body(); return Loop(condition, body)
+        self.eat(TokenType.LPAREN); condition = self.condition("loop (x == 3):"); self.eat(TokenType.RPAREN); body = self.loop_body(); return Loop(condition, body)
     def for_statement(self):
         self.eat(TokenType.FOR); var_name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
         if self.current_token.type == TokenType.IN:
@@ -371,7 +378,8 @@ class Parser:
             self.eat(TokenType.ASSIGN); right = self.assignment()
             if isinstance(left, VarAccess): return VarAssign(left, right)
             if isinstance(left, MemberAccess): return MemberAssign(left.callee, left.member, right)
-            self.error("Only a variable, an object property or an array item can be given a value with '='.")
+            self.error("Only a variable, an object property or an array item can be given a value with '='. "
+                       "To compare two values, use '=='.")
         if self.current_token.type in COMPOUND_OPS:
             tok = self.current_token; self.advance()
             op = Token(COMPOUND_OPS[tok.type], tok.value[:-1], tok.line, tok.col)
@@ -493,15 +501,17 @@ class Parser:
         if token.type == TokenType.LBRACKET:
             self.eat(TokenType.LBRACKET); elements = []
             self.skip_newlines()
-            if self.current_token.type != TokenType.RBRACKET:
-                while self.current_token.type != TokenType.RBRACKET:
-                    if self.current_token.type in _LINE_STARTS:
-                        raise note_location(ParserError("An array must be written on one line, from '[' to ']'."),
-                                            token.line, self.file)
-                    if self.current_token.type == TokenType.EOF: self.expected("']'")
-                    if self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA) # Skip extra/trailing commas
-                    else: elements.append(self.expression())
-                    if self.current_token.type == TokenType.RBRACKET: break # Handle trailing comma
+            while self.current_token.type != TokenType.RBRACKET:
+                where = f" in the array that starts on line {token.line}" if self.current_token.line != token.line else ""
+                if self.current_token.type == TokenType.EOF: self.expected("']'" + where)
+                if self.current_token.type == TokenType.COMMA: self.advance(); self.skip_newlines(); continue  # extra commas are skipped
+                if self.current_token.type in _NEVER_VALUES: self.expected("a value or ']'" + where)
+                elements.append(self.expression())
+                if self.current_token.type == TokenType.NEWLINE:
+                    # The end of a line doesn't separate values: without the comma, a ']' may be what is missing.
+                    self.skip_newlines()
+                    if self.current_token.type not in (TokenType.COMMA, TokenType.RBRACKET):
+                        self.expected(f"',' or ']' in the array that starts on line {token.line}")
             self.eat(TokenType.RBRACKET); return ArrayLiteral(elements)
         if token.type == TokenType.NUMBER: self.advance(); return Number(token)
         if token.type in (TokenType.TRUE, TokenType.FALSE): self.advance(); return Boolean(token)
@@ -554,6 +564,17 @@ class Parser:
                 raise ParserError(f"In {{{source}}} at line {line}:{col}: {e}")
             node = BinOp(node, plus, expr)
         return node
+
+
+def stores_value(node):
+    """Whether a condition's truth is the value that a plain '=' stores: x = 3, not (x = 3), y > 1 && (x = 3)."""
+    if isinstance(node, MemberAssign): return True
+    if isinstance(node, VarAssign):  # x += 1 is parsed as x = x + 1, with the same node for both x
+        return not (isinstance(node.expr, BinOp) and node.expr.left is node.name_node)
+    if isinstance(node, UnaryOp): return node.op.type == TokenType.NOT and stores_value(node.expr)
+    if isinstance(node, BinOp) and node.op.type in (TokenType.AND, TokenType.OR, TokenType.NULL_COALESCE):
+        return stores_value(node.left) or stores_value(node.right)
+    return False
 
 
 def callee_label(node):

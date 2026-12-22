@@ -140,8 +140,8 @@ show(7 / 2, 6 / 2, 7 % 3, 2 ** 10)
 ```
 
 `/` always gives a decimal number (`6 / 2` is `3.0`). `int(x)` gives a whole number by
-dropping the decimals. `round(x)` keeps a decimal number decimal (`round(2.7)` is `3.0`), so write
-`int(round(x))` for the nearest whole number.
+dropping the decimals, and `round(x)` gives the nearest whole number (`round(2.7)` is `3`). `round(x, 2)`
+keeps two decimals. A number exactly in the middle goes to the even one: `round(2.5)` is `2`.
 Dividing by zero is an error.
 
 ### Truth values
@@ -381,7 +381,7 @@ RED,GREEN,BLUE red,green,blue
 
 ## Arrays
 
-An array is an ordered list of values in square brackets, written on one line. Items can be of any type,
+An array is an ordered list of values in square brackets. Items can be of any type,
 including other arrays. Positions (indexes) start at 0. Reading or writing past the end is an error.
 
 ```branlang
@@ -403,6 +403,24 @@ show(grid, grid[1][0])
 11 [1, 3, 5, 7]
 [1, 2, 3]
 [[1, 2], [30, 4]] 30
+```
+
+A long array can go over several lines, indented as you like. Lines can end only between values, and each value
+except the last needs a comma after it, also at the end of a line. A comma after the last value is allowed.
+
+```branlang
+mem beams = [
+    ["steel", 200],   // material, stiffness in GPa
+    ["aluminium", 69],
+    ["oak", 11],
+]
+for beam in beams:
+    show("{beam[0]}: {beam[1]} GPa")
+```
+```output
+steel: 200 GPa
+aluminium: 69 GPa
+oak: 11 GPa
 ```
 
 ## Objects
@@ -532,7 +550,7 @@ Bran
 
 `when` runs its block if the condition is true. Any number of `otherwise when` branches can follow, and an
 optional `otherwise` runs when none of the conditions were true. Brackets around a condition are allowed
-but not needed.
+but not needed. Empty lines between the `:` and the block are fine.
 
 ```branlang
 mem temperature = 12
@@ -548,6 +566,21 @@ otherwise:
 ```output
 cool
 ```
+
+Compare with `==`. A single `=` stores a value, so it is an error as the condition of a `when` or `loop`:
+
+<!-- check: error -->
+```branlang
+mem level = 3
+when level = 5:
+    show("full")
+```
+```output
+BranLang Error (line 2): A single '=' stores a value, so it can't be used as a condition. To compare, use '==', like: when x == 3:
+```
+
+Storing a value and comparing it in one condition is allowed, with brackets around the `=`:
+`loop ((line = next_line()) != null):`.
 
 ## Loops
 

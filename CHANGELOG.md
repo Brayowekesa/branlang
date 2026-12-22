@@ -4,6 +4,25 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
+## v0.8.0, fewer traps for beginners
+
+Five changes to the language and the web IDE. **The first two can change a program that ran before.**
+
+- **`=` as a condition is an error.** `when x = 3:` silently stored 3 in `x` and then ran its block. Now `when` and
+  `loop` say: "A single '=' stores a value, so it can't be used as a condition. To compare, use '=='". This also counts
+  inside brackets and next to `&&`, `||`, `not` and `??`. Storing a value and comparing it still works:
+  `loop ((line = next_line()) != null):`. So do `+=`, `-=` and the others, as in `loop (n -= 1):`.
+- **`round(x)` gives a whole number**: `round(3.2)` is `3`, not `3.0`. `round(x, digits)` is unchanged, also
+  `round(3.2, 0)`, which is `3.0`. Infinity, nan and complex numbers stay as they were.
+- **Arrays can go over several lines**, indented as you like, with comments, empty lines and a comma after the last
+  value. A comma that is missing at the end of a line is an error.
+- **Empty lines after a `:`** are allowed before the block. A line with only a tab, or a tab and a comment, now counts
+  as empty everywhere; before, it ended the block.
+- **Tab in the web IDE indents** when the AI autocomplete is off or has no API key (it gave an error message). With a
+  key, Tab still asks the AI. The line under the editor says which one it does.
+
+Tests: `tests/line_layout.bl`, `tests/class_empty_lines.bl`, `tests/syntax_errors.bl`, `tests/check_ide_editor.py`.
+
 ## v0.7.0 (2026-12-22), a tutorial, clearer errors, better numbers, and ready for PyPI
 
 **Tutorial and examples.** New: [docs/TUTORIAL.md](docs/TUTORIAL.md), 11 short lessons that take a complete beginner
