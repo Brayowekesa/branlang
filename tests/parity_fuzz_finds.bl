@@ -33,3 +33,15 @@ attempt(fn() => 1 / zero)
 attempt(fn() => null / zero)
 attempt(fn() => "text" / zero)
 attempt(fn() => [1] / 0)
+
+// A file imported inside a function: the calls that are running count towards the limit on nested calls.
+write_file("output.txt", "mem deepest = 0\nfn dig(n):\n    deepest = n\n    dig(n + 1)\ntry:\n    dig(1)\ncatch e:\n    show(e, deepest)")
+import "output.txt"
+fn import_inside(n):
+    when n > 0:
+        return import_inside(n - 1)
+    try:
+        import "./output.txt"
+    catch e:
+        show(e)
+import_inside(300)

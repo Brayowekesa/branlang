@@ -128,7 +128,7 @@ class ObjInstance:
 
     __hash__ = object.__hash__
 
-    def __str__(self):
+    def bran_text(self):
         if '__str__' in self.klass.methods:
             text = self._call('__str__', [])
             if isinstance(text, str): return text
@@ -138,7 +138,7 @@ class ObjInstance:
             finally: _returned.depth -= 1
         return f"<{self.klass.name} instance>"
 
-    __repr__ = __str__
+    __str__ = __repr__ = bran_text
 
 
 def is_private(key):

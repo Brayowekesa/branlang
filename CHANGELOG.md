@@ -31,6 +31,8 @@ ones, and a difference is made as small as possible before it is shown. It found
   engines work out all values first, as the VM did.
 - `for i from [1] to [5]:` gave Python's own error text on the AST interpreter, and could change the array.
 - A `__str__` that returns `self` stopped at a depth that depended on the engine.
+- The text of instances inside each other (`__str__`): the VM stopped at about 770 levels, the AST interpreter at 999.
+- A file imported inside a function: the VM didn't count the calls already running towards the limit on nested calls.
 - `null / z` with a complex `z` of 0 is "Division by zero." on the VM too.
 
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,

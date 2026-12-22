@@ -24,7 +24,9 @@ def to_text(value):
         from .stdlib._complex import format_complex
         return format_complex(value)
     if isinstance(value, (list, dict)): return _nested_text(value, set())
-    return str(value)
+    # An instance: its __str__ method. Not with str(value), which goes through C code with a depth limit of its own.
+    instance_text = getattr(value, 'bran_text', None)
+    return str(value) if instance_text is None else instance_text()
 
 
 # Arrays nested deeper than this can't be shown: the same limit on every Python version (Python's own
@@ -48,11 +50,11 @@ def _nested_text(value, seen):
             return "[...]" if isinstance(value, list) else "{...}"
         if len(seen) >= MAX_TEXT_DEPTH: raise RecursionError
         seen = seen | {id(value)}
+        # Lists, not generators, for the same reason as bran_text above.
         if isinstance(value, list):
-            return "[" + ", ".join(_nested_text(item, seen) for item in value) + "]"
-        return "{" + ", ".join(f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in value.items()) + "}"
-    if value is None or isinstance(value, (bool, complex)): return to_text(value)
-    return repr(value)
+            return "[" + ", ".join([_nested_text(item, seen) for item in value]) + "]"
+        return "{" + ", ".join([f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in value.items()]) + "}"
+    return to_text(value)
 
 
 class Thrown:

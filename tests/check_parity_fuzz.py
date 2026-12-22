@@ -47,6 +47,24 @@ SPECIAL_METHODS = {"__str__": (0, "text"), "__len__": (0, "number"), "__iter__":
 KINDS = ["number", "number", "number", "array", "array", "object", "text", "bool", "function", "instance", "instance"]
 
 
+# Differences that were found and need the room to recurse that this check gives (others are in parity_fuzz_finds.bl).
+FOUND_BEFORE = ["""
+class Box:
+    fn init(inside):
+        self.inside = inside
+    fn __str__():
+        return join([{"k": self.inside}], "")
+mem box = null
+for i from 1 to 1100:
+    box = new Box(box)
+    try:
+        str(box)
+    catch e:
+        show(e, i)
+        break
+"""]
+
+
 class ClassMade:
     """What the maker knows of a class: how many values its constructor and each method take."""
     def __init__(self, name, parent):
@@ -609,6 +627,8 @@ def look_for_differences(job):
 def _look_for_differences(seed, numbers, most):
     found = []
     with own_folder():
+        for source in FOUND_BEFORE if numbers and numbers[0] == 0 else []:
+            if difference((source, {}, False)): found.append("\n########## A difference is back\n" + shown((source, {}, False), difference((source, {}, False))))
         for number in numbers:
             program = make(seed, number)
             if not difference(program): continue

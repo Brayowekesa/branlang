@@ -120,6 +120,7 @@ class VM:
         self.frames = [CallFrame(script, 0)]
         self.open_upvalues = {}  # stack slot -> open Upvalue pointing at it
         self.handlers = []
+        self.max_frames = MAX_FRAMES  # less for a file imported inside a function (_file_exports)
         self.input = input_state or InputState(stdin_text)
         self.module_cache = module_cache if module_cache is not None else {}
         self.safe_limits = stdlib.limits()  # for on_this_thread
@@ -164,6 +165,7 @@ class VM:
         globals, input, imported files, time limit and Stop. (A captured variable knows its VM's stack.)"""
         vm = copy.copy(self)
         vm.reset(self.frames[0].function)
+        vm.max_frames = MAX_FRAMES
         with _threads_lock:
             if self.thread_calls[0] >= MAX_FRAMES:  # functions and threads that call each other without end
                 raise VMError(RECURSION_MESSAGE)
@@ -198,7 +200,7 @@ class VM:
         """Call a BranLang method from Python (operator overloading, __str__)."""
         if len(args) != closure.function.arity:
             raise VMError(f"Expected {closure.function.arity} arguments but got {len(args)}.")
-        if len(self.frames) >= MAX_FRAMES:
+        if len(self.frames) >= self.max_frames:
             raise VMError(RECURSION_MESSAGE)
         if self.limits is not None: self.limits.tick()
         base = len(self.stack)
@@ -252,7 +254,7 @@ class VM:
         # _execute runs (only reset() does, between REPL inputs), or push/pop would act on the old one.
         stack, frames = self.stack, self.frames
         push, pop = stack.append, stack.pop
-        handlers = self.handlers
+        handlers, max_frames = self.handlers, self.max_frames
         get_member, set_member = self._get_member, self._set_member
         Module = stdlib.Module
         frame = frames[-1]
@@ -336,7 +338,7 @@ class VM:
                     function = callee.function
                     if argc != function.arity:
                         raise VMError(f"Expected {function.arity} arguments but got {argc}.")
-                    if len(frames) >= MAX_FRAMES:
+                    if len(frames) >= max_frames:
                         raise VMError(RECURSION_MESSAGE)
                     if limits is not None: limits.tick()
                     frame.ip = ip
@@ -711,6 +713,7 @@ class VM:
                 script = Compiler().compile(Parser(Lexer(source).get_tokens(), file=filename).parse())
                 # Its own cache, as in the AST interpreter: a file that two files import runs once for each.
                 module_vm = VM(script, input_state=self.input)
+                module_vm.max_frames = self.max_frames - (len(self.frames) - 1)  # the calls running now count too
                 module_vm.limits = self.limits  # (a thread that an extension started has none of its own)
                 module_vm.run()
             except BranError as e:

@@ -232,7 +232,7 @@ def make_builtins(Error, call, is_callable):
         if not 1 <= len(args) <= 2 or not isinstance(args[0], list): raise Error("join() takes an array and an optional separator string.")
         sep = args[1] if len(args) == 2 else ""
         if not isinstance(sep, str): raise Error("join() separator must be a string.")
-        return sep.join(to_text(item) for item in args[0])
+        return sep.join([to_text(item) for item in args[0]])
 
     # ---- higher-order (call back into the engine) -----------------------
     def check_higher_order(name, args, usage):
