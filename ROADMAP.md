@@ -106,6 +106,9 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2026-12-22.** The last two scope differences between the engines are removed: the VM follows the AST interpreter for
+  `import "file.bl"` inside a block (the file's names end with the block) and for a name declared with both `mem` and
+  `const`. This adds opcodes 63 `IMPORT_SCOPED` and 64 `SET_CONST_FLAG`, appended after 62. Approved by the project owner.
 - **2026-12-21.** Publishing to PyPI: the code moves into one `branlang` package (no other top-level modules), so
   `pip install branlang` cannot clash with other packages; the checkout commands (`python branlang.py`, `python app.py`,
   `python branpkg.py`) keep working, and extensions that import the old module names (`stdlib`, `common`, ...) keep
