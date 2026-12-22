@@ -34,6 +34,15 @@ value cannot be written. Two programs running at once in the web IDE's full mode
 and `reduce`. An extension can call BranLang functions from several threads. In the REPL, `fn f(x): // note` opens a
 block.
 
+**Engines: the last two scope differences from v0.6.0 are gone.** `import "file.bl"` inside a function or block
+now puts the file's names in that block on the VM too, as on the AST interpreter (the VM put them in the
+program's globals). **This can change a program that ran before on the VM:** after `import "file.bl"` inside a `try`,
+`when`, loop or function, the file's names are gone when that block ends. Import at the top level if you need them
+later. A name declared both with `mem` and with `const` in one block is now constant on the VM
+exactly while it is on the AST interpreter, also when a function assigns to it. Two new opcodes, appended after
+the others: 63 `IMPORT_SCOPED` and 64 `SET_CONST_FLAG`. Tests: `tests/scope_rules.bl` (with
+`tests/modules/scope_limits.bl`).
+
 **Better numbers**, checked against numpy, scipy and closed forms:
 - `solve.diff` is right for fast waves (up to about a million radians per second) and for points close to where a
   function ends or blows up (1/x and log near 0). For ordinary, rounded and measured functions it gives what it gave before.

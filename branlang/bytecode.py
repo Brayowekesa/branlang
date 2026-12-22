@@ -83,6 +83,8 @@ class Op(IntEnum):
                         # while it has not passed the end, else jump out of the loop
     FOR_STEP = 62       # u8 counter slot, u16 backward offset: add the step to the counter and
                         # jump back to the FOR_RANGE (a loop iteration, like LOOP)
+    IMPORT_SCOPED = 63  # u16 ScopedImport constant: `import "file.bl"` inside a block
+    SET_CONST_FLAG = 64 # u8 slot, u16 name constant, u8 0/1: mark the name constant or not in that set
 
 
 # Size in bytes of each opcode's operand (opcodes not listed take none).
@@ -94,7 +96,7 @@ OPERAND_SIZE = {
     Op.CLOSURE: 2, Op.GET_UPVALUE: 1, Op.SET_UPVALUE: 1, Op.CLOSE_FROM: 1,
     Op.CLASS: 2, Op.METHOD: 2, Op.GET_SUPER: 2,
     Op.GET_DYNAMIC: 2, Op.SET_DYNAMIC: 2, Op.IMPORT_VALUE: 2,
-    Op.FOR_RANGE: 3, Op.FOR_STEP: 3,
+    Op.FOR_RANGE: 3, Op.FOR_STEP: 3, Op.IMPORT_SCOPED: 2, Op.SET_CONST_FLAG: 4,
 }
 
 ASK_KINDS = {None: 0, 'int': 1, 'float': 2}
@@ -111,17 +113,46 @@ class _Unset:
 UNSET = _Unset()
 
 
-class DynamicName:
-    """How a nested function finds a name that an enclosing block declares after the function is
-    defined, as the AST interpreter does: the innermost candidate (an upvalue) whose declaration has
-    run, else the next one, and after the last one the global of that name if global_fallback."""
-    __slots__ = ('name', 'upvalues', 'consts', 'global_fallback')
+class Candidate:
+    """One place where a name may be found while a function runs (see DynamicName).
+    is_local: index is a local slot of the running function, else one of its upvalues.
+    is_namespace: the place holds (values, constants) of a file imported inside a block.
+    const: whether the variable is constant, or None when that is kept in another place, const_at
+    ((is_local, index) of a hidden local holding the set of constant names, see Compiler.changing_consts)."""
+    __slots__ = ('is_local', 'index', 'is_namespace', 'const', 'const_at')
 
-    def __init__(self, name, upvalues, consts, global_fallback):
-        self.name, self.upvalues, self.consts, self.global_fallback = name, upvalues, consts, global_fallback
+    def __init__(self, is_local, index, is_namespace, const, const_at):
+        self.is_local, self.index, self.is_namespace = is_local, index, is_namespace
+        self.const, self.const_at = const, const_at
 
     def __repr__(self):
-        return f"<dynamic {self.name}: upvalues {list(self.upvalues)}{' then global' if self.global_fallback else ''}>"
+        where = ('local ' if self.is_local else 'upvalue ') + str(self.index)
+        return where + (' (import)' if self.is_namespace else '')
+
+
+class DynamicName:
+    """How a function finds a name while it runs, as the AST interpreter does: the first candidate
+    (innermost first) that has the name: a variable whose declaration has run (not UNSET), or a file
+    imported inside a block that defines it. After the last one, the global if global_fallback."""
+    __slots__ = ('name', 'candidates', 'global_fallback')
+
+    def __init__(self, name, candidates, global_fallback):
+        self.name, self.candidates, self.global_fallback = name, candidates, global_fallback
+
+    def __repr__(self):
+        return f"<dynamic {self.name}: {', '.join(map(repr, self.candidates))}{', then global' if self.global_fallback else ''}>"
+
+
+class ScopedImport:
+    """`import "file.bl"` inside a block: the file's names go into the namespace local at `slot`, and
+    replace the block's locals of the same name ((name, slot, constants set slot or -1) in `replaced`)."""
+    __slots__ = ('filename', 'slot', 'replaced')
+
+    def __init__(self, filename, slot, replaced):
+        self.filename, self.slot, self.replaced = filename, slot, replaced
+
+    def __repr__(self):
+        return f"<import {self.filename!r} into local {self.slot}>"
 
 
 class Chunk:
@@ -233,11 +264,14 @@ def disassemble(function, out=print):
             ip += 1 + size + 2 * fn.upvalue_count
             continue
         if op in (Op.CONST, Op.DEFINE_GLOBAL, Op.DEFINE_CONST, Op.GET_GLOBAL, Op.SET_GLOBAL, Op.IMPORT,
-                  Op.CLASS, Op.METHOD, Op.GET_SUPER, Op.GET_DYNAMIC, Op.SET_DYNAMIC, Op.IMPORT_VALUE):
+                  Op.CLASS, Op.METHOD, Op.GET_SUPER, Op.GET_DYNAMIC, Op.SET_DYNAMIC, Op.IMPORT_VALUE,
+                  Op.IMPORT_SCOPED):
             value = chunk.constants[operand]
             line += f"{operand:>4}  {value!r}"
             if isinstance(value, ObjFunction):
                 nested.append(value)
+        elif op == Op.SET_CONST_FLAG:
+            line += f"{code[ip + 1]:>4}  {chunk.constants[(code[ip + 2] << 8) | code[ip + 3]]!r} {bool(code[ip + 4])}"
         elif op in (Op.JUMP, Op.JUMP_IF_FALSE, Op.FOR_ITER, Op.SETUP_TRY):
             line += f"{operand:>4}  -> {ip + 1 + size + operand:04d}"
         elif op == Op.LOOP:

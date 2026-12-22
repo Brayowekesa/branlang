@@ -79,3 +79,46 @@ try:
     show(math)
 catch e:
     show(e)
+
+show("--- import of a file inside a function: its names belong to the function ---")
+fn use_limits():
+    fn early():
+        return LIMIT * 2
+    mem level = 99
+    import "tests/modules/scope_limits.bl"
+    show(early(), level, raise_level())
+    level = 40
+    show(level)
+    try:
+        LIMIT = 1
+    catch e:
+        show(e)
+use_limits()
+try:
+    show(LIMIT)
+catch e:
+    show(e)
+
+fn redeclare_after_import(level):
+    import "tests/modules/scope_limits.bl"
+    show("parameter replaced by the import:", level)
+    mem level = 50
+    show("declared again after it:", level)
+redeclare_after_import(0)
+
+show("--- a name declared both with mem and with const ---")
+fn redeclared():
+    fn set_mode():
+        mode = "changed"
+    mem mode = "first"
+    set_mode()
+    show(mode)
+    const mode = "fixed"
+    try:
+        set_mode()
+    catch e:
+        show(e)
+    mem mode = "free again"
+    set_mode()
+    show(mode)
+redeclared()

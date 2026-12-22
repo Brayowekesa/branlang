@@ -466,6 +466,13 @@ def main():
                  "mem got = run(7)\nshow(got[0], got[1], got[199], len(got))\n"
                  "show(workers.map(len, [[1, 2], \"abc\"]), workers.map(fn(f) => f([3, 1]), [sort, max]))",
                  "200 7\n141 147 1335 200\n[2, 3] [[1, 3], 3]\n")
+    limits_file = (ROOT / "tests/modules/scope_limits.bl").as_posix()
+    same_on_both("ctx.call from another thread: variables declared later, and by an import in the function",
+                 prefix + "fn run():\n    fn one(x):\n        later += 1\n        level += LIMIT\n        return later + level + x\n"
+                 f'    mem later = 100\n    import "{limits_file}"\n'
+                 "    show(workers.map(one, [0])[0], later, level)\n"
+                 "    fn fix(x):\n        LIMIT = x\n    try:\n        workers.map(fix, [1])\n    catch e:\n        show(e)\nrun()",
+                 "112 101 11\nCannot assign to constant 'LIMIT'.\n")
     same_on_both("an error in ctx.call from another thread",
                  prefix + "try:\n    workers.map(fn(x) => 1 / x, [1, 0])\ncatch e:\n    show(e)\n"
                  "fn bad(x):\n    return x.nope()\nshow(1)\nworkers.map(bad, [\"a\"])",

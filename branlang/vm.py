@@ -22,7 +22,7 @@ _OPCODE_VALUES = tuple(int(Op[name]) for name in (
     'POP_TRY', 'POW', 'PRINT_N', 'RAISE', 'RANGE_COND', 'RETURN', 'SETUP_TRY', 'SET_GLOBAL',
     'SET_INDEX', 'SET_LOCAL', 'SUB', 'TRUE', 'CLOSURE', 'GET_UPVALUE', 'SET_UPVALUE',
     'CLOSE_UPVALUE', 'CLOSE_FROM', 'CLASS', 'INHERIT', 'METHOD', 'GET_SUPER', 'DUP2', 'THROW', 'NOT',
-    'GET_DYNAMIC', 'SET_DYNAMIC', 'IMPORT_VALUE', 'FOR_RANGE', 'FOR_STEP'))
+    'GET_DYNAMIC', 'SET_DYNAMIC', 'IMPORT_VALUE', 'FOR_RANGE', 'FOR_STEP', 'IMPORT_SCOPED', 'SET_CONST_FLAG'))
 
 
 class CallFrame:
@@ -340,7 +340,7 @@ class VM:
         OR, POP, POP_TRY, POW, PRINT_N, RAISE, RANGE_COND, RETURN, SETUP_TRY, SET_GLOBAL,
         SET_INDEX, SET_LOCAL, SUB, TRUE, CLOSURE, GET_UPVALUE, SET_UPVALUE,
         CLOSE_UPVALUE, CLOSE_FROM, CLASS, INHERIT, METHOD, GET_SUPER, DUP2, THROW, NOT,
-        GET_DYNAMIC, SET_DYNAMIC, IMPORT_VALUE, FOR_RANGE, FOR_STEP) = _OPCODE_VALUES
+        GET_DYNAMIC, SET_DYNAMIC, IMPORT_VALUE, FOR_RANGE, FOR_STEP, IMPORT_SCOPED, SET_CONST_FLAG) = _OPCODE_VALUES
         # Everything the loop touches is a local: attribute and global lookups cost
         # time on every instruction. These are the VM's own lists, dicts and sets
         # (changed in place, never replaced while a program runs; globals_/consts_ change with the frame). In particular push/pop are
@@ -577,31 +577,44 @@ class VM:
                     push(Closure(function, captured, globals_, consts_))
                 elif op == GET_DYNAMIC:
                     dyn = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                    for index in dyn.upvalues:
-                        up = upvalues[index]
-                        value = up.stack[up.slot] if up.is_open else up.value
-                        if value is not UNSET:
-                            push(value)
-                            break
+                    name = dyn.name
+                    for cand in dyn.candidates:
+                        value = self._load(cand.is_local, cand.index, base, upvalues)
+                        if value is UNSET: continue
+                        if cand.is_namespace:
+                            if name not in value[0]: continue
+                            value = value[0][name]
+                        push(value)
+                        break
                     else:  # no enclosing declaration has run yet: the global
-                        if dyn.name not in globals_:
-                            raise VMError(undefined_variable_message(dyn.name))
-                        push(globals_[dyn.name])
+                        if name not in globals_:
+                            raise VMError(undefined_variable_message(name))
+                        push(globals_[name])
                 elif op == SET_DYNAMIC:
                     dyn = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
-                    for index, is_const in zip(dyn.upvalues, dyn.consts):
-                        up = upvalues[index]
-                        if (up.stack[up.slot] if up.is_open else up.value) is not UNSET:
-                            if is_const: raise VMError(f"Cannot assign to constant '{dyn.name}'.")
-                            if up.is_open: up.stack[up.slot] = stack[-1]
-                            else: up.value = stack[-1]
+                    name = dyn.name
+                    for cand in dyn.candidates:
+                        current = self._load(cand.is_local, cand.index, base, upvalues)
+                        if current is UNSET: continue
+                        if cand.is_namespace:
+                            values, consts = current
+                            if name not in values: continue
+                            if name in consts: raise VMError(f"Cannot assign to constant '{name}'.")
+                            values[name] = stack[-1]
                             break
+                        const = cand.const
+                        if const is None:
+                            flags = self._load(cand.const_at[0], cand.const_at[1], base, upvalues)
+                            const = flags is not UNSET and name in flags
+                        if const: raise VMError(f"Cannot assign to constant '{name}'.")
+                        self._store(cand.is_local, cand.index, base, upvalues, stack[-1])
+                        break
                     else:
-                        if dyn.name not in globals_:
-                            raise VMError(undeclared_assignment_message(dyn.name))
-                        if dyn.name in consts_:
-                            raise VMError(f"Cannot assign to constant '{dyn.name}'.")
-                        globals_[dyn.name] = stack[-1]
+                        if name not in globals_:
+                            raise VMError(undeclared_assignment_message(name))
+                        if name in consts_:
+                            raise VMError(f"Cannot assign to constant '{name}'.")
+                        globals_[name] = stack[-1]
                 elif op == CLOSE_UPVALUE:
                     self._close_upvalues(len(stack) - 1)
                     pop()
@@ -661,6 +674,20 @@ class VM:
                 elif op == IMPORT:
                     filename = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     self._import(filename, globals_, consts_)
+                elif op == IMPORT_SCOPED:
+                    scoped = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
+                    module_globals, module_consts = self._file_exports(scoped.filename)
+                    # Copies, as in the AST interpreter.
+                    values = {name: value for name, value in module_globals.items() if not is_untouched_builtin(name, value)}
+                    consts = {name for name in module_consts if name in values}
+                    stack[base + scoped.slot] = (values, consts)
+                    for name, slot, flags_slot in scoped.replaced:
+                        if name in values:
+                            stack[base + slot] = values[name]
+                            if flags_slot >= 0: self._set_const_flag(base + flags_slot, name, name in consts)
+                elif op == SET_CONST_FLAG:
+                    slot, name, flag = code[ip], constants[(code[ip + 1] << 8) | code[ip + 2]], code[ip + 3]; ip += 4
+                    self._set_const_flag(base + slot, name, flag)
                 elif op == IMPORT_VALUE:
                     filename = constants[(code[ip] << 8) | code[ip + 1]]; ip += 2
                     if stdlib.is_module(filename):
@@ -683,6 +710,25 @@ class VM:
             raise VMError(RECURSION_MESSAGE) from None
 
     # ---- helpers -----------------------------------------------------
+    def _load(self, is_local, index, base, upvalues):
+        if is_local: return self.stack[base + index]
+        up = upvalues[index]
+        return up.stack[up.slot] if up.is_open else up.value  # maybe another VM's stack (on_this_thread)
+
+    def _set_const_flag(self, slot, name, is_const):
+        flags = self.stack[slot]
+        if flags is UNSET: flags = self.stack[slot] = set()  # a new set each time the block starts
+        if is_const: flags.add(name)
+        else: flags.discard(name)
+
+    def _store(self, is_local, index, base, upvalues, value):
+        if is_local:
+            self.stack[base + index] = value
+            return
+        up = upvalues[index]
+        if up.is_open: up.stack[up.slot] = value
+        else: up.value = value
+
     def _capture_upvalue(self, slot):
         up = self.open_upvalues.get(slot)
         if up is None:
@@ -780,6 +826,16 @@ class VM:
             globals_[filename] = self._module(filename)
             consts_.add(filename)
             return
+        # Copies, as in the AST interpreter: the file's own functions keep using the file's globals.
+        module_globals, module_consts = self._file_exports(filename)
+        for name, value in module_globals.items():
+            if is_untouched_builtin(name, value): continue
+            globals_[name] = value
+            if name in module_consts: consts_.add(name)
+            else: consts_.discard(name)
+
+    def _file_exports(self, filename):
+        """(globals, names of constant globals) of a .bl file, run once per importing VM."""
         exports = self.module_cache.get(filename)
         if exports is None:
             from .lexer import Lexer
@@ -795,10 +851,4 @@ class VM:
                 raise note_location(e, file=filename)
             exports = (module_vm.globals, module_vm.const_globals)
             self.module_cache[filename] = exports
-        # Copies, as in the AST interpreter: the file's own functions keep using the file's globals.
-        module_globals, module_consts = exports
-        for name, value in module_globals.items():
-            if is_untouched_builtin(name, value): continue
-            globals_[name] = value
-            if name in module_consts: consts_.add(name)
-            else: consts_.discard(name)
+        return exports

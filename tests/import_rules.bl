@@ -18,3 +18,11 @@ try:
     import "tests/"
 catch e:
     show("caught:", e)
+// The same inside a function: the block gets the file's own names, not every built-in.
+fn in_a_block():
+    mem min = 7
+    fn early():
+        return level + min
+    import "tests/modules/scope_limits.bl"
+    show(max, min, len([1]), level, early())
+in_a_block()

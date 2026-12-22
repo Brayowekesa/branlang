@@ -1,0 +1,6 @@
+// Imported inside functions by tests/scope_rules.bl.
+const LIMIT = 10
+mem level = 1
+fn raise_level():
+    level += 1
+    return level
