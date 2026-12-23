@@ -1,0 +1,82 @@
+// && and || work out their right side only when the left side doesn't decide the answer. The same on both engines.
+fn say(name, value):
+    show("  worked out", name)
+    return value
+
+show("--- which sides are worked out ---")
+show(say("a", false) && say("b", true))
+show(say("a", true) && say("b", false))
+show(say("a", true) || say("b", false))
+show(say("a", false) || say("b", true))
+show("three in a row")
+show(say("a", true) && say("b", false) && say("c", true))
+show(say("a", false) || say("b", true) || say("c", true))
+show(say("a", false) && say("b", true) || say("c", true))
+show(say("a", true) || say("b", true) && say("c", true))
+show(say("a", false) || (say("b", false) || say("c", 5)))
+show(not (say("a", false) && say("b", true)), !(say("a", 1) || say("b", 1)))
+
+show("--- the answer is always true or false ---")
+show(1 && 2, 1 && 0, 0 && 1, null && 1, "" || "text", 0 || null, [] || {}, 3 || 0)
+show([1 && 1, 0 || 0], {"k": "a" && "b"}, "{1 && 2}", type(5 || 0), (1 && 2) + 1)
+
+show("--- a check that protects the right side ---")
+mem a = [3, 4]
+mem i = 2
+when i < len(a) && a[i] > 0:
+    show("not printed")
+otherwise:
+    show("no item", i)
+when i >= len(a) || a[i] == 0:
+    show("nothing there")
+i = 0
+loop (i < len(a) && a[i] != 5):
+    i += 1
+show("not found, stopped at", i)
+mem nothing = null
+show(nothing != null && nothing.size > 3, nothing == null || nothing.size > 3)
+mem d = 0
+show(filter([4, 0, 2], fn(x) => x != 0 && 8 / x > 2), d == 0 || 1 / d > 2)
+show(true || no_such_name, false && no_such_name())
+
+show("--- the right side still fails when it is needed ---")
+try:
+    show(i < 5 && a[i] > 0)
+catch e:
+    show("caught:", e)
+try:
+    when false || no_such_name:
+        show("not printed")
+catch e:
+    show("caught:", e)
+
+show("--- values that a skipped side would change ---")
+mem n = 0
+show(false && (n = 5), n, true || (n = 6), n, true && (n = 7), n)
+fn counter():
+    mem count = 0
+    fn next():
+        count += 1
+        return count
+    return next
+mem next = counter()
+mem skipped = [false && next(), true || next(), next() == 1 && next() == 2]
+show(skipped, next())
+
+show("--- in functions and classes ---")
+class Tank:
+    fn init(level):
+        self.level = level
+    fn full():
+        return self.level != null && self.level > 9
+    fn __eq__(other):
+        show("  compared")
+        return self.level == other
+fn check(tank):
+    return tank != null && tank.full() || say("spare", false)
+show(check(null), check(new Tank(10)), check(new Tank(null)))
+mem t = new Tank(3)
+show(t && 1, t == 3 || t == 4)
+for k in [1, 2, 3]:
+    when k == 1 || k == 3 && say("k is {k}", true):
+        show("chosen", k)
