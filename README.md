@@ -139,7 +139,7 @@ BranLang is a fully-featured scripting language that supports:
 *   **Errors:** `try`/`catch` and `throw` with any value (see [Errors](https://github.com/Brayowekesa/branlang/blob/master/README.md#errors-try-catch-and-throw)).
 *   **Classes:** `class`, `new`, `self`, inheritance with `super`, private `_properties` and operator overloading (see below).
 *   **Strings:** escape sequences (`\n`, `\t`, `\"`, `\\`) and interpolation: `"Hello {name}, next year you'll be {age + 1}"`.
-*   **Logic:** `not` (or `!`), `&&`, `||` and `??`: `when not done && tries < 3:`. Values print the BranLang way: `true`, `false`, `null`.
+*   **Logic:** `not` (or `!`), `&&`, `||` and `??`: `when not done && tries < 3:`. `&&` and `||` stop early: in `i < len(a) && a[i] > 0`, `a[i]` is only read when `i < len(a)`. Values print the BranLang way: `true`, `false`, `null`.
 *   **Compound assignment:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=` on variables, object properties and array items.
 *   **Built-in Standard Library:** math, type conversion, arrays and I/O (see [Built-in functions](https://github.com/Brayowekesa/branlang/blob/master/README.md#built-in-functions)).
 *   **Plotting:** line, scatter, bar and function charts as SVG with `import "plot"` (see [Plotting](https://github.com/Brayowekesa/branlang/blob/master/README.md#plotting)).
@@ -347,7 +347,7 @@ If you type a word from another language, the error tells you the BranLang word 
 | `print(...)` / `console.log(...)` | use `show(...)` |
 | `Show(...)`, `True`, `raduis` | did you mean `show`, `true`, `radius`? |
 | `sin(x)`, `math.sin(x)` without the import | first write `import "math"` |
-| `x > 3 and x < 5`, `x is 5` | use `&&`, use `==` |
+| `x > 3 and x < 5`, `3 < x < 5`, `x is 5` | use `&&`: `x > 3 && x < 5`; use `==` |
 | `x++`, `2x`, `x^2`, `3,5` | use `x += 1`, `2 * x`, `x ** 2`, `3.5` |
 | `'text'`, `a.push(4)`, `a.length` | use `"text"`, `push(a, 4)`, `len(a)` |
 

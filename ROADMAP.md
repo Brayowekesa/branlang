@@ -106,6 +106,9 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2026-12-22.** Two more changes to the frozen Core surface: a chained comparison such as `2 < x < 5` is an error, and
+  `&&` and `||` stop early when the left side decides the answer. Both trip up beginners, and few programs exist yet.
+  No new keywords or opcodes; 17 `AND` and 18 `OR` become reserved. Approved by the project owner.
 - **2026-12-22.** v0.8.0 changes the frozen Core surface in four places, because each one trips up beginners and few
   programs exist yet: a plain `=` as the condition of a `when` or `loop` is an error, arrays may go over several lines,
   empty lines are allowed between a `:` and its block, and `round(x)` without digits gives a whole number. No new

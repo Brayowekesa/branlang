@@ -224,6 +224,7 @@ class Maker:
     def make_bool(self, depth):
         roll = self.rng.random()
         if roll < 0.45: return f"({self.value('number', depth)} {self.pick('<', '>', '<=', '>=', '==', '!=')} {self.value('number', depth)})"
+        if self.slip(): return f"{self.value('number', 0)} < {self.value('number', 0)} {self.pick('<', '==')} 5"  # an error
         if roll < 0.60: return f"({self.value(None, depth)} {self.pick('==', '!=')} {self.value(None, depth)})"
         if roll < 0.80: return f"({self.value(None, depth)} {self.pick('&&', '||')} {self.value('bool', depth)})"
         if roll < 0.95: return f"({self.pick('not ', '!')}{self.value(None, depth)})"

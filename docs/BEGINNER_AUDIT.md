@@ -68,22 +68,20 @@ The old message is on the left, for the mistake in brackets.
 ### Traps that give no error
 
 These programs run and quietly give a wrong or surprising answer. Changing them would change the language, so they are
-only explained in the tutorial and the reference, and listed below as decisions for the project owner.
+only explained in the tutorial and the reference, and listed below as decisions for the project owner. The owner has since
+decided on 32 and 35.
 
 | # | Trap |
 |---|---|
-| 32 | `when 2 < x < 5:` is always true. |
+| 32 | `when 2 < x < 5:` was always true. **Fixed later:** it is an error that says to use `&&`. |
 | 33 | `mem total = total + i` inside a loop makes a new variable each time, so the outer `total` stays 0. |
 | 34 | `for i from 5 to 1:` and `step 0` do nothing. |
-| 35 | `i < len(a) && a[i] > 0` still reads `a[i]` when `i` is too large, because `&&` always works out both sides. |
+| 35 | `i < len(a) && a[i] > 0` still read `a[i]` when `i` was too large, because `&&` always worked out both sides. **Fixed later:** `&&` and `\|\|` stop early. |
 
 ## Not fixed: decisions for the project owner
 
 Each of these changes what a program means, so it needs a decision-log entry (ROADMAP.md).
 
-- **`2 < x < 5`** (32): make it an error that says to use `&&`, or make it mean what it says in maths. An error is the smaller
-  change and fits what v0.8.0 did for `=` in a condition.
-- **`&&` and `||`** (35): stop at the left side when it decides the answer, as almost every other language does.
 - **`for i from 5 to 1:`** (34): keep, or give an error for `step 0` only.
 - **`x =+ 1`** stores 1, because it reads as `x = (+1)`. Could be an error.
 - **`sort(a)` on its own line** does nothing visible, because it returns a sorted copy. Could be an error, like `1 + 2`

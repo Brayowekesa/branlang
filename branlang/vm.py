@@ -444,7 +444,7 @@ class VM:
                     stack[-1] = not stack[-1]  # same truth rule as JUMP_IF_FALSE
                 elif op == NEGATE:
                     stack[-1] = -stack[-1]
-                elif op == AND:
+                elif op == AND:  # Reserved, like OR: the compiler no longer emits them (visit_truth jumps instead).
                     b = pop(); stack[-1] = bool(stack[-1] and b)
                 elif op == OR:
                     b = pop(); stack[-1] = bool(stack[-1] or b)

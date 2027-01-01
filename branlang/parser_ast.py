@@ -125,6 +125,9 @@ def token_text(token):
     return token_type_text(token.type)
 
 
+_COMPARISONS = (TokenType.EQ, TokenType.NE, TokenType.LT, TokenType.GT, TokenType.LTE, TokenType.GTE)
+
+
 class ClassRuleError(ParserError):
     """Something that classes don't allow, like 'self' outside of a method."""
 
@@ -512,11 +515,19 @@ class Parser:
         return self.comparison()
     def comparison(self):
         node = self.term()
-        while self.current_token.type in (TokenType.EQ, TokenType.NE, TokenType.LT, TokenType.GT, TokenType.LTE, TokenType.GTE):
+        if self.current_token.type in _COMPARISONS:
             op = self.current_token
             self.eat(op.type)
             node = BinOp(node, op, self.term())
+            if self.current_token.type in _COMPARISONS: self.chained_comparison_error(op, self.current_token)
         return node
+    def chained_comparison_error(self, first, second):
+        """2 < x < 5 would compare the answer of 2 < x with 5. (Brackets say that this is wanted.)"""
+        message = ("Comparisons can't be chained. Join two comparisons with '&&' (and), "
+                   f"like: a {first.value} b && b {second.value} c")
+        if second.type in (TokenType.EQ, TokenType.NE):
+            message += f". To compare the answer of the first one, use brackets, like: (a {first.value} b) {second.value} c"
+        self.error(message)
 
     def term(self):
         node = self.factor()

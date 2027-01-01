@@ -23,8 +23,8 @@ class Op(IntEnum):
     GT = 14
     LTE = 15
     GTE = 16
-    AND = 17
-    OR = 18
+    AND = 17            # reserved: && and || are compiled to jumps, so that they can stop early
+    OR = 18             # reserved
     COALESCE = 19
     NEGATE = 20
     # Variables

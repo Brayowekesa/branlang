@@ -105,3 +105,12 @@ when o.a < 5 && p.b == 2:
     show(o, p)
 mem and = 5  // still an ordinary name
 show(and)
+
+show("--- comparisons in a row ---")
+attempt("mem x = 3\nwhen 2 < x < 5:\n    show(x)")
+attempt("mem x = 3\nshow(2 <= x + 1 <= 5)")
+attempt("mem x = 3\nshow(x == 3 == 3)")
+attempt("mem x = 3\nshow(1 < x != false)")
+attempt("mem x = 3\nshow(not 1 < x > 2 && true)")
+attempt("mem x = 3\nshow(\"\{1 < x < 2\}\")")
+attempt("mem f = fn(x) => 0 < x < 1")

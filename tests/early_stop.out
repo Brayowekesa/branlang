@@ -1,0 +1,57 @@
+--- which sides are worked out ---
+  worked out a
+false
+  worked out a
+  worked out b
+false
+  worked out a
+true
+  worked out a
+  worked out b
+true
+three in a row
+  worked out a
+  worked out b
+false
+  worked out a
+  worked out b
+true
+  worked out a
+  worked out c
+true
+  worked out a
+true
+  worked out a
+  worked out b
+  worked out c
+true
+  worked out a
+  worked out a
+true false
+--- the answer is always true or false ---
+true false false false true false false true
+[true, false] {"k": true} true bool 2
+--- a check that protects the right side ---
+no item 2
+nothing there
+not found, stopped at 2
+false true
+[2] true
+true false
+--- the right side still fails when it is needed ---
+caught: Array index out of bounds: 2. The array has 2 items: numbers 0 to 1.
+caught: Undefined variable 'no_such_name'.
+--- values that a skipped side would change ---
+false 0 true 0 true 7
+[false, true, true] 3
+--- in functions and classes ---
+  worked out spare
+  compared
+  compared
+  worked out spare
+false true false
+  compared
+true true
+chosen 1
+  worked out k is 3
+chosen 3

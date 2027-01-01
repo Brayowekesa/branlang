@@ -548,8 +548,18 @@ show(1 == 1.0, [1, 2] == [1, 2], "apple" < "banana", 5 != 4)
 true true true true
 ```
 
-Comparisons can't be chained: `2 < x < 5` compares the answer of `2 < x`, which counts as 1 or 0, with 5, so it is
-always true. Write `x > 2 && x < 5`.
+Comparisons can't be chained as in maths. `2 < x < 5` is an error; write `2 < x && x < 5`:
+
+<!-- check: error -->
+```branlang
+mem x = 9
+show(2 < x < 5)
+```
+```output
+BranLang Error (line 2): Comparisons can't be chained. Join two comparisons with '&&' (and), like: a < b && b < c
+```
+
+To compare the answer of a comparison with something, put it in brackets: `(x > 2) == true`.
 
 ### Logic
 
@@ -560,9 +570,9 @@ always true. Write `x > 2 && x < 5`.
 | `a \|\| b` | or: `true` when either is true |
 | `a ?? b` | `a`, unless `a` is `null`; then `b` |
 
-`&&` and `||` always give `true` or `false`, and the right side is still worked out when the left side
-already decides the answer. So `i < len(a) && a[i] > 0` still reads `a[i]` when `i` is too large, which is an error:
-put one `when` inside another instead. `not` applies to the whole comparison after it, as in English:
+`&&` and `||` always give `true` or `false`. They stop early: when the left side already decides the answer, the right
+side is not worked out at all. So the left side can protect the right one, as in `i < len(a) && a[i] > 0`, which never
+reads `a[i]` when `i` is too large. `??` always works out both sides. `not` applies to the whole comparison after it, as in English:
 `not x == 5` means `not (x == 5)`.
 
 ```branlang
@@ -572,11 +582,15 @@ mem done = false
 show(not done, not speed > 100, !true)
 mem nickname = null
 show(nickname ?? "no nickname")
+mem a = [3, 4]
+mem i = 2
+show(i < len(a) && a[i] > 0, i >= len(a) || a[i] == 0)
 ```
 ```output
 true false
 true true false
 no nickname
+false true
 ```
 
 ### Precedence
@@ -590,7 +604,7 @@ From the tightest-binding (worked out first) to the loosest:
 | 3 | `**` | right to left: `2 ** 3 ** 2` is `2 ** 9` |
 | 4 | `*`, `/`, `%` | left to right |
 | 5 | `+`, `-` | left to right |
-| 6 | `==`, `!=`, `<`, `>`, `<=`, `>=` | left to right |
+| 6 | `==`, `!=`, `<`, `>`, `<=`, `>=` | only one, without brackets |
 | 7 | `not`, `!` | |
 | 8 | `&&` | left to right |
 | 9 | `\|\|` | left to right |
