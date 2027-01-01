@@ -1,4 +1,5 @@
 # parser_ast.py
+import difflib
 from .lexer import Lexer, TokenType, Token, KEYWORDS
 from .common import (ParserError, BranError, note_location, quote_text, FOREIGN_KEYWORD_HINTS, LOGIC_WORD_HINTS,
                      foreign_keyword_message)
@@ -101,6 +102,8 @@ _TYPE_WORDS = {
     TokenType.INDENT: "an indented block", TokenType.DEDENT: "the end of the block",
     TokenType.EOF: "the end of the program",
 }
+# The keywords that start a statement, for "Did you mean 'when'?".
+_STATEMENT_WORDS = ("mem", "const", "when", "otherwise", "loop", "for", "fn", "return", "import", "class", "try", "catch", "throw")
 _LINE_STARTS = (TokenType.NEWLINE, TokenType.INDENT, TokenType.DEDENT)
 # Words that start a statement, never a value: in an array they mean that its ']' is missing.
 _NEVER_VALUES = (TokenType.MEM, TokenType.CONST, TokenType.SHOW, TokenType.WHEN, TokenType.OTHERWISE, TokenType.LOOP,
@@ -162,6 +165,8 @@ class Parser:
         if before in (TokenType.STRING, TokenType.TEMPLATE) and token.line > previous.line and token.type != TokenType.EOF \
                 and token.type not in _LINE_STARTS:
             return f"The text that starts on line {previous.line} only ends on this line: is its closing '\"' missing?"
+        word = self.misspelled_keyword()
+        if word: return f"Did you mean '{word}' at the start of the line?"
         if before == TokenType.NUMBER and token.type == TokenType.ID:
             return "A number can't be followed by a name. To multiply, use '*', like: 2 * x"
         if token.type == TokenType.COMMA and what == token_type_text(TokenType.NEWLINE):
@@ -198,6 +203,19 @@ class Parser:
         if what == token_type_text(TokenType.ID) and token.type == TokenType.NUMBER:
             return "A name starts with a letter, like: x2"
         return ""
+    def misspelled_keyword(self):
+        """The keyword that the line's first word is a slip of, as in `wehn x > 5:` or `retunr [1, 2]`, or None."""
+        start = self.pos
+        while start > 0 and self.tokens[start - 1].type not in _LINE_STARTS: start -= 1
+        first, second = self.tokens[start], self.tokens[min(start + 1, len(self.tokens) - 1)]
+        # An error further along the line is only the keyword's fault before a ':' or in a list.
+        if first.type != TokenType.ID or start == self.pos or not (
+                start + 1 == self.pos or self.current_token.type == TokenType.COLON or second.type == TokenType.LBRACKET):
+            return None
+        for word in _STATEMENT_WORDS:  # the same letters in another order, like "mme" and "fro"
+            if sorted(word) == sorted(first.value.lower()): return word
+        close = difflib.get_close_matches(first.value.lower(), _STATEMENT_WORDS, n=1, cutoff=0.75)
+        return close[0] if close else None
     def class_rule_error(self, message, line=None):
         raise note_location(ClassRuleError(message), line or self.current_token.line, self.file)
     def check_in_method(self, keyword):

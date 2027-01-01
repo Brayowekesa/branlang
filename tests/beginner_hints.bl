@@ -176,3 +176,15 @@ for code in ["import \"maths\"", "import \"numpy\""]:
         wrong_module(code)
     catch e:
         show(e)
+
+show("--- slips of the keyboard ---")
+attempt("mem x = 9\nwehn x > 5:\n    show(x)")
+attempt("fn f():\n    retunr [(1 + 2), 3]")
+attempt("fn f():\n    retrun 5")
+attempt("improt \"math\"")
+attempt("mme x = 5")
+attempt("fro i from 1 to 3:\n    show(i)")
+attempt("when 1 > 2:\n    show(1)\notherwize:\n    show(2)")
+attempt("mem total = 5\ntotal 6")
+attempt("mem forces = [1]\nforces[0, 1]")
+attempt("import \"plot\nmem a = 1\nplot.title(\"x ^ 2\")\nshow(\"b\")")

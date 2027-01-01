@@ -93,7 +93,8 @@ Error messages that students met on the way say more:
 - Reading a member of something that has none says what it is: "..., not of null. An object gives null for a name it
   doesn't have."
 - `a * b` and `a - b` with two arrays point to the `matrix` module, and `range(0, 10, 0.5)` to `math.linspace`.
-- `import "maths"` asks "Did you mean 'math'?".
+- `import "maths"` asks "Did you mean 'math'?", and `wehn x > 5:` asks "Did you mean 'when' at the start of the line?".
+- After a missing `"`, an error about a strange character further down names the line where the text starts.
 
 The cheat sheet and the tutorial now say when to use `stats.spread(data, true)` (divides by n - 1, for lab measurements).
 
