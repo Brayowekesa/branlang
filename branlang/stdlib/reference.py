@@ -25,7 +25,7 @@ REFERENCE = [
         {"call": "round(x, digits)", "about": "Round to a number of decimals. Without digits it gives the nearest whole number: round(2.7) is 3."},
         {"call": "abs(x)", "about": "Size of a number without its sign (magnitude for complex)."},
         {"call": "sqrt(x)", "about": "Square root."},
-        {"call": "pow(x, y)", "about": "x to the power y (same as x ** y)."},
+        {"call": "pow(x, y)", "about": "x to the power y as a decimal number: pow(2, 3) is 8.0, while 2 ** 3 is 8."},
         {"call": "max(a, b, ...)", "about": "The largest value (also takes one array)."},
         {"call": "min(a, b, ...)", "about": "The smallest value (also takes one array)."},
         {"call": "sort(list)", "about": "A sorted copy of an array."},

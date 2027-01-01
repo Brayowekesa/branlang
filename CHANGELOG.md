@@ -58,6 +58,19 @@ ones, and a difference is made as small as possible before it is shown. It found
 - A file imported inside a function: the VM didn't count the calls already running towards the limit on nested calls.
 - `null / z` with a complex `z` of 0 is "Division by zero." on the VM too.
 
+**A last check before the release.** The math, statistics, matrix, solver, unit and control results were compared with
+scientific libraries, and the installed package was used like a new user would. Fixed:
+
+- **The web IDE works without internet.** Its editor with colours is loaded from the internet; when that failed, nothing on
+  the page worked, not even Run. Now a plain text editor takes its place, with the same keys, examples and cheat sheet.
+- **`solve.quadratic` with decimals** gives one root where there is one: `0.1x² - 1.54x + 5.929` has the root 7.7, but
+  rounding noise made it two complex ones. Numbers now count as they are written (0.1 is exactly 1/10).
+- **`matrix.det` with decimals** is exact in the same way, so a singular matrix gives 0 and not a number like 6.9e-18.
+- `matrix.identity` and `matrix.zeros` refuse a size that can't fit in memory at once, instead of filling the memory first.
+- Charts: values that differ only by rounding noise get normal axis labels, and a very narrow range no longer gives
+  "Division by zero". `plot.save` explains a file that can't be written in BranLang's words, not the system's.
+- Error texts: "Expected 1 argument" (not "1 arguments"), and a huge number is shortened (`1e400`, not all its digits).
+
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,
 private properties and all special methods. Both engines share the code for instances (`branlang/objects.py`), and the
 rules checked before a program starts (`return` in `init`, `self` outside a method, ...) moved from the compiler to the
@@ -66,7 +79,7 @@ parser. The random programs use classes as well, and no feature is VM-only any m
 Tests: `tests/early_stop.bl`, `tests/syntax_errors.bl`, `tests/not_operator.bl`, `tests/line_layout.bl`,
 `tests/class_*.bl`, `tests/parity_fuzz_finds.bl`, `tests/beginner_hints.bl`, `tests/check_parity_fuzz.py`,
 `tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`, `tests/check_cli.py`,
-`tests/check_ide_editor.py`.
+`tests/check_ide_editor.py`, `tests/exact_decimals.bl`.
 
 ## v0.7.0 (2026-12-22), a tutorial, clearer errors, better numbers, and ready for PyPI
 

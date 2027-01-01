@@ -1342,7 +1342,7 @@ Always available; no import needed.
 | `round(x, digits)` | Round to a number of decimals. Without digits it gives the nearest whole number: round(2.7) is 3. |  |
 | `abs(x)` | Size of a number without its sign (magnitude for complex). |  |
 | `sqrt(x)` | Square root. |  |
-| `pow(x, y)` | x to the power y (same as x ** y). |  |
+| `pow(x, y)` | x to the power y as a decimal number: pow(2, 3) is 8.0, while 2 ** 3 is 8. |  |
 | `max(a, b, ...)` | The largest value (also takes one array). |  |
 | `min(a, b, ...)` | The smallest value (also takes one array). |  |
 | `sort(list)` | A sorted copy of an array. |  |

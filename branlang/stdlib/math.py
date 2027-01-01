@@ -113,7 +113,7 @@ def build(ctx):
         check.count(E, "math.factorial", args, 1, "one whole number")
         n = check.integer(E, "math.factorial", args[0], "n", minimum=0)
         if n > 10000:
-            raise E(f"math.factorial(): n is too large ({n}); the limit is 10000.")
+            raise E(f"math.factorial(): n is too large ({check.fmt(n)}); the limit is 10000.")
         return math.factorial(n)
 
     def int_reducer(name, py_fn):

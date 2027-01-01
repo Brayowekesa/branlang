@@ -99,6 +99,11 @@ def foreign_keyword_message(word, next_name=None):
     return f"'{word}' is not a BranLang keyword. {hint}"
 
 
+def argument_count_message(expected, got):
+    """Error for calling a function or class with the wrong number of arguments."""
+    return f"Expected {expected} argument{'' if expected == 1 else 's'} but got {got}."
+
+
 def undefined_variable_message(name, known=()):
     """Error text for reading a name that doesn't exist. `known` has the global names of the program or
     imported file (built-ins included) with their values, the same on both engines, for "Did you mean"."""

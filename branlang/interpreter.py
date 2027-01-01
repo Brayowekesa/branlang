@@ -5,7 +5,7 @@ from .lexer import Lexer, TokenType
 from .parser_ast import Parser, VarAccess, MemberAccess
 from .common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
-from .common import allow_deep_recursion, LimitError
+from .common import allow_deep_recursion, argument_count_message, LimitError
 from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, not_iterable_message, array_index_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
 from .parser_ast import callee_label
 from . import objects, stdlib
@@ -42,7 +42,7 @@ class BranFunction(Callable):
     def __call__(self, interpreter, arguments, receiver=None):
         """receiver: the instance, for a method (but not a static one)."""
         env = Environment(enclosing=self.closure)
-        if len(self.declaration.params) != len(arguments): raise InterpreterError(f"Expected {len(self.declaration.params)} arguments but got {len(arguments)}.")
+        if len(self.declaration.params) != len(arguments): raise InterpreterError(argument_count_message(len(self.declaration.params), len(arguments)))
         # The VM's frame limit, counted the same way (the main program is the first frame).
         if interpreter._calls[0] + 1 >= MAX_FRAMES: raise InterpreterError(RECURSION_MESSAGE)
         for param, arg_val in zip(self.declaration.params, arguments):
@@ -86,7 +86,7 @@ def call_value(interpreter, callee, arguments):
     instance = ObjInstance(callee)
     init = callee.methods.get('init')
     if init is not None: return init.__call__(interpreter, arguments, instance)
-    if arguments: raise InterpreterError(f"Expected 0 arguments but got {len(arguments)}.")
+    if arguments: raise InterpreterError(argument_count_message(0, len(arguments)))
     return instance
 
 class _ThreadState(threading.local):
