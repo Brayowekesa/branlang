@@ -598,7 +598,7 @@ def with_room_to_recurse(work):
     through map without end can meet Python's limit before BranLang's (common.py), at a depth that depends on the
     engine. This check is about BranLang's own limit, which is the same on both."""
     results = []
-    threading.stack_size(512 * 1024 * 1024)  # only what is used takes memory
+    threading.stack_size((256 if os.name == "nt" else 512) * 1024 * 1024)  # only what is used takes memory
     sys.setrecursionlimit(200_000)
     thread = threading.Thread(target=lambda: results.append(work()))
     thread.start()

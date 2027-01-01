@@ -478,12 +478,12 @@ finally:
     web.shutdown()
     web.server_close()
 
-# A port nobody listens on.
+# A port nobody listens on. (Windows tries again for about 2 seconds before it says so.)
 probe = socket.socket()
 probe.bind(("127.0.0.1", 0))
 free_port = probe.getsockname()[1]
 probe.close()
-error("refused", lambda: call("connect", f"127.0.0.1:{free_port}"),
+error("refused", lambda: call("connect", f"127.0.0.1:{free_port}", {"timeout": 10}),
       f"Could not connect to the PLC at 127.0.0.1:{free_port}: the connection was refused. "
       "Check the address, that the PLC is on, and that nothing blocks port 102.")
 error("unknown host", lambda: call("connect", "no-such-host.invalid"),

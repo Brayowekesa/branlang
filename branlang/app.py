@@ -180,12 +180,16 @@ class ServerGuard:
         stream, parts, got = environ['wsgi.input'], [], 0
         # A socket timeout only bounds each wait for more bytes, and one read() can keep waiting for as long as
         # the visitor keeps sending a byte now and then. So at the deadline the read side of the connection is
-        # shut: the read ends at once, and the 408 can still be sent.
+        # shut: the read ends at once, and the 408 can still be sent. (Windows would drop the connection at the next
+        # byte that arrives, before the 408. There the next wait for a byte ends at once instead.)
         cut = threading.Event()
         def stop_reading():
             cut.set()
             try:
-                sock.shutdown(socket.SHUT_RD)
+                if os.name == 'nt':
+                    sock.settimeout(0.001)
+                else:
+                    sock.shutdown(socket.SHUT_RD)
             except OSError:
                 pass
         timer = threading.Timer(limit, stop_reading) if sock is not None else None
