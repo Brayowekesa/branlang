@@ -7,6 +7,7 @@
 # Run: python tests/check_server_limits.py   (exit code 0 = all passed)
 import json
 import os
+import select
 import socket
 import subprocess
 import tempfile
@@ -228,14 +229,10 @@ try:
     try:
         for _ in range(40):  # one byte every 0.25 s: 10 s for the whole body
             s.sendall(b" ")
-            time.sleep(0.25)
-            s.setblocking(False)
-            try:
+            # Read the answer the moment it comes: a byte sent to a closed connection resets it, and macOS then
+            # throws away an answer that was not read yet.
+            if select.select([s], [], [], 0.25)[0]:
                 answer = s.recv(4096)
-            except BlockingIOError:
-                answer = b""
-            s.setblocking(True)
-            if answer:
                 break
     except OSError:
         pass
