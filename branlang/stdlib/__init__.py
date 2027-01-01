@@ -14,6 +14,7 @@
 #     ctx.call(fn, args)    call a BranLang function value (lambda, fn, built-in) and get its result
 #     ctx.is_callable(v)    whether ctx.call can run v
 import importlib
+import re
 import os
 import threading
 from contextlib import contextmanager
@@ -93,7 +94,6 @@ def math_names():
 
 def looks_like_module_name(name):
     """`import "name"` with a bare name (no .bl, no folder) means a module or an extension."""
-    import re
     return re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", name) is not None
 
 
@@ -140,8 +140,25 @@ def load(name, Error, call, is_callable):
     module = importlib.import_module(f".{name}", __name__)
     members = dict(module.build(ModuleContext(Error, call, is_callable)))
     for alias, original in ALIASES.get(name, {}).items():
-        members.setdefault(alias, members[original])
+        members.setdefault(alias, renamed(name, alias, original, members[original], Error))
     return members
+
+
+def renamed(module, alias, original, member, Error):
+    """A module's member under its other name: its own errors say "solve.zero(): ..." to someone who wrote
+    solve.zero, not "solve.root(): ..."."""
+    if not callable(member):
+        return member
+    old_name = re.compile(rf"\b{re.escape(module)}\.{re.escape(original)}\b")
+    def called(args):
+        try:
+            return member(args)
+        except Error as e:
+            # An error that already has a place comes from a function of the program that the member called.
+            if type(e) is Error and e.args and isinstance(e.args[0], str) and getattr(e, "line", None) is None:
+                e.args = (old_name.sub(f"{module}.{alias}", e.args[0]),) + e.args[1:]
+            raise
+    return called
 
 
 # ---- per-run state ---------------------------------------------------------

@@ -339,7 +339,7 @@ Uncaught errors say where they happened, including inside imported modules:
 
 ```
 BranLang Error (line 6): Division by zero.
-BranLang Error (line 2 in my_utils.bl): Undefined variable 'x'.
+BranLang Error (line 2 in my_utils.bl): Undefined variable 'x'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
 ```
 
 Mistakes such as `"a" - 1` or `5 % 0` are ordinary BranLang errors, so `try`/`catch` can handle them.

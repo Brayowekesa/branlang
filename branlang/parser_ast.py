@@ -426,6 +426,8 @@ class Parser:
                 self.class_rule_error(f"Class '{superclass.name}' can't inherit from itself.")
             if self.current_token.type == TokenType.COMMA: self.expected("')'", "A class can only have one parent class.")
             self.eat(TokenType.RPAREN)
+        elif self.current_token.type not in (TokenType.COLON, TokenType.NEWLINE, TokenType.EOF):
+            self.expected("':'", f"To build a class on another one, write that one in brackets, like: class {name_node.name}(Parent):")
         outer, self.in_class_body = self.in_class_body, True
         self.classes.append((name_node.name, superclass is not None))
         body = self.block()

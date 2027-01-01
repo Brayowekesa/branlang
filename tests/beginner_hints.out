@@ -44,8 +44,8 @@ Undefined variable 'sin'. It is in the math module: write import "math" first, t
 Undefined variable 'pi'. It is in the math module: write import "math" first, then math.pi
 Undefined variable 'math'. To use the math module, first write: import "math"
 Undefined variable 'daq'. To use the daq module, first write: import "daq"
-Undefined variable 'something_else'.
-Undefined variable 'qq'.
+Undefined variable 'something_else'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
+Undefined variable 'qq'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
 Undefined variable 'sin'. It is in the math module: math.sin
 --- arrays, text and numbers ---
 Array index out of bounds: 3. The array has 3 items: numbers 0 to 2.
@@ -99,3 +99,15 @@ Expected the end of the line, but found ','. To return several values, put them 
 Text and arrays can only be repeated a whole number of times. To turn text into a number, use int(...) or float(...). To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)
 Text and arrays can only be repeated a whole number of times. To turn text into a number, use int(...) or float(...). To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)
 Undefined variable 'sin'. It is in the math module: write import "math" first, then math.sin
+--- classes, and functions used too early ---
+Expected ':', but found the name 'extends'. To build a class on another one, write that one in brackets, like: class B(Parent):
+Expected ':', but found '<'. To build a class on another one, write that one in brackets, like: class B(Parent):
+Expected ':', but found the end of the line.
+Undefined variable 'area'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
+--- errors say the name that was typed ---
+solve.zero(): f(a) and f(b) have the same sign (f(2) = 2 and f(3) = 3), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.zero(f, guess).
+solve.root(): f(a) and f(b) have the same sign (f(2) = 2 and f(3) = 3), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.root(f, guess).
+stats.average(): data is empty; it needs at least 1 number.
+no error: {"num": [1], "den": [2], "text": "1 / 2"}
+control.step_response() takes control.step_response(sys, t_end) or control.step_response(sys, t_end, steps), but got 1 argument.
+solve.root(): f(a) and f(b) have the same sign (f(2) = 2 and f(3) = 3), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.root(f, guess).

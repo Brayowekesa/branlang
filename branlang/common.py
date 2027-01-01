@@ -127,8 +127,8 @@ def undefined_variable_message(name, known=()):
         close = difflib.get_close_matches(name, words, n=1, cutoff=0.75)
         if close: return message + f" Did you mean '{close[0]}'?"
     if name[0].isupper():
-        message += f" If it is text, put it in double quotes: \"{name}\". A class or function must be defined first."
-    return message
+        return message + f" If it is text, put it in double quotes: \"{name}\". A class or function must be defined first."
+    return message + " Create it with mem (or fn) before this line. A name made inside a block ends with that block."
 
 
 def undeclared_assignment_message(name):

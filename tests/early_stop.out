@@ -40,7 +40,7 @@ false true
 true false
 --- the right side still fails when it is needed ---
 caught: Array index out of bounds: 2. The array has 2 items: numbers 0 to 1.
-caught: Undefined variable 'no_such_name'.
+caught: Undefined variable 'no_such_name'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
 --- values that a skipped side would change ---
 false 0 true 0 true 7
 [false, true, true] 3

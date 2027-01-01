@@ -85,6 +85,10 @@ Their answers were checked against scientific libraries. Writing them showed two
 - The legend of a chart no longer hides a line that is drawn from a few points. When there is something in every corner,
   it goes to the middle of a side.
 
+Error messages that students met on the way are clearer too: `class B extends A:` and `class B < A:` say to write
+`class B(A):`, an error names the function you typed (`solve.zero()`, not its other name `solve.root()`), and
+"Undefined variable" says where the name should have been made.
+
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,
 private properties and all special methods. Both engines share the code for instances (`branlang/objects.py`), and the
 rules checked before a program starts (`return` in `init`, `self` outside a method, ...) moved from the compiler to the

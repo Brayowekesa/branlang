@@ -522,7 +522,7 @@ def load_extension(name, Error, call, is_callable):
         if original not in members:
             raise Error(f"The '{name}' extension failed to load: its alias '{alias}' points to "
                         f"'{original}', which build(ctx) does not return.")
-        members.setdefault(alias, members[original])
+        members.setdefault(alias, stdlib.renamed(name, alias, original, members[original], Error))
     return members
 
 

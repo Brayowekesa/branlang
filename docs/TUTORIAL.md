@@ -628,7 +628,7 @@ for i from 1 to 3:
 show(square)
 ```
 ```output
-BranLang Error (line 3): Undefined variable 'square'.
+BranLang Error (line 3): Undefined variable 'square'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
 ```
 
 Put `mem square = 0` before the loop, and write `square = i * i` inside it.
