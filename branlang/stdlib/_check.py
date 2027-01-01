@@ -62,7 +62,7 @@ def integer(E, name, v, what="the argument", minimum=None):
     if not (isinstance(v, int) and not isinstance(v, bool)):
         raise E(f"{name}(): {what} must be a whole number, not {show_value(v) if not is_real(v) else v}.")
     if minimum is not None and v < minimum:
-        raise E(f"{name}(): {what} must be at least {minimum}, but it is {v}.")
+        raise E(f"{name}(): {what} must be at least {minimum}, but it is {fmt(v)}.")
     return v
 
 
@@ -92,6 +92,10 @@ def fmt(x):
         return str(int(x))
     if isinstance(x, float):
         return f"{x:.6g}"
+    if isinstance(x, int) and abs(x) >= 10 ** 21:  # not all 400 digits of 10 ** 400
+        power = int(math.log10(abs(x)))
+        text = f"{x / 10 ** power:.6g}"
+        return f"{text}e{power}" if abs(float(text)) < 10 else f"{'-' if x < 0 else ''}1e{power + 1}"
     return str(x)
 
 

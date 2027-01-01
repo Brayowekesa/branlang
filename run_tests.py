@@ -187,4 +187,5 @@ def run_tests(engine='vm'):
         sys.exit(0)
 
 if __name__ == '__main__':
+    sys.stdout.reconfigure(errors="replace")  # the Windows console can't show every character
     run_tests('ast' if '--ast' in sys.argv[1:] else 'vm')

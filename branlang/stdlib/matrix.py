@@ -13,7 +13,10 @@ from fractions import Fraction
 
 from . import _check as check
 from ._complex import clean
-from .solve import gauss_solve
+from .solve import as_written, gauss_solve
+
+
+MAX_ENTRIES = 100_000_000  # of matrix.identity and matrix.zeros
 
 
 def shape_text(m):
@@ -75,10 +78,15 @@ def build(ctx):
     def size_arg(full, v, what):
         return check.integer(E, full, v, what, minimum=1)
 
+    def check_size(full, rows, cols):
+        if rows * cols > MAX_ENTRIES:  # said at once, instead of filling the computer's memory first
+            raise E(f"{full}(): the matrix is too large; it can have at most {MAX_ENTRIES} entries (rows times columns).")
+
     def _identity(args):
         full = "matrix.identity"
         check.count(E, full, args, 1, "one whole number n (the size)")
         n = size_arg(full, args[0], "n")
+        check_size(full, n, n)
         return [[1 if r == c else 0 for c in range(n)] for r in range(n)]
 
     def _zeros(args):
@@ -86,6 +94,7 @@ def build(ctx):
         check.count(E, full, args, (1, 2), "the number of rows and columns: matrix.zeros(rows, cols)")
         rows = size_arg(full, args[0], "rows")
         cols = size_arg(full, args[1], "cols") if len(args) == 2 else rows
+        check_size(full, rows, cols)
         return [[0] * cols for _ in range(rows)]
 
     def elementwise(name, op):
@@ -155,10 +164,7 @@ def build(ctx):
         n = len(m)
         if all(isinstance(v, int) for row in m for v in row):
             return bareiss_det(m)
-        if n <= 12 and all(check.is_real(v) and abs(v) < 2 ** 53 and v == int(v) for row in m for v in row):
-            # Whole numbers written as floats: exact too, so a singular matrix gives 0, not 6.7e-16.
-            return clean(float(bareiss_det([[int(v) for v in row] for row in m])))
-        sign, result = 1, 1
+        given, sign, result = m[:], 1, 1
         for col in range(n):
             pivot = max(range(col, n), key=lambda r: abs(m[r][col]))
             if m[pivot][col] == 0:
@@ -170,7 +176,23 @@ def build(ctx):
             for r in range(col + 1, n):
                 factor = m[r][col] / m[col][col]
                 m[r] = [a - factor * p for a, p in zip(m[r], m[col])]
+        if n <= 12 and all(check.is_real(v) and math.isfinite(v) for row in given for v in row):
+            # Exact too, with the numbers as they are written (0.1 is 1/10), so a singular matrix gives 0, not 6.7e-16.
+            return exact_det([[as_written(v) for v in row] for row in given])
         return clean(sign * result)
+
+    def exact_det(m):
+        """The determinant of a matrix of fractions, as a float."""
+        whole, divide_by = [], 1
+        for row in m:
+            k = math.lcm(*(v.denominator for v in row))
+            whole.append([int(v * k) for v in row])
+            divide_by *= k
+        result = Fraction(bareiss_det(whole), divide_by)
+        try:
+            return clean(float(result))
+        except OverflowError:
+            return math.inf if result > 0 else -math.inf
 
     def bareiss_det(m):
         """Exact determinant of an integer matrix (fraction-free elimination)."""

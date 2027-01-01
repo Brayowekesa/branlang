@@ -214,7 +214,7 @@ def check_wheel_contents(wheel):
                    "branlang-ide = branlang.cli:ide_main"):
         check(script in text, f"the wheel does not define the command: {script}")
     metadata = next((n for n in names if n.endswith(".dist-info/METADATA")), None)
-    meta = zipfile.ZipFile(wheel).read(metadata).decode() if metadata else ""
+    meta = zipfile.ZipFile(wheel).read(metadata).decode().replace("\r\n", "\n") if metadata else ""
     check(f"Version: {VERSION}\n" in meta, f"the wheel's version is not {VERSION} (from branlang/version.py)")
     check("\nRequires-Dist: Flask" in meta and "extra == \"ide\"" in meta.split("Requires-Dist: Flask", 1)[-1].split("\n", 1)[0],
           "Flask should be a dependency of the [ide] extra only")

@@ -2,8 +2,8 @@
 ["hidden"] <class Point> <Point instance> <fn plus> <Point instance> 5 Point class function
 caught: Cannot access private property '_hidden' outside of a class.
 caught: 'Point' instance has no property 'missing'.
-caught: Expected 1 arguments but got 0.
-caught: Expected 1 arguments but got 0.
+caught: Expected 1 argument but got 0.
+caught: Expected 1 argument but got 0.
 caught: Use 'new Point(...)' to create an instance before accessing 'plus'.
 caught: 'p' is a Point, not a function, so it can't be called.
 C then B then A made by A

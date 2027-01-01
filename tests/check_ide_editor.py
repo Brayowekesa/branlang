@@ -82,6 +82,15 @@ ENTERS = [(["fn f(r):", "  return r", "show(f(2))"], 2, 0, ["fn f(r):", "  retur
           (["when x:", "    show(1)"], 1, 2, ["when x:", "    ", "    show(1)"]),
           (["when x:", "    show(1)"], 1, 4, ["when x:", "    ", "    show(1)"]),
           (["when x:", "    show(1)"], 1, 11, None), (["when x:", "    "], 1, 4, None), (["show(1) "], 0, 5, None)]
+# The plain editor, used when CodeMirror can't be loaded: (text with | at both ends of the selection, or one | for
+# the cursor, key, Shift, the text and selection after it, or None: the browser's own).
+PLAIN_KEYS = [("fn f(x):|", "Enter", False, "fn f(x):\n  |"), ("  when x: // why|", "Enter", False, "  when x: // why\n    |"),
+              ("  show(1)|", "Enter", False, "  show(1)\n  |"), ("a\n|b", "Enter", False, "a\n\n|b"),
+              ("  a|xx|b", "Enter", False, "  a\n  |b"), ("a|", "Enter", True, None), ("a|", "x", False, None),
+              ("|a", "Tab", False, "  |a"), ("a|", "Tab", False, "a |"), ("a\n  |b", "Tab", False, "a\n    |b"),
+              ("    |b", "Tab", True, "  |b"), (" b|", "Tab", True, "b|"), ("b|", "Tab", True, "b|"),
+              ("|", "Tab", True, "|"), ("  a\n|  b", "Tab", True, "  a\n|b"),
+              ("x\na|a\n\n  b|b", "Tab", False, "x\n  a|a\n\n    b|b"), ("x\n  a|a\n\n  b|b", "Tab", True, "x\na|a\n\nb|b")]
 
 # The few parts of CodeMirror's StringStream that the mode uses.
 HARNESS = r"""
@@ -148,6 +157,10 @@ const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 process.stdout.write(JSON.stringify({ read: input.read.map(read), enter: input.enter.map((c) => enter(c)),
   tabs: [tab([0]), tab([3]), tab([4, 5]), tab([0], true)],
   others: [enter(input.enter[0], 2), enter(input.enter[0], 1, true)],
+  plain: input.plain.map(([text, start, end, key, shift]) => {
+    const edit = plainEditorKey(text, start, end, key, shift);
+    return edit && [text.slice(0, edit.from) + edit.insert + text.slice(edit.to), edit.start, edit.end];
+  }),
   electric: ['  }', ']', ' )', '}x', 'a}'].map((text) => mode.electricInput.test(text)) }));
 """
 
@@ -175,6 +188,12 @@ def mode_kinds(pieces):
             if colour not in ("operator", "comment") and not goes_on and text != ">"]
 
 
+def selection(marked):
+    """"a|b|c" -> ("abc", 1, 2); "a|b" -> ("ab", 1, 1)."""
+    start, end = marked.index("|"), marked.rindex("|")
+    return marked.replace("|", ""), start, end - 1 if end > start else end
+
+
 def page_with(key, autocomplete):
     """The page as it is with this API key (or None) and this AUTOCOMPLETE setting."""
     saved_key, saved_setting = os.environ.pop("GOOGLE_API_KEY", None), app.config["AUTOCOMPLETE"]
@@ -199,6 +218,9 @@ script = re.search(r"// editor-mode:start\n(.*?)// editor-mode:end", page, re.S)
 words = re.search(r"const BRANLANG_WORDS = (\{.*?\});", page)
 check(script and words, "the page has no editor-mode:start ... editor-mode:end part with BRANLANG_WORDS")
 check("Enter: branlangEnter(CodeMirror.Pass)," in page and '"Shift-Tab": "indentLess"' in page, "the editor's keys")
+check("if (hasCodeMirror) editor.setOption(" in page and "editor = plainEditor(" in page,
+      "the page needs a plain editor for when CodeMirror can't be loaded")
+check(page.count("CodeMirror.") == 4, "a new use of CodeMirror: check that the page still works without it")
 check('mode: "branlang"' in page and "mode/python" not in page, "the editor does not use the branlang mode")
 if script and words:
     listed = json.loads(words.group(1))
@@ -220,7 +242,8 @@ if node and script:
     codes = ([(code, "") for code, _ in SAMPLES] + [(code, after) for code, after, _ in INDENTS]
              + [(source, "") for _, source, _ in programs])
     result = subprocess.run([node, "-e", script.group(1) + HARNESS], input=json.dumps(
-        {"read": codes, "enter": [case[:3] for case in ENTERS]}), capture_output=True, text=True,
+        {"read": codes, "enter": [case[:3] for case in ENTERS],
+         "plain": [[*selection(text), key, shift] for text, key, shift, _ in PLAIN_KEYS]}), capture_output=True, text=True,
                             encoding="utf-8", timeout=60)
     check(result.returncode == 0, f"the editor mode failed in Node.js:\n{result.stderr}")
     if result.returncode == 0:
@@ -231,6 +254,9 @@ if node and script:
         check(everything["electric"] == [True, True, True, False, False], "a closing bracket typed first on a line")
         for (lines, line, ch, expected), got in zip(ENTERS, everything["enter"]):
             check(got == expected, f"Enter in {lines} at line {line}, column {ch} gives {got}, expected {expected}")
+        for (text, key, shift, expected), got in zip(PLAIN_KEYS, everything["plain"]):
+            expected = expected if expected is None else list(selection(expected))
+            check(got == expected, f"plain editor: {'Shift+' if shift else ''}{key} in {text!r} gives {got}, expected {expected}")
         for (code, expected), answer in zip(SAMPLES, answers):
             got = [(text, colour) for text, colour, _ in answer["pieces"]]
             check(got == expected, f"{code!r} is coloured {got}, expected {expected}")

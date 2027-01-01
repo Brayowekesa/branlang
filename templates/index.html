@@ -46,6 +46,8 @@
         #example-about { margin: 0 0 10px; font-size: 13px; color: var(--muted-color); }
         #example-about:empty { display: none; }
         .editor-pane .CodeMirror { flex: 1; min-height: 240px; height: auto; border: 1px solid var(--border-color); border-radius: 6px; }
+        /* The plain editor, for when CodeMirror can't be loaded (no internet). */
+        #code-editor { flex: 1; min-height: 240px; box-sizing: border-box; width: 100%; resize: none; padding: 10px; white-space: pre; overflow: auto; background-color: var(--output-bg); color: var(--output-color); border: 1px solid var(--border-color); border-radius: 6px; font-family: 'Courier New', monospace; font-size: 14px; line-height: 1.4; }
         .cm-s-material-darker span.cm-comment { color: #8b949e; }  /* the theme's grey is too dim to read */
         .editor-hint { margin-top: 8px; font-size: 12px; color: var(--muted-color); }
         kbd { font-family: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid var(--border-color); border-bottom-width: 2px; border-radius: 4px; background: var(--secondary-bg-color); }
@@ -125,7 +127,7 @@
                 </div>
             </div>
             <p id="example-about"></p>
-            <textarea id="code-editor">// Welcome to BranLang! Press RUN to try it, or pick one of the Examples.
+            <textarea id="code-editor" aria-label="Your code" spellcheck="false" autocapitalize="off" autocomplete="off">// Welcome to BranLang! Press RUN to try it, or pick one of the Examples.
 import "math"
 import "solve"
 import "plot"
@@ -141,7 +143,7 @@ plot.graph(fn(x) => math.cos(x), 0, 2 * math.pi, "cos(x)")
 plot.name("Sine and cosine")
 plot.show()
 </textarea>
-            <div class="editor-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs your code · {% if ai_completion %}<kbd>Tab</kbd> asks the AI to finish it{% else %}<kbd>Tab</kbd> indents, <kbd>Shift</kbd>+<kbd>Tab</kbd> goes back{% endif %}</div>
+            <div class="editor-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs your code · <span id="tab-hint">{% if ai_completion %}<kbd>Tab</kbd> asks the AI to finish it{% else %}<kbd>Tab</kbd> indents, <kbd>Shift</kbd>+<kbd>Tab</kbd> goes back{% endif %}</span></div>
         </div>
         <div class="io-pane">
             <div class="io-box"><h3>STDIN</h3><textarea id="stdin-area" placeholder="Provide all input here, one line per ask() call."></textarea></div>
@@ -261,9 +263,75 @@ plot.show()
             const unit = cm.getOption('indentUnit');
             cm.replaceSelections(cm.listSelections().map(({ head }) => ' '.repeat(unit - head.ch % unit)), 'end', '+input');
         };
+        // What a key does in the plain editor, which is used when CodeMirror can't be loaded: the part of the text to
+        // replace, the new text and the selection after it, or null for what the browser does itself.
+        const plainEditorKey = (text, start, end, key, shift, unit = 2) => {
+            const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+            if (key === 'Enter' && !shift) {
+                const before = text.slice(lineStart, start);
+                let spaces = before.match(/^ */)[0];
+                if (/:\s*$/.test(before.replace(/\/\/.*$/, ''))) spaces += ' '.repeat(unit);
+                const at = start + 1 + spaces.length;
+                return { from: start, to: end, insert: '\n' + spaces, start: at, end: at };
+            }
+            if (key !== 'Tab') return null;
+            if (!shift && start === end) {
+                const spaces = ' '.repeat(unit - (start - lineStart) % unit);
+                return { from: start, to: end, insert: spaces, start: start + spaces.length, end: start + spaces.length };
+            }
+            // Every line of the selection one step deeper, or one step back.
+            const lineEnd = text.indexOf('\n', end) < 0 ? text.length : text.indexOf('\n', end);
+            const old = text.slice(lineStart, lineEnd);
+            const lines = old.split('\n').map(line => shift ? line.replace(new RegExp('^ {1,' + unit + '}'), '')
+                                                            : line && ' '.repeat(unit) + line);
+            const insert = lines.join('\n');
+            if (insert === old) return { from: start, to: start, insert: '', start, end };
+            const first = lines[0].length - old.split('\n')[0].length;
+            return { from: lineStart, to: lineEnd, insert, start: Math.max(lineStart, start + first),
+                     end: Math.max(lineStart + insert.lastIndexOf('\n') + 1, end + insert.length - old.length) };
+        };
         // editor-mode:end
-        CodeMirror.defineMode('branlang', (config) => branlangMode(BRANLANG_WORDS, config.indentUnit, CodeMirror.Pass));
-        var editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), { lineNumbers: true, mode: "branlang", theme: "material-darker", indentUnit: 2 });
+        // CodeMirror comes from the internet. Without it the page must still work, so a plain text box takes its
+        // place: no colours or line numbers, but the same keys, examples and cheat sheet.
+        const plainEditor = (area) => {
+            const replace = (from, to, insert, start, end) => {
+                area.focus();
+                area.setSelectionRange(from, to);
+                // execCommand keeps Ctrl+Z working; setRangeText is for browsers without it.
+                if (!document.execCommand(insert ? 'insertText' : 'delete', false, insert)) area.setRangeText(insert, from, to, 'end');
+                area.setSelectionRange(start, end);
+            };
+            area.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+                const edit = plainEditorKey(area.value, area.selectionStart, area.selectionEnd, e.key, e.shiftKey);
+                if (!edit) return;
+                e.preventDefault();
+                if (edit.from !== edit.to || edit.insert) replace(edit.from, edit.to, edit.insert, edit.start, edit.end);
+            });
+            return {
+                getValue: () => area.value,
+                setValue: (text) => { area.value = text; area.setSelectionRange(0, 0); area.scrollTop = 0; },
+                focus: () => area.focus(),
+                replaceSelection: (text) => {
+                    const at = area.selectionStart + text.length;
+                    replace(area.selectionStart, area.selectionEnd, text, at, at);
+                },
+                addFirstLine: (line) => {
+                    const at = area.selectionStart + line.length + 1;
+                    replace(0, 0, line + '\n', at, at);
+                },
+            };
+        };
+        const hasCodeMirror = typeof CodeMirror !== 'undefined';
+        var editor;
+        if (hasCodeMirror) {
+            CodeMirror.defineMode('branlang', (config) => branlangMode(BRANLANG_WORDS, config.indentUnit, CodeMirror.Pass));
+            editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), { lineNumbers: true, mode: "branlang", theme: "material-darker", indentUnit: 2 });
+            editor.addFirstLine = (line) => editor.replaceRange(line + '\n', { line: 0, ch: 0 });
+        } else {
+            editor = plainEditor(document.getElementById('code-editor'));
+            document.getElementById('tab-hint').textContent = 'Tab indents, Shift+Tab goes back · plain editor: the one with colours could not be loaded (no internet?)';
+        }
         const runButton = document.getElementById('run-button');
         const outputElement = document.getElementById('output');
         const plotsElement = document.getElementById('plots');
@@ -656,7 +724,7 @@ plot.show()
         });
 
         const AI_COMPLETION = {{ ai_completion | tojson }};  // off: no API key, or turned off on this server
-        editor.setOption("extraKeys", {
+        if (hasCodeMirror) editor.setOption("extraKeys", {
             Enter: branlangEnter(CodeMirror.Pass),
             "Shift-Tab": "indentLess",  // CodeMirror's own Shift-Tab re-indents, which can move code into a block
             "Ctrl-Enter": () => runCode(),
@@ -768,7 +836,7 @@ plot.show()
             let note = 'Added ' + item.call;
             const importLine = section['import'];
             if (importLine && !editor.getValue().split('\n').some(line => line.trim() === importLine)) {
-                editor.replaceRange(importLine + '\n', { line: 0, ch: 0 });
+                editor.addFirstLine(importLine);
                 note += ' and ' + importLine + ' at the top';
             }
             flashNote(note + '.');

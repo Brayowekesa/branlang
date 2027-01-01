@@ -99,6 +99,11 @@ def foreign_keyword_message(word, next_name=None):
     return f"'{word}' is not a BranLang keyword. {hint}"
 
 
+def argument_count_message(expected, got):
+    """Error for calling a function or class with the wrong number of arguments."""
+    return f"Expected {expected} argument{'' if expected == 1 else 's'} but got {got}."
+
+
 def undefined_variable_message(name, known=()):
     """Error text for reading a name that doesn't exist. `known` has the global names of the program or
     imported file (built-ins included) with their values, the same on both engines, for "Did you mean"."""
@@ -143,7 +148,8 @@ MEMORY_MESSAGE = "BranLang Error: The program used too much memory and was stopp
 # 10 Python frames in the AST interpreter, and a VM call made from Python (map, filter, reduce,
 # operator methods) a few, so Python's default limit of 1000 stopped them at about 100 to 250
 # calls. With this limit MAX_FRAMES is what stops deep recursion, with the same catchable error.
-# (BranLang calls are plain Python method calls, which use no C stack on Python 3.11+.)
+# (BranLang calls are plain Python method calls, which use no C stack on Python 3.11+. So the engines write
+# callee.__call__(args): callee(args) goes through C, and Python 3.13 on Windows allows only 3,000 such steps.)
 # On Python 3.12+ C code (comparing or sorting deeply nested arrays) has its own fixed limit, so a
 # high limit here is safe. On 3.11 the same limit also guards that C code, which runs out of a 1 MB
 # thread stack (and crashes) at about 13,000 levels, so 3.11 gets a limit just below that: enough for
@@ -184,6 +190,8 @@ ENCODING_MESSAGE = "This text has a character that can't be written here: the ou
 _OPERAND_ERROR = re.compile(r"unsupported operand type\(s\) for (?P<op>\S+?)(?: or pow\(\))?: '(?P<a>[^']+)' and '(?P<b>[^']+)'$")
 _COMPARE_ERROR = re.compile(r"'(?P<op>[<>]=?)' not supported between instances of '(?P<a>[^']+)' and '(?P<b>[^']+)'$")
 _CONCATENATE_ERROR = re.compile(r"can only concatenate (?P<a>\w+) \(not \"(?P<b>[^\"]+)\"\) to \w+$")
+# Python 3.14 says more, e.g. "expected a nonnegative input, got -1.0" or "expected a number in range from ...".
+_DOMAIN_ERROR = re.compile(r"math domain error$|expected an? [a-z]+ (?:input|in range|between|or)\b")
 _NEGATE_ERROR = re.compile(r"bad operand type for unary (?P<op>\S+): '(?P<a>[^']+)'$")
 REPEAT_MESSAGE = ("Text and arrays can only be repeated a whole number of times. "
                   "To turn text into a number, use int(...) or float(...). "
@@ -221,7 +229,7 @@ def from_python_error(error):
     # Python's own wording for these differs between versions, so use fixed messages.
     if isinstance(error, ZeroDivisionError):
         return "Division by zero."
-    if isinstance(error, ValueError) and str(error) == "math domain error":
+    if isinstance(error, ValueError) and _DOMAIN_ERROR.match(str(error)):
         return "Math domain error: the input is outside what this function accepts (e.g. sqrt of a negative number)."
     message = str(error) or type(error).__name__
     if isinstance(error, (TypeError, ValueError, OverflowError)) and _FORMATTING_ERROR.search(message):

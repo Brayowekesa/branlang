@@ -712,7 +712,7 @@ and passes, when setuptools is not installed). Publishing to PyPI is described i
 `tests/check_bench.py` runs the benchmark programs in `benchmarks/` at a small size on both engines and
 checks their answers. To time them, run `python tools/bench.py` (results in [docs/BENCHMARKS.md](https://github.com/Brayowekesa/branlang/blob/master/docs/BENCHMARKS.md)).
 
-GitHub Actions runs all of this on Python 3.11, 3.12 and 3.13 for every push and pull request.
+GitHub Actions runs all of this on Python 3.11, 3.12, 3.13 and 3.14 for every push and pull request.
 The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](https://github.com/Brayowekesa/branlang/blob/master/docs/TEST_RESULTS.md).
 
 ## Project direction and contributing

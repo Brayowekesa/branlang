@@ -37,20 +37,29 @@ def build(ctx):
                 raise E(f"{name}(): a and b are both 0, so there is no x to solve for.")
             raise E(f"{name}(): a is 0, so this is not a quadratic. "
                     f"The linear equation b*x + c = 0 has the single root x = -c/b = {fmt(clean(-c / b))}.")
+        # Exact, with the numbers as they are written: 0.1 counts as 1/10. Otherwise rounding noise splits a
+        # double root in two, or makes it complex: 0.1 x^2 - 1.54 x + 5.929 = 0 has the one root 7.7.
+        disc = as_written(b) ** 2 - 4 * as_written(a) * as_written(c)
+        # Calculated numbers (b = 2 * r, c = r * r) have 15 digits or more, and the last one is
+        # rounded: for those, a difference that vanishes in the rounding counts as 0 too.
+        if any(isinstance(v, float) and float(f"{v:.14g}") != v for v in (a, b, c)) and b * b == 4 * a * c:
+            disc = Fraction(0)
         unit = 1.0
         if any(isinstance(v, float) and v and not 1e-100 < abs(v) < 1e100 for v in (a, b, c)):
             # b * b or a * c could overflow or vanish. Solve for x / unit, with coefficients near 1.
             shift = (math.frexp(c)[1] - math.frexp(a)[1]) // 2 if c else math.frexp(b)[1] - math.frexp(a)[1]
             top = max(math.frexp(v)[1] + k for v, k in ((a, 2 * shift), (b, shift), (c, 0)) if v)
             a, b, c = (math.ldexp(v, k - top) for v, k in ((a, 2 * shift), (b, shift), (c, 0)))
+            disc *= Fraction(2) ** (2 * (shift - top))
             unit = math.ldexp(1.0, shift)
         return [Complex(clean(x.real * unit), clean(x.imag * unit)) if isinstance(x, complex) else clean(x * unit)
-                for x in quadratic_roots(a, b, c)]
+                for x in quadratic_roots(a, b, c, disc)]
 
-    def quadratic_roots(a, b, c):
-        disc = b * b - 4 * a * c
+    def quadratic_roots(a, b, c, disc):
+        """disc is b^2 - 4ac as an exact fraction."""
         if disc == 0:
             return [-b / (2 * a)]
+        disc = float(disc)
         if disc > 0:
             # Numerically stable form: avoids cancellation when b*b is much larger than 4ac.
             q = -(b + math.copysign(math.sqrt(disc), b)) / 2
@@ -413,7 +422,7 @@ def build(ctx):
         t1 = check.real(E, name, args[3], "t1 (the end time)")
         steps = check.integer(E, name, args[4], "steps", minimum=1) if len(args) == 5 else 100
         if steps > 1_000_000:
-            raise E(f"{name}(): steps is too large ({steps}); use at most 1000000.")
+            raise E(f"{name}(): steps is too large ({fmt(steps)}); use at most 1000000.")
         system = isinstance(y0, list)
         if system:
             y0 = check.real_list(E, name, y0, "y0")
@@ -519,6 +528,12 @@ def gauss_solve(E, name, A, B):
         if finite and not all(cmath.isfinite(v) for row in X for v in row):  # an entry like 1e-320 counts as 0
             raise E(f"{name}(): the matrix is singular, or so close to it that {outcome}.")
     return X
+
+
+def as_written(v):
+    """A finite number as an exact fraction, a float as its shortest decimal text: 0.1 is 1/10, not
+    the float's binary value 0.1000000000000000055."""
+    return Fraction(repr(v)) if isinstance(v, float) else Fraction(v)
 
 
 def scaled(v, k):

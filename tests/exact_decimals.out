@@ -1,0 +1,19 @@
+[7.7]
+[10.0]
+[-16.6]
+[-3.0]
+[0.333333333333]
+[-2.0, 2.0] [-1+2j, -1-2j]
+[-1.0] [1.0, 2.0]
+[-1.00000001, -1.0]
+0.0 0.0
+-0.02 10.0 0.0
+0.0 -inf
+identity - matrix.identity(): the matrix is too large; it can have at most 100000000 entries (rows times columns).
+zeros - matrix.zeros(): the matrix is too large; it can have at most 100000000 entries (rows times columns).
+sin - math.sin(): the result is too large to represent (math.sin(1e400)).
+factorial - math.factorial(): n is too large (1.23457e38); the limit is 10000.
+one argument - Expected 2 arguments but got 1.
+one - Expected 1 argument but got 2.
+save - plot.save(): there is nothing to save yet. Draw something first with plot.line, plot.scatter, plot.bar or plot.func.
+save - plot.save(): could not write 'no such folder/chart.svg': the folder it should be in doesn't exist.

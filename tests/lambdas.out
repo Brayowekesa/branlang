@@ -33,7 +33,7 @@ ABC
 50
 [1, 2, 3]
 ["small", "small", "big", "big", "big"]
-arity: Expected 1 arguments but got 2.
+arity: Expected 1 argument but got 2.
 arity: Expected 0 arguments but got 1.
 callback arity: Expected 2 arguments but got 1.
 First argument to map() must be an array, not string.

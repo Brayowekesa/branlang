@@ -353,7 +353,7 @@ def build(ctx):
         if len(args) > start + 1:
             steps = check.integer(E, name, args[start + 1], "steps", minimum=1)
             if steps > MAX_STEPS:
-                raise E(f"{name}(): steps is too large ({steps}); use at most {MAX_STEPS}.")
+                raise E(f"{name}(): steps is too large ({fmt(steps)}); use at most {MAX_STEPS}.")
         return t_end, steps
 
     # ---- members -------------------------------------------------------------
@@ -629,7 +629,7 @@ def build(ctx):
         if len(args) == 4:
             points = check.integer(E, name, args[3], "points", minimum=2)
             if points > MAX_POINTS:
-                raise E(f"{name}(): points is too large ({points}); use at most {MAX_POINTS}.")
+                raise E(f"{name}(): points is too large ({fmt(points)}); use at most {MAX_POINTS}.")
         if num == [0]:
             raise E(f"{name}(): the system is always 0, so its gain in dB is minus infinity.")
         lo, hi = math.log10(w_min), math.log10(w_max)

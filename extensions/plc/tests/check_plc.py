@@ -231,14 +231,14 @@ def hostile(sock, behaviour, reply):
     try:
         for _ in range(2000):
             if behaviour == "stale_flood":      # endless answers to an earlier request
-                sock.sendall(frame(bytes(stale)))
+                sock.sendall(frame(bytes(stale)) * 20)  # many at once: a busy computer's pauses can be long
                 time.sleep(0.005)
             elif behaviour == "drip":           # the right answer, one byte every 0.25 s
                 for byte in frame(reply):
                     sock.sendall(bytes([byte]))
                     time.sleep(0.25)
             elif behaviour == "fragment_flood":  # endless empty, not-last COTP Data packets
-                sock.sendall(frame(b"", last=False))
+                sock.sendall(frame(b"", last=False) * 20)
                 time.sleep(0.002)
             else:                               # the same, slowly
                 sock.sendall(frame(b"", last=False))
@@ -478,12 +478,12 @@ finally:
     web.shutdown()
     web.server_close()
 
-# A port nobody listens on.
+# A port nobody listens on. (Windows tries again for about 2 seconds before it says so.)
 probe = socket.socket()
 probe.bind(("127.0.0.1", 0))
 free_port = probe.getsockname()[1]
 probe.close()
-error("refused", lambda: call("connect", f"127.0.0.1:{free_port}"),
+error("refused", lambda: call("connect", f"127.0.0.1:{free_port}", {"timeout": 10}),
       f"Could not connect to the PLC at 127.0.0.1:{free_port}: the connection was refused. "
       "Check the address, that the PLC is on, and that nothing blocks port 102.")
 error("unknown host", lambda: call("connect", "no-such-host.invalid"),

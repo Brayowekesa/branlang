@@ -8,7 +8,7 @@ from . import stdlib
 from .stdlib._complex import Complex
 from .common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
-from .common import allow_deep_recursion
+from .common import allow_deep_recursion, argument_count_message
 from .bytecode import Op, NativeFunction, Closure, Upvalue, UNSET
 from .compiler import Compiler
 from . import objects
@@ -191,15 +191,15 @@ class VM:
             instance = ObjInstance(callee)
             init = callee.methods.get('init')
             if init is None:
-                if args: raise VMError(f"Expected 0 arguments but got {len(args)}.")
+                if args: raise VMError(argument_count_message(0, len(args)))
                 return instance
             return self.call_method(instance, init, args)
-        return callee(list(args))  # NativeFunction or string BoundMethod
+        return callee.__call__(list(args))  # NativeFunction or string BoundMethod
 
     def call_method(self, receiver, closure, args):
         """Call a BranLang method from Python (operator overloading, __str__)."""
         if len(args) != closure.function.arity:
-            raise VMError(f"Expected {closure.function.arity} arguments but got {len(args)}.")
+            raise VMError(argument_count_message(closure.function.arity, len(args)))
         if len(self.frames) >= self.max_frames:
             raise VMError(RECURSION_MESSAGE)
         if self.limits is not None: self.limits.tick()
@@ -319,7 +319,7 @@ class VM:
                         if isinstance(callee, (NativeFunction, BoundMethod)):
                             args = stack[len(stack) - argc:]
                             del stack[len(stack) - argc - 1:]
-                            push(callee(args))
+                            push(callee.__call__(args))  # not callee(args): see MAX_FRAMES in common.py
                             continue
                         if isinstance(callee, ObjBoundMethod):
                             stack[-1 - argc] = callee.receiver
@@ -329,7 +329,7 @@ class VM:
                             init = callee.methods.get('init')
                             if init is None:
                                 if argc:
-                                    raise VMError(f"Expected 0 arguments but got {argc}.")
+                                    raise VMError(argument_count_message(0, argc))
                                 continue
                             callee = init
                         else:
@@ -337,7 +337,7 @@ class VM:
                             raise VMError(not_callable_message(name, callee))
                     function = callee.function
                     if argc != function.arity:
-                        raise VMError(f"Expected {function.arity} arguments but got {argc}.")
+                        raise VMError(argument_count_message(function.arity, argc))
                     if len(frames) >= max_frames:
                         raise VMError(RECURSION_MESSAGE)
                     if limits is not None: limits.tick()

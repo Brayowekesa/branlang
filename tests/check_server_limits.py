@@ -9,6 +9,7 @@ import json
 import os
 import socket
 import subprocess
+import tempfile
 import sys
 import threading
 import time
@@ -43,17 +44,20 @@ def start_server(**settings):
     port = free_port()
     env = {k: v for k, v in os.environ.items() if not k.startswith("BRANLANG_")}
     env.update({"BRANLANG_PORT": str(port), **settings})
-    server = subprocess.Popen([sys.executable, "app.py"], cwd=ROOT, env=env,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.monotonic() + 15
-    while time.monotonic() < deadline:
+    log = tempfile.TemporaryFile()
+    server = subprocess.Popen([sys.executable, "app.py"], cwd=ROOT, env=env, stdout=log, stderr=log)
+    deadline = time.monotonic() + 90  # a Mac can take long to look up its own name, which the server does first
+    while time.monotonic() < deadline and server.poll() is None:
         try:
             socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
             return server, port
         except OSError:
             time.sleep(0.1)
+    ended = server.poll()
     server.kill()
-    raise RuntimeError("the test server did not start")
+    server.wait()
+    log.seek(0)
+    raise RuntimeError(f"the test server did not start (exit code {ended}): " + log.read().decode(errors="replace")[-2000:])
 
 
 def post(port, path, payload, headers=None):

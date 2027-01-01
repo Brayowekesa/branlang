@@ -12,7 +12,7 @@ error: 'square' is a static method of class 'Math2'; call it on the class: Math2
 error: Cannot access private static method '_secret' outside of a class.
 error: Use 'new Math2(...)' to create an instance before accessing 'scaled'.
 error: Use 'new Math2(...)' to create an instance before accessing 'nothing'.
-error: Expected 1 arguments but got 2.
+error: Expected 1 argument but got 2.
 --- len() via __len__ ---
 0
 3

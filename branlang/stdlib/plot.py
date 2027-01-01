@@ -14,7 +14,7 @@ from html import escape
 
 from .. import stdlib
 from ..common import to_text
-from ..natives import type_name
+from ..natives import file_problem, type_name
 
 WIDTH, HEIGHT = 640, 420
 SAMPLES = 200  # plot.func evaluates the function at SAMPLES + 1 evenly spaced x values
@@ -60,8 +60,9 @@ def _nice_step(span, target):
 
 
 def _pad_flat(lo, hi):
-    """Give a zero-width range (one point, or all values equal) some room."""
-    if hi > lo:
+    """Give a zero-width range (one point, or all values equal) some room. Values that differ only by
+    rounding noise (0.3 and 0.30000000000000004) count as equal: axis labels could not tell them apart."""
+    if hi - lo > 1e-14 * max(abs(lo), abs(hi)):
         return lo, hi
     pad = abs(lo) * 0.1 if lo != 0 else 1.0
     return lo - pad, hi + pad
@@ -271,8 +272,8 @@ def build(ctx):
             return
         try:
             stdlib.emit_figure(svg, filename)
-        except OSError as e:
-            raise Error(f"plot.save(): could not write '{filename}': {e.strerror or e}.")
+        except (OSError, ValueError) as e:
+            raise Error(f"plot.save(): could not write '{filename}': {file_problem(e, filename)}") from None
         print(f"Plot saved to {filename}")
         if stdlib.is_capturing():  # web IDE: show it too
             stdlib.emit_figure(svg)
