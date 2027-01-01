@@ -69,6 +69,7 @@ scientific libraries, and the installed package was used like a new user would. 
 - `matrix.identity` and `matrix.zeros` refuse a size that can't fit in memory at once, instead of filling the memory first.
 - Charts: values that differ only by rounding noise get normal axis labels, and a very narrow range no longer gives
   "Division by zero". `plot.save` explains a file that can't be written in BranLang's words, not the system's.
+- **Python 3.14** is supported and tested. There, `sqrt(-1)` and the like showed Python's own new error text.
 - Error texts: "Expected 1 argument" (not "1 arguments"), and a huge number is shortened (`1e400`, not all its digits).
 
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,

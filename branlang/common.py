@@ -189,6 +189,8 @@ ENCODING_MESSAGE = "This text has a character that can't be written here: the ou
 _OPERAND_ERROR = re.compile(r"unsupported operand type\(s\) for (?P<op>\S+?)(?: or pow\(\))?: '(?P<a>[^']+)' and '(?P<b>[^']+)'$")
 _COMPARE_ERROR = re.compile(r"'(?P<op>[<>]=?)' not supported between instances of '(?P<a>[^']+)' and '(?P<b>[^']+)'$")
 _CONCATENATE_ERROR = re.compile(r"can only concatenate (?P<a>\w+) \(not \"(?P<b>[^\"]+)\"\) to \w+$")
+# Python 3.14 says more, e.g. "expected a nonnegative input, got -1.0" or "expected a number in range from ...".
+_DOMAIN_ERROR = re.compile(r"math domain error$|expected an? [a-z]+ (?:input|in range|between|or)\b")
 _NEGATE_ERROR = re.compile(r"bad operand type for unary (?P<op>\S+): '(?P<a>[^']+)'$")
 REPEAT_MESSAGE = ("Text and arrays can only be repeated a whole number of times. "
                   "To turn text into a number, use int(...) or float(...). "
@@ -226,7 +228,7 @@ def from_python_error(error):
     # Python's own wording for these differs between versions, so use fixed messages.
     if isinstance(error, ZeroDivisionError):
         return "Division by zero."
-    if isinstance(error, ValueError) and str(error) == "math domain error":
+    if isinstance(error, ValueError) and _DOMAIN_ERROR.match(str(error)):
         return "Math domain error: the input is outside what this function accepts (e.g. sqrt of a negative number)."
     message = str(error) or type(error).__name__
     if isinstance(error, (TypeError, ValueError, OverflowError)) and _FORMATTING_ERROR.search(message):
