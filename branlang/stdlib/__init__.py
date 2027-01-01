@@ -99,12 +99,15 @@ def looks_like_module_name(name):
 
 def module_not_found_message(name):
     """Error text for `import "name"` when there is nothing to load."""
+    import difflib
     message = f"Module not found: '{name}'"
     if not looks_like_module_name(name):
         return message
     from .. import extensions
     found = list(MODULE_NAMES) + [n for n in extensions.available_names() if n not in MODULE_NAMES]
-    return (message + f". There is no built-in module or extension called '{name}'. "
+    close = difflib.get_close_matches(name.lower(), found, n=1, cutoff=0.65)
+    hint = f"Did you mean '{close[0]}'? " if close else ""
+    return (message + f". There is no built-in module or extension called '{name}'. {hint}"
             "Available: " + ", ".join(found) + f". To import a BranLang file, write its name with .bl, "
             f"like: import \"{name}.bl\"")
 

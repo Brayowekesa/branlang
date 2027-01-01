@@ -163,3 +163,17 @@ fn set_member(value):
     value.x = 1
 fails(fn() => set_member(null))
 fails(fn() => set_member("text"))
+
+show("--- matrices, steps and module names ---")
+fails(fn() => [[1, 2], [3, 4]] * [5, 6])
+fails(fn() => [1, 2] - [3, 4])
+fails(fn() => range(0, 10, 0.5))
+fails(fn() => range("3"))
+fn wrong_module(code):
+    write_file("output.txt", code)
+    import "output.txt"
+for code in ["import \"maths\"", "import \"numpy\""]:
+    try:
+        wrong_module(code)
+    catch e:
+        show(e)

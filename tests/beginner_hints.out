@@ -117,3 +117,10 @@ Can only access members of arrays, objects, strings and class instances, not of 
 Can only access members of arrays, objects, strings and class instances, not of an int.
 Can only assign to members of arrays, objects and class instances, not of null. An object gives null for a name it doesn't have.
 Can only assign to members of arrays, objects and class instances, not of a string.
+--- matrices, steps and module names ---
+Can't multiply by an array with '*'. For matrices and vectors, use the matrix module: matrix.times(a, b) or matrix.dot(u, v).
+Can't use '-' between array and array. For matrices and vectors, use the matrix module: matrix.sub(a, b).
+range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step). For steps like 0.5, use math.linspace(start, stop, n), or a loop: for t from 0 to 10 step 0.5:
+range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step).
+Module not found: 'maths'. There is no built-in module or extension called 'maths'. Did you mean 'math'? Available: math, solve, stats, matrix, plot, genz, eng, control, daq, modbus, monitor, mqtt, plc, sensor, serial. To import a BranLang file, write its name with .bl, like: import "maths.bl"
+Module not found: 'numpy'. There is no built-in module or extension called 'numpy'. Available: math, solve, stats, matrix, plot, genz, eng, control, daq, modbus, monitor, mqtt, plc, sensor, serial. To import a BranLang file, write its name with .bl, like: import "numpy.bl"

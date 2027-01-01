@@ -196,6 +196,8 @@ _NEGATE_ERROR = re.compile(r"bad operand type for unary (?P<op>\S+): '(?P<a>[^']
 REPEAT_MESSAGE = ("Text and arrays can only be repeated a whole number of times. "
                   "To turn text into a number, use int(...) or float(...). "
                   "To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)")
+TIMES_ARRAY_MESSAGE = ("Can't multiply by an array with '*'. For matrices and vectors, use the matrix module: "
+                       "matrix.times(a, b) or matrix.dot(u, v).")
 
 
 def _bran_type(python_name):
@@ -204,7 +206,8 @@ def _bran_type(python_name):
 
 def _operand_message(text):
     """The BranLang wording for an operator used on values it doesn't work on, or None."""
-    if text.startswith("can't multiply sequence by non-int"): return REPEAT_MESSAGE
+    if text.startswith("can't multiply sequence by non-int"):
+        return TIMES_ARRAY_MESSAGE if text.endswith("'list'") else REPEAT_MESSAGE
     match = _NEGATE_ERROR.match(text)
     if match:
         kinds = [_bran_type(match["a"])]
@@ -216,6 +219,8 @@ def _operand_message(text):
         op = match.groupdict().get("op", "+")
         if match.re is _COMPARE_ERROR: message = f"Can't compare {kinds[0]} and {kinds[1]} with '{op}'."
         else: message = f"Can't use '{op}' between {kinds[0]} and {kinds[1]}."
+    if kinds == ["array", "array"] and op == "-":
+        return message + " For matrices and vectors, use the matrix module: matrix.sub(a, b)."
     others = [kind for kind in kinds if kind not in ("int", "float", "bool", "complex")]
     if others == ["string"]: message += " To turn text into a number, use int(...) or float(...)."
     elif "null" in others: message += " null means there is no value."

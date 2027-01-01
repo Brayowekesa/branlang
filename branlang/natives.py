@@ -227,7 +227,9 @@ def make_builtins(Error, call, is_callable):
     # ---- arrays --------------------------------------------------------
     def _range(args):
         if not 1 <= len(args) <= 3 or not all(isinstance(a, int) and not isinstance(a, bool) for a in args):
-            raise Error("range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step).")
+            hint = (" For steps like 0.5, use math.linspace(start, stop, n), or a loop: for t from 0 to 10 step 0.5:"
+                    if any(isinstance(a, float) for a in args) else "")
+            raise Error("range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step)." + hint)
         if len(args) == 3 and args[2] == 0: raise Error("range() step cannot be 0.")
         return list(range(*args))
 
