@@ -194,7 +194,7 @@ class VM:
                 if args: raise VMError(argument_count_message(0, len(args)))
                 return instance
             return self.call_method(instance, init, args)
-        return callee(list(args))  # NativeFunction or string BoundMethod
+        return callee.__call__(list(args))  # NativeFunction or string BoundMethod
 
     def call_method(self, receiver, closure, args):
         """Call a BranLang method from Python (operator overloading, __str__)."""
@@ -319,7 +319,7 @@ class VM:
                         if isinstance(callee, (NativeFunction, BoundMethod)):
                             args = stack[len(stack) - argc:]
                             del stack[len(stack) - argc - 1:]
-                            push(callee(args))
+                            push(callee.__call__(args))  # not callee(args): see MAX_FRAMES in common.py
                             continue
                         if isinstance(callee, ObjBoundMethod):
                             stack[-1 - argc] = callee.receiver

@@ -70,6 +70,9 @@ scientific libraries, and the installed package was used like a new user would. 
 - Charts: values that differ only by rounding noise get normal axis labels, and a very narrow range no longer gives
   "Division by zero". `plot.save` explains a file that can't be written in BranLang's words, not the system's.
 - **Python 3.14** is supported and tested. There, `sqrt(-1)` and the like showed Python's own new error text.
+- **Windows**: the tests now run there (and on macOS) for every change. Fixed on the way: a slow upload to a shared web
+  IDE gets its "took too long" answer, and functions that call themselves through `map` stop at the same depth on both
+  engines.
 - Error texts: "Expected 1 argument" (not "1 arguments"), and a huge number is shortened (`1e400`, not all its digits).
 
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,

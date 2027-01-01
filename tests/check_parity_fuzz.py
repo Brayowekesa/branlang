@@ -58,6 +58,15 @@ try:
     show(new Box())
 catch e:
     show(e, n)
+""", """
+mem n = 0
+fn deeper(x):
+    n += 1
+    return map([x], deeper)
+try:
+    deeper(1)
+catch e:
+    show(e, n)
 """]
 
 
