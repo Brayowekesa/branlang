@@ -148,7 +148,7 @@ def load(name, Error, call, is_callable):
 
 
 def renamed(module, alias, original, member, Error):
-    """A module's member under its other name: its own errors say "solve.zero(): ..." to someone who wrote
+    """A built-in module's member under its other name: its own errors say "solve.zero(): ..." to someone who wrote
     solve.zero, not "solve.root(): ..."."""
     if not callable(member):
         return member

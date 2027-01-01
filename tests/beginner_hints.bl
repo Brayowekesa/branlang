@@ -142,12 +142,11 @@ attempt("show(area(3))\nfn area(r):\n    return r * r")
 show("--- errors say the name that was typed ---")
 import "solve"
 import "stats"
-import "control"
+import "matrix"
 fails(fn() => solve.zero(fn(x) => x, 2, 3))
 fails(fn() => solve.root(fn(x) => x, 2, 3))
 fails(fn() => stats.average([]))
-fails(fn() => control.closed_loop(1))
-fails(fn() => control.step_response(1))
+fails(fn() => matrix.times([1]))
 // The error comes from inside f, which uses the other name.
 fn f(x):
     return solve.root(fn(y) => y, 2, 3)

@@ -85,12 +85,16 @@ Their answers were checked against scientific libraries. Writing them showed two
 - The legend of a chart no longer hides a line that is drawn from a few points. When there is something in every corner,
   it goes to the middle of a side.
 
-Error messages that students met on the way are clearer too: `class B extends A:` and `class B < A:` say to write
-`class B(A):`, an error names the function you typed (`solve.zero()`, not its other name `solve.root()`), and
-"Undefined variable" says where the name should have been made, and reading a member of something that has none says what
-it is ("..., not of null. An object gives null for a name it doesn't have.").
-`a * b` and `a - b` with two arrays point to the `matrix` module, `range(0, 10, 0.5)` to `math.linspace`, and
-`import "maths"` asks "Did you mean 'math'?".
+Error messages that students met on the way say more:
+
+- `class B extends A:` and `class B < A:` say to write `class B(A):`.
+- "Undefined variable" says where the name should have been made.
+- An error in a built-in module names the function you typed: `solve.zero()`, not its other name `solve.root()`.
+- Reading a member of something that has none says what it is: "..., not of null. An object gives null for a name it
+  doesn't have."
+- `a * b` and `a - b` with two arrays point to the `matrix` module, and `range(0, 10, 0.5)` to `math.linspace`.
+- `import "maths"` asks "Did you mean 'math'?".
+
 The cheat sheet and the tutorial now say when to use `stats.spread(data, true)` (divides by n - 1, for lab measurements).
 
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,

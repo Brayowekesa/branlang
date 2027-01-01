@@ -108,8 +108,7 @@ Undefined variable 'area'. Create it with mem (or fn) before this line. A name m
 solve.zero(): f(a) and f(b) have the same sign (f(2) = 2 and f(3) = 3), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.zero(f, guess).
 solve.root(): f(a) and f(b) have the same sign (f(2) = 2 and f(3) = 3), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.root(f, guess).
 stats.average(): data is empty; it needs at least 1 number.
-no error: {"num": [1], "den": [2], "text": "1 / 2"}
-control.step_response() takes control.step_response(sys, t_end) or control.step_response(sys, t_end, steps), but got 1 argument.
+matrix.times() takes two arguments: matrix.times(A, B) or matrix.times(A, vector), but got 1 argument.
 solve.root(): f(a) and f(b) have the same sign (f(2) = 2 and f(3) = 3), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.root(f, guess).
 --- reading from a value that has no members ---
 Can only access members of arrays, objects, strings and class instances, not of null. An object gives null for a name it doesn't have.
