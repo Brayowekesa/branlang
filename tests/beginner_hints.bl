@@ -152,3 +152,14 @@ fails(fn() => control.step_response(1))
 fn f(x):
     return solve.root(fn(y) => y, 2, 3)
 fails(fn() => solve.zero(f, 2, 3))
+
+show("--- reading from a value that has no members ---")
+mem person = {"name": "Ann"}
+fails(fn() => person.address.city)
+fails(fn() => person.name.first[0])
+mem age = 5
+fails(fn() => age.years)
+fn set_member(value):
+    value.x = 1
+fails(fn() => set_member(null))
+fails(fn() => set_member("text"))

@@ -285,7 +285,10 @@ for pipe in pipes:
             best = pipe
             best_weight = weight
     show("{pipe.name}: buckles at {round(limit / 1000)} kN, {round(weight, 2)} kg/m, {verdict}")
-show("Choose {best.name}")
+when best == null:
+    show("None of these pipes is strong enough.")
+otherwise:
+    show("Choose {best.name}")
 ```
 ```output
 60 x 4: buckles at 62 kN, 5.55 kg/m, too weak

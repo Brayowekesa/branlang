@@ -87,7 +87,8 @@ Their answers were checked against scientific libraries. Writing them showed two
 
 Error messages that students met on the way are clearer too: `class B extends A:` and `class B < A:` say to write
 `class B(A):`, an error names the function you typed (`solve.zero()`, not its other name `solve.root()`), and
-"Undefined variable" says where the name should have been made.
+"Undefined variable" says where the name should have been made, and reading a member of something that has none says what
+it is ("..., not of null. An object gives null for a name it doesn't have.").
 
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,
 private properties and all special methods. Both engines share the code for instances (`branlang/objects.py`), and the

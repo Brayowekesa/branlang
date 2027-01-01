@@ -89,8 +89,20 @@ def string_index_message(key):
     return f"A string can't be indexed with {type_name(key)}: use a method name, like text.upper()."
 
 
-MEMBER_ACCESS_MESSAGE = "Can only access members of arrays, objects, strings and class instances."
-MEMBER_ASSIGN_MESSAGE = "Can only assign to members of arrays, objects and class instances."
+def _null_hint(value):
+    return " An object gives null for a name it doesn't have." if value is None else ""
+
+
+def member_access_message(value):
+    """Error for value.name or value[key] when value has no members, e.g. null.name."""
+    return ("Can only access members of arrays, objects, strings and class instances, "
+            f"not of {a_type(value)}.{_null_hint(value)}")
+
+
+def member_assign_message(value):
+    """Error for value.name = ... or value[key] = ... when value has no members that can be set."""
+    return ("Can only assign to members of arrays, objects and class instances, "
+            f"not of {a_type(value)}.{_null_hint(value)}")
 
 
 def is_untouched_builtin(name, value):

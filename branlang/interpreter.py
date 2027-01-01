@@ -6,7 +6,7 @@ from .parser_ast import Parser, VarAccess, MemberAccess
 from .common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
 from .common import allow_deep_recursion, argument_count_message, LimitError
-from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, not_iterable_message, array_index_message, string_index_message, MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE
+from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, not_iterable_message, array_index_message, string_index_message, member_access_message, member_assign_message
 from .parser_ast import callee_label
 from . import objects, stdlib
 from .objects import ObjClass, ObjInstance
@@ -225,7 +225,7 @@ class Interpreter:
         if isinstance(callee, str):
             if not isinstance(key, str): raise InterpreterError(string_index_message(key))
             return BoundMethod(callee, key)
-        raise InterpreterError(MEMBER_ACCESS_MESSAGE)
+        raise InterpreterError(member_access_message(callee))
     def visit_MemberAssign(self, node):
         callee = self.visit(node.callee); key = self.visit(node.member)
         return self._set_member(callee, key, self.visit(node.value), node.in_class)
@@ -241,7 +241,7 @@ class Interpreter:
         if isinstance(callee, list):
             if not isinstance(key, int) or not (0 <= key < len(callee)): raise InterpreterError(array_index_message(callee, key))
             callee[key] = value; return value
-        raise InterpreterError(MEMBER_ASSIGN_MESSAGE)
+        raise InterpreterError(member_assign_message(callee))
     def visit_ForEach(self, node):
         iterable = self.visit(node.iterable)
         if isinstance(iterable, ObjInstance): iterable = objects.items_of(iterable)

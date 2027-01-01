@@ -3,7 +3,7 @@ import copy
 import threading
 
 from .natives import (make_builtins, call_string_method, is_untouched_builtin, type_name, not_callable_message, not_iterable_message, array_index_message, string_index_message,
-                     MEMBER_ACCESS_MESSAGE, MEMBER_ASSIGN_MESSAGE)
+                     member_access_message, member_assign_message)
 from . import stdlib
 from .stdlib._complex import Complex
 from .common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
@@ -657,7 +657,7 @@ class VM:
         if isinstance(obj, str):
             if not isinstance(key, str): raise VMError(string_index_message(key))
             return BoundMethod(obj, key)
-        raise VMError(MEMBER_ACCESS_MESSAGE)
+        raise VMError(member_access_message(obj))
 
     @staticmethod
     def _set_member(obj, key, value, in_class):
@@ -670,7 +670,7 @@ class VM:
             if not isinstance(key, int) or not (0 <= key < len(obj)): raise VMError(array_index_message(obj, key))
             obj[key] = value
         else:
-            raise VMError(MEMBER_ASSIGN_MESSAGE)
+            raise VMError(member_assign_message(obj))
 
     def _ask(self, prompt, kind):
         text = self.input.read(to_text(prompt) if prompt is not None else "")
