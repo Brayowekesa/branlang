@@ -4,7 +4,9 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## Unreleased
 
-**Two changes to the language. Both can change a program that ran before.**
+## v0.8.0 (2027-01-01), fewer traps for beginners
+
+**Seven changes to the language and the web IDE. The first four can change a program that ran before.**
 
 - **Comparisons can't be chained.** `2 < x < 5` compared the answer of `2 < x` with 5, so it was always true. Now it is an
   error that says to write `2 < x && x < 5`. This counts for all of `<`, `>`, `<=`, `>=`, `==` and `!=`, so
@@ -12,8 +14,18 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 - **`&&` and `||` stop early**, as in most languages: when the left side decides the answer, the right side is not worked
   out. `i < len(a) && a[i] > 0` no longer reads past the end of the array. A function call, `ask()` or assignment on the
   right side now only happens when it is needed. The answer is still always `true` or `false`.
-
-Tests: `tests/early_stop.bl`, `tests/syntax_errors.bl`, `tests/not_operator.bl`.
+- **`=` as a condition is an error.** `when x = 3:` silently stored 3 in `x` and then ran its block. Now `when` and
+  `loop` say: "A single '=' stores a value, so it can't be used as a condition. To compare, use '=='". This also counts
+  inside brackets and next to `&&`, `||`, `not` and `??`. Storing a value and comparing it still works:
+  `loop ((line = next_line()) != null):`. So do `+=`, `-=` and the others, as in `loop (n -= 1):`.
+- **`round(x)` gives a whole number**: `round(3.2)` is `3`, not `3.0`. `round(x, digits)` is unchanged, also
+  `round(3.2, 0)`, which is `3.0`. Infinity, nan and complex numbers stay as they were.
+- **Arrays can go over several lines**, indented as you like, with comments, empty lines and a comma after the last
+  value. A comma that is missing at the end of a line is an error.
+- **Empty lines after a `:`** are allowed before the block. A line with only a tab, or a tab and a comment, now counts
+  as empty everywhere; before, it ended the block.
+- **Tab in the web IDE indents** when the AI autocomplete is off or has no API key (it gave an error message). With a
+  key, Tab still asks the AI. The line under the editor says which one it does.
 
 **A walk through BranLang as a beginner.** [docs/BEGINNER_AUDIT.md](docs/BEGINNER_AUDIT.md) lists every place where a
 first-year student following the README and the tutorial gets stuck, what was done about it and what is left.
@@ -51,27 +63,10 @@ private properties and all special methods. Both engines share the code for inst
 rules checked before a program starts (`return` in `init`, `self` outside a method, ...) moved from the compiler to the
 parser. The random programs use classes as well, and no feature is VM-only any more.
 
-Tests: `tests/class_*.bl`, `tests/parity_fuzz_finds.bl`, `tests/check_parity_fuzz.py`, `tests/beginner_hints.bl`, `tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`,
-`tests/check_cli.py`.
-
-## v0.8.0 (2026-12-22), fewer traps for beginners
-
-Five changes to the language and the web IDE. **The first two can change a program that ran before.**
-
-- **`=` as a condition is an error.** `when x = 3:` silently stored 3 in `x` and then ran its block. Now `when` and
-  `loop` say: "A single '=' stores a value, so it can't be used as a condition. To compare, use '=='". This also counts
-  inside brackets and next to `&&`, `||`, `not` and `??`. Storing a value and comparing it still works:
-  `loop ((line = next_line()) != null):`. So do `+=`, `-=` and the others, as in `loop (n -= 1):`.
-- **`round(x)` gives a whole number**: `round(3.2)` is `3`, not `3.0`. `round(x, digits)` is unchanged, also
-  `round(3.2, 0)`, which is `3.0`. Infinity, nan and complex numbers stay as they were.
-- **Arrays can go over several lines**, indented as you like, with comments, empty lines and a comma after the last
-  value. A comma that is missing at the end of a line is an error.
-- **Empty lines after a `:`** are allowed before the block. A line with only a tab, or a tab and a comment, now counts
-  as empty everywhere; before, it ended the block.
-- **Tab in the web IDE indents** when the AI autocomplete is off or has no API key (it gave an error message). With a
-  key, Tab still asks the AI. The line under the editor says which one it does.
-
-Tests: `tests/line_layout.bl`, `tests/class_empty_lines.bl`, `tests/syntax_errors.bl`, `tests/check_ide_editor.py`.
+Tests: `tests/early_stop.bl`, `tests/syntax_errors.bl`, `tests/not_operator.bl`, `tests/line_layout.bl`,
+`tests/class_*.bl`, `tests/parity_fuzz_finds.bl`, `tests/beginner_hints.bl`, `tests/check_parity_fuzz.py`,
+`tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`, `tests/check_cli.py`,
+`tests/check_ide_editor.py`.
 
 ## v0.7.0 (2026-12-22), a tutorial, clearer errors, better numbers, and ready for PyPI
 
