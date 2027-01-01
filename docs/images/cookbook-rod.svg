@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">
+<title>An aluminium rod heating up</title>
+<rect width="640" height="420" fill="#ffffff"/>
+<defs><clipPath id="plot-area"><rect x="68.88" y="50" width="547.12" height="314"/></clipPath></defs>
+<line x1="68.88" y1="352.37" x2="616" y2="352.37" stroke="#e7e7e7"/>
+<text x="60.88" y="352.37" text-anchor="end" dominant-baseline="middle" fill="#666666">20</text>
+<line x1="68.88" y1="279.69" x2="616" y2="279.69" stroke="#e7e7e7"/>
+<text x="60.88" y="279.69" text-anchor="end" dominant-baseline="middle" fill="#666666">40</text>
+<line x1="68.88" y1="207" x2="616" y2="207" stroke="#e7e7e7"/>
+<text x="60.88" y="207" text-anchor="end" dominant-baseline="middle" fill="#666666">60</text>
+<line x1="68.88" y1="134.31" x2="616" y2="134.31" stroke="#e7e7e7"/>
+<text x="60.88" y="134.31" text-anchor="end" dominant-baseline="middle" fill="#666666">80</text>
+<line x1="68.88" y1="61.63" x2="616" y2="61.63" stroke="#e7e7e7"/>
+<text x="60.88" y="61.63" text-anchor="end" dominant-baseline="middle" fill="#666666">100</text>
+<line x1="68.88" y1="364" x2="68.88" y2="368" stroke="#c2c2c2"/>
+<text x="68.88" y="382" text-anchor="middle" fill="#666666">0</text>
+<line x1="178.3" y1="50" x2="178.3" y2="364" stroke="#e7e7e7"/>
+<line x1="178.3" y1="364" x2="178.3" y2="368" stroke="#c2c2c2"/>
+<text x="178.3" y="382" text-anchor="middle" fill="#666666">0.1</text>
+<line x1="287.73" y1="50" x2="287.73" y2="364" stroke="#e7e7e7"/>
+<line x1="287.73" y1="364" x2="287.73" y2="368" stroke="#c2c2c2"/>
+<text x="287.73" y="382" text-anchor="middle" fill="#666666">0.2</text>
+<line x1="397.15" y1="50" x2="397.15" y2="364" stroke="#e7e7e7"/>
+<line x1="397.15" y1="364" x2="397.15" y2="368" stroke="#c2c2c2"/>
+<text x="397.15" y="382" text-anchor="middle" fill="#666666">0.3</text>
+<line x1="506.58" y1="50" x2="506.58" y2="364" stroke="#e7e7e7"/>
+<line x1="506.58" y1="364" x2="506.58" y2="368" stroke="#c2c2c2"/>
+<text x="506.58" y="382" text-anchor="middle" fill="#666666">0.4</text>
+<line x1="616" y1="50" x2="616" y2="364" stroke="#e7e7e7"/>
+<line x1="616" y1="364" x2="616" y2="368" stroke="#c2c2c2"/>
+<text x="616" y="382" text-anchor="middle" fill="#666666">0.5</text>
+<g clip-path="url(#plot-area)">
+<polyline points="68.88,61.63 96.24,135.74 123.59,202.46 150.95,256.55 178.3,296.05 205.66,322.03 233.02,337.43 260.37,345.66 287.73,349.63 315.08,351.35 342.44,352.03 369.8,352.27 397.15,352.34 424.51,352.36 451.86,352.37 479.22,352.37 506.58,352.37 533.93,352.37 561.29,352.37 588.64,352.37 616,352.37" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="68.88,61.63 96.24,99.39 123.59,136.17 150.95,171.02 178.3,203.2 205.66,232.12 233.02,257.43 260.37,278.99 287.73,296.88 315.08,311.33 342.44,322.69 369.8,331.4 397.15,337.89 424.51,342.61 451.86,345.95 479.22,348.25 506.58,349.8 533.93,350.83 561.29,351.52 588.64,351.99 616,352.37" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="68.88,61.63 96.24,79.07 123.59,96.45 150.95,113.68 178.3,130.7 205.66,147.45 233.02,163.88 260.37,179.94 287.73,195.59 315.08,210.81 342.44,225.57 369.8,239.87 397.15,253.73 424.51,267.15 451.86,280.16 479.22,292.81 506.58,305.13 533.93,317.18 561.29,329.03 588.64,340.74 616,352.37" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="68.88,61.63 96.24,76.17 123.59,90.7 150.95,105.24 178.3,119.78 205.66,134.32 233.02,148.85 260.37,163.39 287.73,177.93 315.08,192.46 342.44,207 369.8,221.54 397.15,236.08 424.51,250.61 451.86,265.15 479.22,279.69 506.58,294.22 533.93,308.76 561.29,323.3 588.64,337.83 616,352.37" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<line x1="68.88" y1="364" x2="616" y2="364" stroke="#c2c2c2"/>
+<line x1="68.88" y1="50" x2="68.88" y2="364" stroke="#c2c2c2"/>
+<text x="320" y="30" text-anchor="middle" font-size="17" font-weight="600" fill="#191919">An aluminium rod heating up</text>
+<text x="342.44" y="408" text-anchor="middle" font-size="13" fill="#191919">distance from the hot end (m)</text>
+<text x="18" y="207" text-anchor="middle" font-size="13" fill="#191919" transform="rotate(-90 18 207)">temperature (degrees C)</text>
+<rect x="486.48" y="58" width="121.52" height="90" rx="4" fill="#ffffff" fill-opacity="0.9" stroke="#e7e7e7"/>
+<line x1="495.48" y1="73" x2="513.48" y2="73" stroke="#257de0" stroke-width="2.5" stroke-linecap="round"/>
+<text x="519.48" y="73" dominant-baseline="middle" fill="#191919">after 30 s</text>
+<line x1="495.48" y1="93" x2="513.48" y2="93" stroke="#f47230" stroke-width="2.5" stroke-linecap="round"/>
+<text x="519.48" y="93" dominant-baseline="middle" fill="#191919">after 120 s</text>
+<line x1="495.48" y1="113" x2="513.48" y2="113" stroke="#00b894" stroke-width="2.5" stroke-linecap="round"/>
+<text x="519.48" y="113" dominant-baseline="middle" fill="#191919">after 600 s</text>
+<line x1="495.48" y1="133" x2="513.48" y2="133" stroke="#f2a600" stroke-width="2.5" stroke-linecap="round"/>
+<text x="519.48" y="133" dominant-baseline="middle" fill="#191919">after 3000 s</text>
+</svg>

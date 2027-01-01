@@ -1,0 +1,40 @@
+// Forces in a truss
+// A triangle of three bars with a load at the top: which bars are pulled, which are pushed, and what do the supports carry?
+import "math"
+import "solve"
+
+// The joints: A is fixed, B stands on a roller, C is the top (metres)
+mem A = [0, 0]
+mem B = [4, 0]
+mem C = [2, 3]
+mem right = 4     // load on C (kN)
+mem down = 10
+
+// The direction from p to q, as [x, y] with length 1
+fn direction(p, q):
+    mem d = math.hypot(q[0] - p[0], q[1] - p[1])
+    return [(q[0] - p[0]) / d, (q[1] - p[1]) / d]
+mem ab = direction(A, B)
+mem ac = direction(A, C)
+mem bc = direction(B, C)
+
+// At every joint the forces add up to 0, sideways (x) and up (y).
+// The unknowns: forces in AB, AC and BC, then the supports Ax, Ay and By
+mem equations = [
+    [ab[0], ac[0], 0, 1, 0, 0],       // A, x
+    [ab[1], ac[1], 0, 0, 1, 0],       // A, y
+    [-ab[0], 0, bc[0], 0, 0, 0],      // B, x
+    [-ab[1], 0, bc[1], 0, 0, 1],      // B, y
+    [0, -ac[0], -bc[0], 0, 0, 0],     // C, x
+    [0, -ac[1], -bc[1], 0, 0, 0],     // C, y
+]
+mem F = solve.system(equations, [0, 0, 0, 0, -right, down])
+
+mem names = ["AB", "AC", "BC"]
+for i from 0 to 2:
+    mem kind = "pulled (tension)"
+    when F[i] < 0:
+        kind = "pushed (compression)"
+    show("{names[i]}: {round(abs(F[i]), 2)} kN, {kind}")
+show("Support A: {round(F[3], 2)} kN sideways, {round(F[4], 2)} kN up")
+show("Support B: {round(F[5], 2)} kN up")

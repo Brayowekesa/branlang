@@ -1,0 +1,36 @@
+// A rod heating up
+// One end of a cold aluminium rod is held at 100 degrees: cut the rod into pieces and follow the heat from piece to piece.
+import "math"
+import "plot"
+
+mem length = 0.5       // m
+mem alpha = 0.000097   // how fast heat spreads in aluminium (m2/s)
+mem n = 20             // number of pieces
+mem dx = length / n
+mem dt = 1             // time step (s)
+
+// The steps must be small enough, or the answer swings wildly: r may be at most 0.5
+mem r = alpha * dt / dx ** 2
+vibecheck(r <= 0.5, "Use a smaller dt or fewer pieces")
+
+mem T = map(range(n + 1), fn(i) => 20)   // the rod starts at 20 degrees
+T[0] = 100                               // the hot end; the other end is kept at 20
+mem x = math.linspace(0, length, n + 1)
+
+mem seconds = 0
+for stop in [30, 120, 600, 3000]:
+    loop (seconds < stop):
+        // Every piece moves towards the average of its neighbours
+        mem later = [T[0]]
+        for i from 1 to n - 1:
+            push(later, T[i] + r * (T[i - 1] - 2 * T[i] + T[i + 1]))
+        push(later, T[n])
+        T = later
+        seconds += dt
+    show("After {stop} s the middle is {round(T[int(n / 2)], 1)} degrees")
+    plot.line(x, T, "after {stop} s")
+
+plot.name("An aluminium rod heating up")
+plot.xlabel("distance from the hot end (m)")
+plot.ylabel("temperature (degrees C)")
+plot.show()

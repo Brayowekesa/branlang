@@ -453,8 +453,8 @@ def render(figure):
         names = [s["label"] if len(s["label"]) <= 28 else s["label"][:27] + "…" for _, s in labelled]
         box_w = 38 + max(_text_width(n) for n in names)
         box_h = 10 + 20 * len(labelled)
-        # Put the legend in the corner that covers the fewest data points.
-        marks = []  # pixel points sampled along everything drawn
+        # Put the legend where it covers the least of what is drawn: in a corner, or else in the middle of a side.
+        marks = []  # pixel points, evenly spaced along everything drawn
         if is_bar:
             band = pw / len(categories)
             for s in series:
@@ -464,17 +464,29 @@ def render(figure):
                             marks.append((left + band * (ci + 0.14 + 0.72 * i / 4), sy(v * j / 10)))
         else:
             for s in series:
-                for seg in s.get("segments", [s.get("points")]):
+                if s["kind"] == "scatter":  # a point is about as wide as 3 marks on a line
+                    marks.extend((sx(x), sy(y)) for x, y in s["points"] for _ in range(3))
+                    continue
+                for seg in s["segments"]:
                     seg = [(sx(x), sy(y)) for x, y in seg]
-                    marks.extend(seg)
+                    marks.append(seg[0])
+                    due = 4.0  # pixels to the next mark: one every 4, however many points the line has
                     for (x0, y0), (x1, y1) in zip(seg, seg[1:]):
-                        marks.extend((x0 + (x1 - x0) * k / 8, y0 + (y1 - y0) * k / 8) for k in range(1, 8))
-        corners = [(left + pw - box_w - 8, top + 8), (left + 8, top + 8),
-                   (left + pw - box_w - 8, top + ph - box_h - 8), (left + 8, top + ph - box_h - 8)]
-        def covered(corner):
-            cx, cy = corner
+                        # Steep parts far outside the chart can be very long; only the visible height counts.
+                        y0, y1 = (min(max(y, top - 10), top + ph + 10) for y in (y0, y1))
+                        size = math.hypot(x1 - x0, y1 - y0)
+                        while due <= size:
+                            marks.append((x0 + (x1 - x0) * due / size, y0 + (y1 - y0) * due / size))
+                            due += 4.0
+                        due -= size
+        x_left, x_middle, x_right = left + 8, left + (pw - box_w) / 2, left + pw - box_w - 8
+        y_top, y_middle, y_bottom = top + 8, top + (ph - box_h) / 2, top + ph - box_h - 8
+        places = [(x_right, y_top), (x_left, y_top), (x_right, y_bottom), (x_left, y_bottom),
+                  (x_middle, y_top), (x_middle, y_bottom), (x_right, y_middle), (x_left, y_middle)]
+        def covered(place):
+            cx, cy = place
             return sum(1 for mx, my in marks if cx - 6 <= mx <= cx + box_w + 6 and cy - 6 <= my <= cy + box_h + 6)
-        bx, by = min(corners, key=covered)  # ties keep the earlier corner (top right first)
+        bx, by = min(places, key=covered)  # ties keep the earlier place (top right first)
         out.append(f'<rect x="{_f(bx)}" y="{_f(by)}" width="{_f(box_w)}" height="{box_h}" rx="4" '
                    f'fill="#ffffff" fill-opacity="0.9" stroke="{GRID}"/>')
         for i, ((color, s), name) in enumerate(zip(labelled, names)):

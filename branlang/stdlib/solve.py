@@ -386,10 +386,17 @@ def build(ctx):
                 # expected from the whole piece is not believed (it falls 32 times for a smooth f).
                 left, right = split(old, -old[0] / 500 if abs(x1 - x0) > doubtful else 0)
                 splits_left -= 1
-                heapq.heappush(queue, left)
-                heapq.heappush(queue, right)
                 error += old[0] - left[0] - right[0]
                 scale += left[-1] + right[-1] - old[-1]
+                # A tiny error that no longer falls is noise in f (solve.slope gives 10 digits, for example).
+                if (left[0] + right[0] <= old[0] / 4 and -left[0] <= 1e-9 * left[-1]
+                        and -right[0] <= 1e-9 * right[-1]):
+                    done += [left, right]
+                    done_size += left[-1] + right[-1]
+                    error += left[0] + right[0]
+                    continue
+                heapq.heappush(queue, left)
+                heapq.heappush(queue, right)
             return done + queue
 
         look_inside = abs(b - a) / len(queue) / 64  # pieces wider than this

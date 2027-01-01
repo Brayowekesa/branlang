@@ -130,7 +130,7 @@ SDIST_NEEDS = ("LICENSE", "README.md", "CHANGELOG.md", "pyproject.toml", "MANIFE
                "extensions/serial/_simulators.py", "templates/index.html", "examples/engineering.bl",
                "branlang.py", "app.py", "branpkg.py", "run_tests.py", "my_utils.bl", "tests/check_packaging.py",
                "tools/gen_language_doc.py", "docs/LANGUAGE.md", "docs/language_template.md", "docs/TUTORIAL.md",
-               "editors/vscode/package.json", "benchmarks")
+               "docs/COOKBOOK.md", "editors/vscode/package.json", "benchmarks")
 NOT_IN_SDIST = ("scratch/", ".github/")  # tracked, but not needed to build or test
 
 

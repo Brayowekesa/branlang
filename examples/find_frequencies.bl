@@ -1,0 +1,34 @@
+// Finding the frequencies in a signal
+// 200 readings from a vibrating machine: a Fourier transform finds which frequencies are hidden in them, and how strong they are.
+import "math"
+import "plot"
+
+mem rate = 200     // readings per second
+mem count = 200    // number of readings
+
+// Made-up readings: two vibrations on top of a constant 0.5. Put your own measurements here.
+fn reading(i):
+    mem t = i / rate
+    return 0.5 + 2 * math.sin(2 * math.pi * 12 * t) + 0.8 * math.cos(2 * math.pi * 45 * t)
+mem signal = map(range(count), reading)
+
+// How much of the signal swings k times during the measurement
+fn strength(k):
+    mem total = 0
+    for i in range(count):
+        total += signal[i] * math.exp(-2 * math.pi * math.j * k * i / count)
+    return 2 * math.mag(total) / count
+
+mem frequencies = []
+mem strengths = []
+for k from 1 to count / 2 - 1:
+    push(frequencies, k * rate / count)
+    push(strengths, strength(k))
+    when strength(k) > 0.1:
+        show("{round(k * rate / count, 1)} Hz with strength {round(strength(k), 2)}")
+
+plot.line(frequencies, strengths)
+plot.name("The frequencies in the signal")
+plot.xlabel("frequency (Hz)")
+plot.ylabel("strength")
+plot.show()

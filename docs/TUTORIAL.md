@@ -1390,6 +1390,8 @@ you programmed it yourself.
 
 ## Where to go next
 
+- The [cookbook](COOKBOOK.md) has fifteen complete programs for real engineering problems, each with its output and a
+  short explanation. Find one close to your own problem and change the numbers.
 - The web IDE has an **Examples** menu with bigger programs: a bending beam, a baseball with air drag, an electric
   circuit, heat loss through a wall and more. The same files are in the [examples](../examples) folder.
 - The [language reference](LANGUAGE.md) explains every part of the language. Classes, which this tutorial left out,

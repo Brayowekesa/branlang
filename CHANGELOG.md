@@ -75,6 +75,16 @@ scientific libraries, and the installed package was used like a new user would. 
   engines.
 - Error texts: "Expected 1 argument" (not "1 arguments"), and a huge number is shortened (`1e400`, not all its digits).
 
+**A cookbook of real engineering programs.** [docs/COOKBOOK.md](docs/COOKBOOK.md) has fifteen worked problems (circuits,
+a truss, a column, pipes and pumps, a heating rod, cruise control, finding frequencies, lab data, fitting a parabola),
+each with its output, its chart and why it works. Six of them are new in `examples/` and in the web IDE's Examples menu.
+Their answers were checked against scientific libraries. Writing them showed two things to fix:
+
+- `solve.area` of a function that uses `solve.slope`, such as the length of a curve, is about 20 times faster. It tried to
+  get more digits than the slope has.
+- The legend of a chart no longer hides a line that is drawn from a few points. When there is something in every corner,
+  it goes to the middle of a side.
+
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,
 private properties and all special methods. Both engines share the code for instances (`branlang/objects.py`), and the
 rules checked before a program starts (`return` in `init`, `self` outside a method, ...) moved from the compiler to the
@@ -83,7 +93,8 @@ parser. The random programs use classes as well, and no feature is VM-only any m
 Tests: `tests/early_stop.bl`, `tests/syntax_errors.bl`, `tests/not_operator.bl`, `tests/line_layout.bl`,
 `tests/class_*.bl`, `tests/parity_fuzz_finds.bl`, `tests/beginner_hints.bl`, `tests/check_parity_fuzz.py`,
 `tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`, `tests/check_cli.py`,
-`tests/check_ide_editor.py`, `tests/exact_decimals.bl`.
+`tests/check_ide_editor.py`, `tests/exact_decimals.bl`,
+`tests/check_language_examples.py` (the cookbook).
 
 ## v0.7.0 (2026-12-22), a tutorial, clearer errors, better numbers, and ready for PyPI
 
