@@ -1023,7 +1023,8 @@ Middle:  10.0
 Spread:  0.19
 ```
 
-A small spread means that the values are close together.
+A small spread means that the values are close together. For a few measurements in a lab, teachers usually want the
+version that divides by n - 1 (on a calculator: s or σn-1): write `stats.spread(lengths, true)`.
 
 `stats.best_fit` finds the straight line that comes closest to your points. It returns an object with the `slope`
 and the `intercept` (where the line starts, at x = 0):

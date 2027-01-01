@@ -1445,7 +1445,7 @@ Load with `import "stats"`.
 | `stats.average(data)` | The mean of an array of numbers. | `stats.mean` |
 | `stats.middle(data)` | The median (middle value). | `stats.median` |
 | `stats.most_common(data)` | The mode (most frequent value). | `stats.mode` |
-| `stats.spread(data)` | Standard deviation (add true for the sample version). | `stats.std` |
+| `stats.spread(data)` | Standard deviation (divides by n). For a few measurements of something, use stats.spread(data, true), which divides by n - 1. | `stats.std` |
 | `stats.sum(data)` | Total of the numbers. |  |
 | `stats.min(data)` | The smallest number. |  |
 | `stats.max(data)` | The largest number. |  |
@@ -1453,7 +1453,7 @@ Load with `import "stats"`.
 | `stats.best_fit(x, y)` | Straight line through points: {slope, intercept, r2}. | `stats.fit_line` |
 | `stats.correlation(x, y)` | How closely x and y move together (-1 to 1). |  |
 | `stats.percentile(data, p)` | The value below which p% of the data lies. |  |
-| `stats.variance(data)` | Variance (add true for the sample version). |  |
+| `stats.variance(data)` | Variance (divides by n). For a few measurements of something, use stats.variance(data, true), which divides by n - 1. |  |
 
 ### matrix
 

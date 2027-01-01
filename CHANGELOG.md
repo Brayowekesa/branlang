@@ -91,6 +91,7 @@ Error messages that students met on the way are clearer too: `class B extends A:
 it is ("..., not of null. An object gives null for a name it doesn't have.").
 `a * b` and `a - b` with two arrays point to the `matrix` module, `range(0, 10, 0.5)` to `math.linspace`, and
 `import "maths"` asks "Did you mean 'math'?".
+The cheat sheet and the tutorial now say when to use `stats.spread(data, true)` (divides by n - 1, for lab measurements).
 
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,
 private properties and all special methods. Both engines share the code for instances (`branlang/objects.py`), and the

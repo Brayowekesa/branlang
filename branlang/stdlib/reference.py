@@ -103,7 +103,7 @@ REFERENCE = [
         {"call": "stats.average(data)", "about": "The mean of an array of numbers.", "aka": ["stats.mean"]},
         {"call": "stats.middle(data)", "about": "The median (middle value).", "aka": ["stats.median"]},
         {"call": "stats.most_common(data)", "about": "The mode (most frequent value).", "aka": ["stats.mode"]},
-        {"call": "stats.spread(data)", "about": "Standard deviation (add true for the sample version).", "aka": ["stats.std"]},
+        {"call": "stats.spread(data)", "about": "Standard deviation (divides by n). For a few measurements of something, use stats.spread(data, true), which divides by n - 1.", "aka": ["stats.std"]},
         {"call": "stats.sum(data)", "about": "Total of the numbers."},
         {"call": "stats.min(data)", "about": "The smallest number."},
         {"call": "stats.max(data)", "about": "The largest number."},
@@ -111,7 +111,7 @@ REFERENCE = [
         {"call": "stats.best_fit(x, y)", "about": "Straight line through points: {slope, intercept, r2}.", "aka": ["stats.fit_line"]},
         {"call": "stats.correlation(x, y)", "about": "How closely x and y move together (-1 to 1)."},
         {"call": "stats.percentile(data, p)", "about": "The value below which p% of the data lies."},
-        {"call": "stats.variance(data)", "about": "Variance (add true for the sample version)."},
+        {"call": "stats.variance(data)", "about": "Variance (divides by n). For a few measurements of something, use stats.variance(data, true), which divides by n - 1."},
     ]},
     {"title": "matrix", "import": 'import "matrix"', "items": [
         {"call": "matrix.times(a, b)", "about": "Multiply matrices (or a matrix and a vector).", "aka": ["matrix.mul"]},
