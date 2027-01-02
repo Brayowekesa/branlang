@@ -1,0 +1,26 @@
+[2.0, 3.0] [[1.0, 0.0], [0.0, 1.0]]
+[1.0, 3.0] [[0.707106781187, -0.707106781187], [0.707106781187, 0.707106781187]]
+[0.0, 5.0] [[0.894427191, -0.4472135955], [0.4472135955, 0.894427191]]
+[0.0, 0.0] [[1.0, 0.0], [0.0, 1.0]]
+[5.0] [[1.0]]
+turning by 90 degrees: [0-1j, 0+1j]
+critical damping stays real: [-1.0, -1.0]
+one direction only: [[1.0, 0.0], [1.0, 0.0]]
+very different sizes: [1.0, 1e+200] [1e-20, 1.0, 3.0]
+singular: [-1.116844, 0.0, 16.116844]
+[0.585786, 2.0, 3.414214] true
+[-1.525957+0j, -0.237021-1.794562j, -0.237021+1.794562j] true
+[1.0, 4.0] true
+9 true
+unchanged: [[1, 2], [3, 4]]
+--- errors ---
+matrix.eigenvalues(): the matrix must be square (as many rows as columns), but it is 2x3.
+matrix.eigenvectors(): the argument must be a matrix (an array of rows like [[1, 2], [3, 4]]), but it is a vector (a flat array).
+matrix.eigenvalues(): every entry of the matrix must be a number, but row 0, column 1 is a string ("2").
+matrix.eigenvalues(): every entry must be an ordinary number, not infinity, nan or one larger than 1.8e308.
+matrix.eigenvalues(): every entry must be an ordinary number, not infinity, nan or one larger than 1.8e308.
+matrix.eigenvalues(): the matrix is too large; it can have at most 100 rows, but it has 101.
+matrix.eigenvalues() takes one square matrix, but got 0 arguments.
+--- real matrices, real eigenvalues ---
+float ["float", "float", "float"] true [0.953815, 0.2995, 0.023175] true
+[0.0, 5.0, 1e+16] [0.0, 3.0, 1e+16]

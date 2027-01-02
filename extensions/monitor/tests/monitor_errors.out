@@ -38,3 +38,9 @@ watch gives text -> monitor.watch(): the source gave text 'hot' at t = 6; it mus
 sparkline -> monitor.sparkline(): values[1] must be a number, not text.
 sparkline width -> monitor.sparkline(): the width must be a whole number, 1 or more.
 missing member -> Module 'monitor' has no member 'plot'.
+title -> monitor.chart(): the title must be text, not a function.
+title -> monitor.chart(): the title must be text, not a function.
+title -> monitor.chart(): the title must be text, not a function.
+title -> monitor.chart(): the title must be text, not a class.
+title -> monitor.chart(): the title must be text, not a Probe.
+title -> monitor.chart(): the title must be text, not a function.

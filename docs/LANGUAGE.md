@@ -447,6 +447,8 @@ RED,GREEN,BLUE red,green,blue
 
 An array is an ordered list of values in square brackets. Items can be of any type,
 including other arrays. Positions (indexes) start at 0. Reading or writing past the end is an error.
+A division always gives a decimal, and one that is a whole number works as a position: `a[4 / 2]` is `a[2]`. `a[1.5]` is
+an error.
 
 ```branlang
 mem primes = [2, 3, 5, 7]
@@ -1339,6 +1341,7 @@ Always available; no import needed.
 | Use | What it does | Other names |
 | --- | --- | --- |
 | `show(a, b, ...)` | Print values. | `vibe(...)` |
+| `show_table(["x", "y"], rows)` | Print rows in straight columns under their names; show_table(names, rows, 2) gives decimals 2 places. |  |
 | `ask("Your name? ")` | Ask the user to type some text. |  |
 | `askInt("How many? ")` | Ask the user for a whole number. |  |
 | `askFloat("Length? ")` | Ask the user for a decimal number. |  |
@@ -1402,9 +1405,15 @@ Load with `import "math"`.
 | `math.round_up(x)` | Round up to a whole number. | `math.ceil` |
 | `math.hypot(a, b, ...)` | Length of the hypotenuse: √(a² + b² + ...). |  |
 | `math.linspace(start, stop, n)` | n evenly spaced numbers, both ends included. |  |
+| `math.fft(values)` | The discrete Fourier transform, as complex numbers. For a measured signal, see stats.spectrum. |  |
+| `math.inverse_fft(values)` | The values that math.fft was made from. |  |
+| `math.interpolate(xs, ys, x)` | The value at x between the lines of a table, such as a steam table. x may be an array. |  |
+| `math.interpolate_grid(rows, columns, table, row, column)` | The same for a table with two inputs, such as pressure down and temperature across. |  |
 | `math.random()` | A random number from 0 to 1; math.random(low, high) for one between low and high. |  |
 | `math.random_int(low, high)` | A random whole number, both ends included: math.random_int(1, 6) rolls a die. |  |
 | `math.random_normal(mean, spread)` | A random number from a normal (bell curve) distribution, such as a measurement with noise. |  |
+| `math.random_pick(list)` | A random item of an array. |  |
+| `math.random_shuffle(list)` | A new array with the same items in a random order. |  |
 | `math.random_seed(n)` | Make random numbers repeatable: after math.random_seed(1), the program gets the same numbers every time. |  |
 | `math.clamp(x, low, high)` | Keep x between low and high. |  |
 | `math.asin(x)` | Inverse sine, in radians. |  |
@@ -1466,6 +1475,10 @@ Load with `import "stats"`.
 | `stats.max(data)` | The largest number. |  |
 | `stats.range(data)` | Largest minus smallest. |  |
 | `stats.best_fit(x, y)` | Straight line through points: {slope, intercept, r2}. | `stats.fit_line` |
+| `stats.spectrum(readings, rate)` | Which frequencies are in a signal measured `rate` times per second: {frequencies, strengths}. |  |
+| `stats.fit_polynomial(x, y, degree)` | The best parabola (degree 2), cubic (3), ...: {coefficients, uncertainty, r2, typical_error}, highest power first. |  |
+| `stats.fit_formula(f, x, y, start)` | The best constants for your own formula, such as fn(x, a, b) => a * x ** b, from start values like [1, 1]: {constants, uncertainty, r2, typical_error}. |  |
+| `stats.predict(fit, x)` | The y of a fitted line or polynomial at x (a number or an array). |  |
 | `stats.correlation(x, y)` | How closely x and y move together (-1 to 1). |  |
 | `stats.percentile(data, p)` | The value below which p% of the data lies. |  |
 | `stats.variance(data)` | Variance (divides by n). For a few measurements of something, use stats.variance(data, true), which divides by n - 1. |  |
@@ -1479,6 +1492,8 @@ Load with `import "matrix"`.
 | `matrix.times(a, b)` | Multiply matrices (or a matrix and a vector). | `matrix.mul` |
 | `matrix.inverse(m)` | The inverse of a square matrix. |  |
 | `matrix.det(m)` | Determinant of a square matrix. |  |
+| `matrix.eigenvalues(A)` | The eigenvalues of a square matrix, smallest first. |  |
+| `matrix.eigenvectors(A)` | An array with the eigenvector of each eigenvalue, in the same order, each of length 1. |  |
 | `matrix.flip(m)` | Swap rows and columns (transpose). | `matrix.transpose` |
 | `matrix.identity(n)` | The n×n identity matrix. |  |
 | `matrix.zeros(rows, cols)` | A matrix full of zeros. |  |

@@ -54,3 +54,11 @@ try:
     serial.ask(dmm, "*IDN?")
 catch e:
     show(e)
+
+// Changing the device object doesn't change how long the port waits.
+mem slow = serial.connect("sim:multimeter")
+slow.timeout = "2 s"
+try:
+    serial.read_line(slow)
+catch e:
+    show(e)

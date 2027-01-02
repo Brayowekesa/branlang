@@ -5,8 +5,9 @@
 #   python tests/check_parity_fuzz.py --seed 7 --only 123   print program 123 of seed 7 and what each engine does
 #
 # Each program is made from the features both engines have: variables (mem, const), functions, closures and lambdas,
-# loops, arrays, objects, text, built-ins, classes, imports of modules and files (also
-# inside blocks), ask(), throw and try/catch. The names come from a small pool, so they are often shadowed, used too early,
+# loops, arrays, objects, text and its methods, built-ins, classes, imports of modules and files (also
+# inside blocks), ask(), throw and try/catch, calls without end, and the modules math (also its random numbers), solve,
+# stats, matrix, eng and plot (the charts are compared, never written), also with functions that fail. The names come from a small pool, so they are often shadowed, used too early,
 # used after their block, or wrong on purpose. Some programs are typed into the REPL, one statement at a time.
 # A program is run on the VM and on the AST interpreter, and the output, the error text and whether it failed are compared.
 # A program that differs is made as small as possible before it is shown: add it to tests/ when the difference is fixed.
@@ -37,8 +38,10 @@ ODD_NAMES = ["len", "max", "math", "total", "f2"]  # built-ins, a module that ma
 KEYS = ["k", "v", "name"]
 TEXTS = ["", "a", "hi there", "3", "2.5", "b,c", "Q", "\\n", "\\\"q\\\"", "\\{x\\}", "é"]
 NUMBERS = ["0", "1", "2", "3", "7", "10", "0.5", "2.0", "1e3", "2.5"]
-FILES = ["m0.bl", "m1.bl"]
-CLASSES = ["A", "B", "C"]
+FILES = ["m0.bl", "m1.bl"]  # m0.bl may import m1.bl
+MODULES = ["math", "solve", "stats", "matrix", "eng", "plot", "plot"]
+UNITS = ["m", "km", "mi", "ft", "kg", "lb", "C", "F", "K", "L", "gal", "Pa", "bar", "psi", "rpm", "m2", "N", "h", "s", "M", "", "parsecs"]
+CLASSES = ["A", "B", "C", "D"]
 METHODS = ["m", "get", "k", "_p"]  # k is also a property that many objects have; _p is private
 # The special methods, with how many values each takes and what it should return.
 SPECIAL_METHODS = {"__str__": (0, "text"), "__len__": (0, "number"), "__iter__": (0, "array"), "__neg__": (0, None),
@@ -46,6 +49,16 @@ SPECIAL_METHODS = {"__str__": (0, "text"), "__len__": (0, "number"), "__iter__":
                    **{f"__{name}__": (1, "bool") for name in ("eq", "ne", "lt", "gt", "le", "ge")}}
 KINDS = ["number", "number", "number", "array", "array", "object", "text", "bool", "function", "instance", "instance"]
 
+
+# What every file to import starts with: ways to call a function of the program from the file.
+THROUGH = """fn through(f, x):
+    return map([x], f)
+class Through:
+    fn init(f):
+        self.f = f
+    fn __str__():
+        return "through " + self.f(0)
+"""
 
 # Differences that were found and need the room to recurse that this check gives (others are in parity_fuzz_finds.bl).
 FOUND_BEFORE = ["""
@@ -92,8 +105,10 @@ class Maker:
         self.in_method = None  # the ClassMade whose method is being made: self is an instance of it
         self.has_classes = rng.random() < 0.5
         self.functions_open = []  # the names of the functions around the statement being made
-        self.slips = rng.choice([0, 0.01, 0.03, 0.08])  # how often it goes wrong on purpose
-        self.guarded = rng.choice([20, 75, 90])  # percent of its statements in a try, so an error doesn't end it
+        self.slips = rng.choice([0, 0, 0.005, 0.02, 0.08])  # how often it goes wrong on purpose
+        self.guarded = rng.choice([20, 75, 90, 97])  # percent of its statements in a try, so an error doesn't end it
+        self.modules = rng.sample(MODULES, rng.choice([0, 0, 1, 2, 3]))  # imported by its first statements
+        self.figures = 0  # charts are slow to draw, so a program has only a few
 
     def pick(self, *choices): return self.rng.choice(choices)
 
@@ -124,6 +139,7 @@ class Maker:
         """An expression that gives this kind of value (or any kind)."""
         if kind is None or self.slip(): kind = self.rng.choice(KINDS)
         if kind == "instance" and not self.classes: kind = "object"
+        if depth > 0 and self.modules and kind in ("number", "array", "object") and self.chance(12): return self.from_module(depth - 1)
         if depth <= 0 or self.chance(30):
             name = self.named(kind)
             if name and self.chance(75): return name
@@ -184,6 +200,54 @@ class Maker:
                          f"[{instance}] == [{instance}]", f"sort([{instance}, {instance}])", f"map([1, 2], {made.name})",
                          f"{instance}[{self.simple_text()}]", f"{made.name}.{self.pick('m', 'make', '_p')}", made.name)
 
+    def may_fail(self, arity, depth):
+        """A function that takes this many values and may throw or give something odd for some of them."""
+        if self.chance(40): return self.function(arity, depth)
+        names = ["x", "y"][:arity]
+        first = self.simple_number()
+        return f"fn({', '.join(names)}) => " + self.pick(
+            f"x / (x - {first})", "sqrt(x - 1)", "1 / 0", f"vibecheck(x < {first}, {self.value(None, 0)})", "null", '"text"', "[x]",
+            f"x * {first} - 1", f"x - {first}", f"(x > {first} && missing)", f"{self.call(0)} + x")
+
+    def from_module(self, depth):
+        """Something from a module that the program has imported."""
+        module = self.pick(*self.modules)
+        if self.slip(): module = self.rng.choice(MODULES)
+        number, array = lambda: self.value("number", depth), lambda: self.value("array", depth)
+        numbers = lambda: self.pick("[1, 2, 4, 3]", "[2, 2, 5.5]", "[0.1, 10]", "range(1, 5)", array())
+        table = lambda: self.pick("[[1, 2], [3, 4]]", "[[2, 0], [0, 2]]", "[[1, 2], [2, 4]]", "[[1, 2, 3], [4, 5, 6]]", "[1, 2]", array())
+        function = lambda: self.may_fail(1, depth)
+        if module == "math":
+            return "math." + self.pick(
+                "random()", f"random({number()}, {number()})", f"random_int({number()}, {number()})", "random_int(1, 6)",
+                f"random_normal({number()}, {number()})", f"random_seed({self.pick('1', '2', number())})",
+                f"{self.pick('sin', 'cos', 'sqrt', 'exp', 'log', 'log10', 'cbrt', 'round_up', 'csqrt', 'mag', 're')}({number()})",
+                f"clamp({number()}, 1, {number()})", f"linspace({number()}, {number()}, 3)", f"factorial({self.pick('3', '5', '-1', '2.5')})",
+                f"gcd({number()}, 6)", f"complex({number()}, {number()})", "j", "inf", f"atan2({number()}, 2)", "nothing")
+        if module == "solve":
+            return "solve." + self.pick(
+                f"zero({function()}, 0, {number()})", f"root({function()}, {number()})", f"area({function()}, 0, {number()})",
+                f"slope({function()}, {number()})", f"simulate({self.may_fail(2, depth)}, {self.pick('1', '[1, 0]', number())}, 0, 1, 4)",
+                f"diff({function()}, 1)", f"roots({number()}, {number()}, {number()})", f"system({table()}, {numbers()})")
+        if module == "stats":
+            return "stats." + self.pick(
+                f"{self.pick('average', 'mean', 'middle', 'mode', 'spread', 'sum', 'min', 'max', 'range', 'variance')}({numbers()})",
+                f"spread({numbers()}, true)", f"best_fit({numbers()}, {numbers()})", f"correlation({numbers()}, {numbers()})",
+                f"percentile({numbers()}, {number()})", f"average(map({numbers()}, {function()}))")
+        if module == "matrix":
+            return "matrix." + self.pick(
+                f"{self.pick('times', 'mul', 'add', 'sub', 'dot')}({table()}, {table()})", f"{self.pick('inverse', 'det', 'flip', 'size', 'length')}({table()})",
+                f"identity({self.pick('1', '2', '2.5')})", f"scale({table()}, {number()})", f"zeros(2, {self.pick('1', '-1', '2')})",
+                f"map({table()}, {function()})", f"times(map({table()}, {function()}), {table()})")
+        if module == "eng":
+            units = [f'"{self.rng.choice(UNITS)}"' for _ in range(2)]
+            if self.slip(): units[0] = self.value(None, 0)
+            return "eng." + self.pick(
+                f"convert({number()}, {units[0]}, {units[1]})", f"convert({number()}, {units[0]}, {units[1]})", f"convert({self.value(None, 0)}, \"km\", \"mi\")",
+                f"parallel({number()}, {number()})", f"current({number()}, {number()})", f"db({number()})", f"from_db({number()})", "gravity")
+        return "plot." + self.pick(f"line({numbers()}, {numbers()})", f"bars({numbers()}, {numbers()})", f"graph({function()}, 1, 0)",
+                                   f"name({self.value(None, 0)})", "log_x()", "log_y()", "clear()")
+
     def make_number(self, depth):
         number = lambda: self.value("number", depth)
         roll = self.rng.random()
@@ -201,7 +265,7 @@ class Maker:
         if roll < 0.86: return f"reduce({self.value('array', depth)}, {self.function(2, depth)}, {number()})"
         if roll < 0.88: return self.pick("askInt()", 'askFloat("? ")')
         if roll < 0.89 and self.classes: return self.on_instance(depth)
-        if roll < 0.90: return "math." + self.pick("pi", f"sin({number()})", f"floor({number()})", "sine(1)")
+        if roll < 0.90 and ("math" in self.modules or self.chance(20)): return "math." + self.pick("pi", f"sin({number()})", f"floor({number()})", "sine(1)")
         return self.pick(f"len({self.value(self.pick('array', 'text', 'object'), depth)})", f"int({number()})", f"float({number()})",
                          f"abs({number()})", f"round({number()})", f"round({number()}, {self.pick('0', '1', '2')})",
                          f"max({number()}, {number()})", f"min({number()}, {number()}, 5)", f"sqrt({number()})",
@@ -215,7 +279,8 @@ class Maker:
             lambda: f"map({array()}, {self.function(1, depth)})", lambda: f"map({self.function(1, depth)}, {array()})",
             lambda: f"filter({array()}, {self.function(1, depth)})", lambda: f"sort({array()})", lambda: f"reverse({array()})",
             lambda: f"range({self.pick('2', '3', '4', self.value('number', 0))})", lambda: "range(4, 0, -1)",
-            lambda: f"({array()} + {array()})", lambda: f"{self.value('text', depth)}.split({self.simple_text()})"])()
+            lambda: f"({array()} + {array()})", lambda: f"{self.value('text', depth)}.split({self.pick(self.simple_text(), self.simple_text(), 'null', '')})",
+            lambda: f"map({array()}, {self.value('text', 0)}.{self.pick('split', 'contains', 'upper', 'replace')})"])()
 
     def make_object(self, depth):
         return "{" + ", ".join(f'"{key}": {self.value(None if self.chance(50) else "number", depth)}'
@@ -227,8 +292,9 @@ class Maker:
             lambda: '"' + self.pick("", "v=", "<") + "{" + self.value(None, depth) + "}" + self.pick("", "!", " {x}", ">") + '"',
             lambda: f"({text()} + {self.value(None, depth)})", lambda: f"str({self.value(None, depth)})",
             lambda: f"join({self.value('array', depth)}, {self.simple_text()})", lambda: f"{text()}.upper()",
-            lambda: f"{text()}.replace({self.simple_text()}, {text()})", lambda: f"{text()}.trim()", lambda: f"reverse({text()})",
-            lambda: f"type({self.value(None, depth)})", lambda: 'ask("? ")', lambda: f"({text()} * {self.pick('2', '0')})"])()
+            lambda: f"{text()}.replace({self.simple_text()}, {text()})", lambda: f"{text()}.{self.pick('trim', 'lower')}()", lambda: f"reverse({text()})",
+            lambda: f"{text()}.{self.pick('trim', 'lower', 'upper', 'contains', 'replace', 'length', 'split')}({self.value(None, 0) if self.chance(30) else ''})",
+            lambda: f"type({self.value(None, depth)})", lambda: self.pick('ask("? ")', f"ask({self.an_instance() if self.classes and self.chance(70) else self.value(None, 0)})"), lambda: f"({text()} * {self.pick('2', '0')})"])()
 
     def make_bool(self, depth):
         roll = self.rng.random()
@@ -286,6 +352,10 @@ class Maker:
             if self.has_classes: kinds += ["class"] * (4 if len(self.classes) < 2 else 1)
         if self.classes: kinds += ["property"] * 3 + ["use"] * 4
         kinds += ["import"] * 2
+        if self.modules: kinds += ["module"] * 3
+        if depth > 0 and self.budget > 0:
+            kinds += ["closures", "escape"] + ["through"] * (not self.in_file)
+            if not self.functions_open and not loop: kinds += ["endless"]
         if self.slip() and self.chance(20): kinds = ["return", "leave", "throw"]  # also where they aren't allowed
         return getattr(self, "do_" + self.rng.choice(kinds))(depth, loop)
 
@@ -330,6 +400,90 @@ class Maker:
         if not code.endswith(")"): code = f"push({self.name_to_set('array')}, {code})"
         return self.pick(code, f"map({self.value('array', 1)}, {self.function(1, 2)})", f"vibecheck({self.value('bool')}, {self.value('text', 1)})")
 
+    def do_module(self, depth, loop):
+        if "plot" in self.modules and self.chance(40): return self.chart()
+        return f"show({self.from_module(1)})"
+
+    def chart(self):
+        """A chart, with logarithmic axes now and then. What goes wrong is shown, and the rest is still drawn."""
+        if self.figures >= 3: return "plot.clear()"
+        self.figures += 1
+        function = lambda: self.may_fail(1, 1)
+        drawn = lambda: self.pick(f"graph({function()}, {self.pick('0', '1', '-1')}, {self.pick('3', '10')})",
+                                  f"{self.pick('line', 'points')}([1, 2, 30], {self.pick('[5, 50, 500]', '[1, 0, -2]', f'map([1, 2, 3], {function()})')})",
+                                  f"bars([\"a\", \"b\"], {self.pick('[1, 200]', '[-1, 2.5]', self.value('array', 1))})")
+        calls = [self.pick("log_x()", "log_y()", "log_y()", f"name({self.value('text', 0)})", f"xlabel({self.value('text', 0)})",
+                           f"grid({self.value(None, 0)})") for _ in range(self.pick(0, 1, 1, 2))]
+        calls += [drawn() for _ in range(self.pick(1, 1, 2))]
+        if self.chance(10): calls.append(self.pick("log_x()", "log_y()", "clear()"))
+        return "\n".join(f"try:\n    plot.{call}\ncatch e:\n    show(\"caught\", e)" for call in calls + ["show()"])
+
+    def do_through(self, depth, loop):
+        """A function that imports a file, called by the program and by the map and the class of another file (see THROUGH)."""
+        name, caught = self.rng.choice(FUNCTIONS), self.rng.choice(VARIABLES)
+        files = self.rng.sample(FILES, 2) if self.chance(80) else [self.rng.choice(FILES)] * 2
+        calls = [f"show({name}(1))", f"show(through({name}, 2))", f"show(new Through({name}))", f"show(map([3], {name}))"]
+        body = [f'import "{files[0]}"', f"fn {name}(x):", f'    import "{files[1]}"', f"    return {self.value(None, 1)}", *self.rng.sample(calls, self.pick(2, 3, 4))]
+        return "try:\n" + "\n".join("    " + line for line in body) + f'\ncatch {caught}:\n    show("caught", {caught})'
+
+    def do_closures(self, depth, loop):
+        """Functions made in a loop and in its try and catch blocks, called after it."""
+        name, item, caught = self.rng.sample(VARIABLES, 3)
+        self.declare(name, "array")
+        self.scopes += [{item: "number"}, {}]
+        in_try = [f"push({name}, fn() => {self.pick(item, f'({item} += 1)', f'[{item}, {self.value(None, 1)}]')})",
+                  f"when {item} {self.pick('==', '>', '<')} 2:\n    {self.pick('throw ' + self.value(None, 1), 'break', 'continue', f'{item} += 5')}"]
+        self.rng.shuffle(in_try)
+        self.scopes[-1] = {caught: "text"}
+        in_catch = [f"push({name}, fn() => {self.pick(caught, f'[{item}, {caught}]', f'({caught} = [{caught}])')})"]
+        if self.chance(50): in_catch.append(self.pick("break", "continue", f"{caught} = {self.value(None, 1)}", f"throw {caught}"))
+        del self.scopes[-2:]
+        indented = lambda texts: "\n".join("        " + line for text in texts for line in text.split("\n"))
+        head = self.pick(f"for {item} from 1 to 3:", f"for {item} in [3, 2, 1]:")
+        whole = f"{head}\n    try:\n{indented(in_try)}\n    catch {caught}:\n{indented(in_catch)}"
+        if self.chance(50): whole = "try:\n" + "\n".join("    " + line for line in whole.split("\n")) + f"\ncatch {caught}:\n    show(\"caught\", {caught})"
+        return f"mem {name} = []\n{whole}\nfor {item} in {name}:\n    show({item}(), {item}())"
+
+    def do_escape(self, depth, loop):
+        """A function that leaves loops in loops and try blocks in try blocks in every way there is."""
+        name, outer, inner, caught = self.rng.choice(FUNCTIONS), *self.rng.sample(VARIABLES, 3)
+        known, self.scopes = self.scopes, self.scopes + [{outer: "number", inner: "number"}]
+        leave = lambda: self.pick("break", "continue", f"return [{outer}, {inner}]", f"throw {self.value(None, 1)}", f"throw {outer}",
+                                  f"return {self.value('number', 1)}", f"show({inner})", "return 1 / 0")
+        when = lambda: f"when {self.pick(outer, inner)} {self.pick('==', '>', '<')} {self.pick('1', '2')}:"
+        lines = [f"fn {name}():", f"    for {outer} from 1 to 3:", "        try:", f"            for {inner} in [1, 2, 3]:", "                try:",
+                 f"                    {when()}", f"                        {leave()}", f"                    show({outer}, {inner})",
+                 f"                catch {caught}:", f"                    show(\"inner\", {caught})", f"                    {when()}", f"                        {leave()}",
+                 f"            {when()}".replace(inner, outer), f"                {leave()}".replace(inner, outer),
+                 f"        catch {caught}:", f"            show(\"outer\", {caught}, type({caught}))", f"            {leave()}".replace(inner, outer),
+                 f"    return {self.value('number', 1)}"]
+        self.scopes = known
+        self.declare(name, 0)
+        return "\n".join(lines) + "\n" + self.do_try(1, loop, f"    show({name}())")
+
+    def do_endless(self, depth, loop):
+        """Calls without end, of each kind, and how many there were."""
+        count, caught = self.rng.sample(VARIABLES, 2)
+        self.declare(count, "number")
+        step = f"{count} += 1"
+        code, start = self.pick(
+            (f"fn f(x):\n    {step}\n    return f(x + 1)", "f(1)"),
+            (f"fn f(x):\n    {step}\n    for i in [1]:\n        try:\n            return [f(x)]\n        catch e:\n            throw e", "f(1)"),
+            (f"fn g(x):\n    {step}\n    return f(x)\nfn f(x):\n    return map([x], g)", "f(1)"),
+            (f"mem f = fn(x) => [({step}), reduce([x], fn(a, b) => f(a), 0)]", "f(1)"),
+            (f"fn f(x):\n    {step}\n    return sort([new E(), new E()])\nclass E:\n    fn __lt__(x):\n        return f(x)", "f(1)"),
+            (f"class E:\n    fn m():\n        {step}\n        return self.m()", "new E().m()"),
+            (f"class E:\n    fn init():\n        {step}\n        self.k = new E()", "new E()"),
+            (f"class E:\n    fn __str__():\n        {step}\n        return \"{{self}}\"", "str(new E())"),
+            (f"class E:\n    fn __str__():\n        {step}\n        return self", '"{new E()}"'),
+            (f"class E:\n    fn __add__(x):\n        {step}\n        return self + x", "new E() + 1"),
+            (f"class E:\n    fn __eq__(x):\n        {step}\n        return [self] == [x]", "new E() == 1"),
+            (f"class F:\n    fn m():\n        {step}\n        return self.m()\nclass E(F):\n    fn m():\n        return super.m()", "new E().m()"))
+        code = code.replace("catch e", f"catch {caught}").replace("throw e", f"throw {caught}")
+        # sort, == and + go through Python's C code, whose own limit (the same message) can come first on some systems.
+        counted = "" if any(word in code for word in ("__lt__", "__eq__", "__add__")) else f", {count}"
+        return f"mem {count} = 0\n{code}\ntry:\n    show({start})\ncatch {caught}:\n    show({caught}{counted})"
+
     def do_throw(self, depth, loop): return self.pick("throw ", "yeet ") + self.value()
 
     def do_return(self, depth, loop):
@@ -339,7 +493,7 @@ class Maker:
     def do_leave(self, depth, loop): return self.pick("break", "continue")
 
     def do_import(self, depth, loop):
-        if self.in_file or self.chance(40): return 'import "math"'
+        if self.chance(40) or self.in_file: return f'import "{self.pick("math", "math", "stats", "solve")}"' if self.in_file != "m0.bl" or self.chance(60) else 'import "m1.bl"'
         if self.slip(): return 'import "none"'
         return f'import "{self.rng.choice(FILES)}"'
 
@@ -421,6 +575,8 @@ class Maker:
         self.scopes, self.functions_open, self.in_method = outer_functions_known, outer_functions, outer
         if name == "init": made.init = count
         else: (made.statics if is_static else made.methods)[name] = count
+        if name in SPECIAL_METHODS and self.chance(12):  # gives or throws something odd
+            body = "    " + self.pick("return ", "return ", "throw ") + self.pick("self", "null", "[self]", "-1", '{"k": self}', '"odd"', "2.5", "true", "[]", "[3, 4]")
         return f"{'static ' if is_static else ''}fn {name}({', '.join(parameters)}):\n{body}"
 
     def do_counter(self, depth, loop):
@@ -481,14 +637,19 @@ class Maker:
 
     def program(self):
         statements = []
+        modules, self.modules = self.modules, []  # not in these statements: an error here would end the program
         if not self.in_file or self.chance(30):  # some names to start with
             for name in self.rng.sample(VARIABLES, 5 + self.pick(0, 1, 2)):
                 kind = self.rng.choice(KINDS[:-1])
                 statements.append(f"{self.pick('mem', 'mem', 'mem', 'mem', 'const')} {name} = {self.value(kind, 1)}")
                 self.declare(name, kind)
         if self.chance(50): statements.insert(0, 'import "math"')
+        self.modules = modules
+        statements[:0] = [f'import "{module}"' for module in dict.fromkeys(self.modules)]
+        if "math" in self.modules and self.chance(70): statements.insert(1, f"math.random_seed({self.pick(1, 2, 3)})")
         if self.has_classes:
-            for _ in range(self.pick(1, 2, 3)): statements.append(self.class_and_uses())
+            for _ in range(self.pick(1, 2, 3, 4)): statements.append(self.class_and_uses())
+        for _ in self.modules: statements.append(self.do_try(1, False, "\n".join("    " + line for line in self.do_module(1, False).split("\n"))))
         while self.budget > 0:
             if self.chance(35): statements.append(self.pick(self.do_fn, self.do_fn, self.do_counter, self.do_mem)(3, False))
             elif self.chance(self.guarded): statements.append(self.do_try(3, False))
@@ -500,7 +661,9 @@ def make(seed, number):
     """Program `number` of a seed: (source, files it can import, typed into the REPL?)."""
     rng = random.Random(f"{seed}/{number}")
     source = Maker(rng).program()
-    files = {name: Maker(rng, in_file=True).program() for name in FILES if f'"{name}"' in source}
+    files = {}
+    for name in FILES:
+        if any(f'"{name}"' in text for text in [source, *files.values()]): files[name] = THROUGH + Maker(rng, in_file=name).program()
     return source, files, rng.random() < 0.3
 
 
@@ -509,6 +672,15 @@ INPUT = "5\nword\n2.5\n\n7\n"
 
 
 class TooSlow(Exception): pass
+
+
+def same_random_numbers():
+    """Stands in for stdlib.random_numbers: a program that sets no seed gets the same numbers on both engines too."""
+    if getattr(stdlib._local, "random", None) is None: stdlib._local.random = random.Random(1)
+    return stdlib._local.random
+
+
+stdlib.random_numbers = same_random_numbers
 
 
 def run(program, engine):
@@ -524,14 +696,16 @@ def run(program, engine):
             return bool(stopped)
 
     ended = "finished"
-    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors), stdlib.capture_live(lambda event: None, Stop()):
+    with (contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors), stdlib.capture_live(lambda event: None, Stop()),
+          stdlib.capture_figures() as figures):
         try:
             if typed: type_in(source, engine)
             else: cli.run(source, stdin_text=INPUT, engine=engine)
         except BranError: ended = "stopped with an error"
         except Exception: ended = "PYTHON ERROR\n" + traceback.format_exc()  # never allowed, on either engine
     if stopped: raise TooSlow
-    return output.getvalue() + "--- errors ---\n" + errors.getvalue(), ended
+    charts = "".join(f"--- chart ---\n{figure}\n" for figure in figures)
+    return output.getvalue() + charts + "--- errors ---\n" + errors.getvalue(), ended
 
 
 def type_in(source, engine):

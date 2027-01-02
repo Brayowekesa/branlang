@@ -1,0 +1,51 @@
+// solve.ode with an f that is too fast for the steps: a step is split when that changes the answer.
+import "math"
+import "solve"
+
+fn attempt(f):
+    try:
+        show(f())
+    catch err:
+        show(err)
+
+// A hot wire that cools within a thousandth of a second, in steps of 0.01: this gave 2.45e246.
+mem wire = solve.ode(fn(t, y) => -1000 * y, 1, 0, 1)
+show(math.mag(wire.y[100]) < 1e-9)
+// It follows the slow cosine instead of swinging away from it.
+mem follow = solve.ode(fn(t, y) => -1000 * (y - math.cos(t)), 0, 0, 1)
+show(round(follow.y[100], 5), "exact", 0.54114)
+// 16 full swings in 100 steps: this gave 0.2515. Exact: cos(100).
+mem spring = solve.ode(fn(t, s) => [s[1], -100 * s[0]], [1, 0], 0, 10)
+show(round(spring.y[100][0], 4), "exact", round(math.cos(100), 4))
+// A reaction with a very fast part (Robertson's problem). Exact: 0.96646, 0.0000307, 0.03351.
+fn reaction(t, y):
+    mem slow = 0.04 * y[0]
+    mem back = 10000 * y[1] * y[2]
+    mem fast = 30000000 * y[1] * y[1]
+    return [back - slow, slow - back - fast, fast]
+mem r = solve.ode(reaction, [1, 0, 0], 0, 1, 10)
+show(round(r.y[10][0], 5), round(r.y[10][1], 7), round(r.y[10][2], 5))
+
+// A ball on a hard floor can't bounce higher than it started (it went up to 8.9).
+fn ball(t, s):
+    when s[0] < 0:
+        return [s[1], -9.81 - 100000 * s[0] - 50 * s[1]]
+    return [s[1], -9.81]
+mem highest = 0
+for state in solve.ode(ball, [1, 0], 0, 2).y:
+    when state[0] > highest:
+        highest = state[0]
+show(highest)
+// A heater that switches on and off keeps the room near 20 degrees.
+fn heater(t, temp):
+    when temp < 20:
+        return 50 - 0.1 * (temp - 10)
+    return -0.1 * (temp - 10)
+mem room = solve.ode(heater, 10, 0, 60)
+show(math.mag(room.y[100] - 20) < 0.5)
+
+// An f that is slow enough gives the same numbers as always, to the last digit.
+show(solve.ode(fn(t, T) => -0.1 * (T - 20), 90, 0, 30).y[100])
+// Too fast to follow, or no answer at all: an error, never a wrong number.
+attempt(fn() => solve.ode(fn(t, y) => -100000000 * (y - 1), 0, 0, 1))
+attempt(fn() => solve.ode(fn(t, y) => y * y, 1, 0, 2))

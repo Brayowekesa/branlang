@@ -1,7 +1,7 @@
 # compiler.py - compiles the BranLang AST into bytecode for the VM
 from .parser_ast import *
 from .lexer import TokenType
-from .common import CompileError, note_location
+from .common import CompileError, RECURSION_MESSAGE, note_location
 from .bytecode import Op, ObjFunction, ASK_KINDS, UNSET, DynamicName, Candidate, ScopedImport
 from .stdlib import looks_like_module_name, is_module
 
@@ -348,6 +348,8 @@ class Compiler:
             self.visit(node)
         except CompileError as e:
             raise note_location(e, line, getattr(node, 'file', None))
+        except RecursionError:  # an expression too long or too deeply nested, as in the AST interpreter
+            raise note_location(CompileError(RECURSION_MESSAGE), line, getattr(node, 'file', None)) from None
         if not isinstance(node, STATEMENT_NODES):
             self.emit(Op.POP)
         if line:

@@ -43,3 +43,4 @@ resample an array !! daq.resample() needs a recording from daq.record(...) or da
 resample one sample !! daq.resample(): the recording needs at least 2 samples, with times that go up.
 level not a number !! daq.crossings(): the level must be a number.
 wrong count !! daq.smooth(data, window) takes a recording or an array, and a window size.
+channel names that are arrays !! An array or an object can't be used here, where a name or a number is needed.

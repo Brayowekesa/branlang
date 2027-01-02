@@ -136,6 +136,13 @@ if web is not None:
     check("too large status", r.status_code == 413, r.status_code)
     check("too large message", "too large" in (r.get_json() or {}).get("error", ""), r.data[:200])
 
+    # JSON that is not an object, or is nested without end, is a bad request, not a crash of the server's code.
+    for path in ('/run', '/run_live'):
+        for body in ('[1]', '"text"', '5', '[' * 200_000):
+            r = client.post(path, data=body, content_type='application/json')
+            check(f"{path} with {body[:6]}", r.status_code == 400 and (r.get_json(silent=True) or {}).get("error")
+                  == "BranLang Error: The request must be a JSON object.", (r.status_code, r.data[:80]))
+
     # AI autocomplete is off in safe mode unless BRANLANG_AUTOCOMPLETE=1.
     r = client.post('/complete', json={'code': 'mem x = '})
     check("autocomplete off", r.status_code == 403 and "turned off" in r.get_json()["error"], r.get_json())

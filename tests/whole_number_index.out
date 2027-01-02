@@ -1,0 +1,16 @@
+30 30 10 20
+30
+[10, 20, 34, 40, 50]
+3
+Array index must be a whole number, not 1.5. To round it, use round(...).
+Array index must be a whole number, not 2.5. To round it, use round(...).
+Array index must be a whole number, not 3.0000000000000004. To round it, use round(...).
+Array index out of bounds: 5. The array has 5 items: numbers 0 to 4.
+Array index out of bounds: -1. The array has 5 items: numbers 0 to 4. The last one is array[len(array) - 1].
+Array index out of bounds: 1000000000000000052504760255204420248704468581108159154915854115511802457988908195786371375080447864043704443832883878176942523235360430575644792184786706982848387200926575803737830233794788090059368953234970799945081119038967640880074652742780142494579258788820056842838115669472196386865459400540160. The array has 5 items: numbers 0 to 4.
+Array index must be a whole number, not 2.5. To round it, use round(...).
+Array index out of bounds: 6. The array has 5 items: numbers 0 to 4.
+Array index out of bounds: 0. The array is empty.
+Array index must be a whole number, not inf.
+Array index must be a whole number, not nan.
+[10, 20, 34, 40, 50]

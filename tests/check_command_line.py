@@ -31,7 +31,7 @@ def command(engine, *args):
 def run(engine, *args, text="", cwd=None, encoding="utf-8"):
     """(exit code, output, errors) of `python branlang.py --engine args` with `text` as its input."""
     env = dict(os.environ, PYTHONIOENCODING=encoding)
-    result = subprocess.run(command(engine, *args), input=text.encode("utf-8"), capture_output=True, cwd=cwd, env=env)
+    result = subprocess.run(command(engine, *args), input=text if isinstance(text, bytes) else text.encode("utf-8"), capture_output=True, cwd=cwd, env=env)
     return (result.returncode, result.stdout.decode("utf-8").replace("\r\n", "\n"),
             result.stderr.decode("utf-8").replace("\r\n", "\n"))
 
@@ -78,6 +78,25 @@ with tempfile.TemporaryDirectory() as tmp:
         cli("output that is not UTF-8", ["accent.bl"],
             (1, "before\n", "BranLang Error (line 2): This text has a character that can't be written here: "
                             "the output doesn't use UTF-8.\n"), encoding="ascii")
+        deep = "show(" + "(" * 20_000 + "1" + ")" * 20_000 + ")"
+        too_deep = "Maximum recursion depth exceeded.\n"
+        cli("brackets nested too deeply", [program(f"show(1)\nwhen true:\n    {deep}\n")], (1, "", f"BranLang Error (line 3): {too_deep}"))
+        (folder / "deep.bl").write_text(f"\n{deep}\n")
+        cli("brackets nested too deeply in an imported file", [program('show(1)\nimport "deep.bl"\n')],
+            (1, "1\n", f"BranLang Error (line 2 in deep.bl): {too_deep}"))
+        cli("an expression that is too long", [program("show(1)\nshow(" + "+".join(["1"] * 60_000) + ")\n")],
+            (1, "" if engine == "vm" else "1\n", f"BranLang Error (line 2): {too_deep}"))  # (the VM compiles first)
+        repl("brackets nested too deeply", f"{deep}\n" + "(" * 20_000 + "1" + ")" * 20_000 + "\n2\n", "2\n",
+             f"BranLang Error (line 1): {too_deep}" * 2)
+        code, output, errors = run(engine, "--dis", "accent.bl", cwd=tmp, encoding="ascii")
+        check(f"[{engine}] --dis, output that is not UTF-8", (code, "'before'" in output, errors),
+              (1, True, "Error: This text has a character that can't be written here: the output doesn't use UTF-8.\n"))
+        check(f"[{engine}] REPL: input that is not UTF-8", run(engine, cwd=tmp, text=b'show("\xff")\n', encoding="utf-8:strict"),
+              (1, "", "BranLang Error: This text can't be read, because it is not UTF-8 text.\n"))
+        for call in ('daq.load_csv("a\0b.csv")', 'daq.logger("a\0b.csv", ["t1"])', 'monitor.save(chart, "a\0b.svg")'):
+            cli(f"a null character in a file name: {call[:10]}",
+                [program(f'import "daq"\nimport "monitor"\nmem chart = monitor.chart("x")\nmonitor.add(chart, 1, 2)\nshow({call})\n')],
+                (1, "", "BranLang Error (line 5): This is not a valid file name: it contains a null character.\n"))
 
         if os.name == "posix":
             process = subprocess.Popen(command(engine, "forever.bl"), stdin=subprocess.DEVNULL, cwd=tmp,
@@ -96,6 +115,15 @@ with tempfile.TemporaryDirectory() as tmp:
                                        stdout=writer, stderr=subprocess.PIPE, cwd=tmp)
                 os.close(writer)
                 check(f"[{engine}] a closed pipe: {name}", (ended.returncode, ended.stderr.decode()), (1, ""))
+
+            if os.path.exists("/dev/full"):  # Linux: every write says that the disk is full
+                for name, args, text in (("a program", ["bom.bl"], ""), ("the REPL", [], "show(1)\n1 + 1\n"),
+                                         ("the usage text", ["a", "b"], "")):
+                    with open("/dev/full", "w") as full:
+                        ended = subprocess.run(command(engine, *args), input=text.encode(), stdout=full,
+                                               stderr=subprocess.PIPE, cwd=tmp)
+                    check(f"[{engine}] a full disk: {name}", (ended.returncode, ended.stderr.decode()),
+                          (1, "Error: The output can't be written. Is the disk full?\n"))
 
             for name, args, text, expected in (
                     ("a program", ["bom.bl"], "", (0, "")), ("the REPL", [], "show(1)\n", (0, "")),

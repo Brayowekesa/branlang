@@ -216,7 +216,6 @@ carry 2 + 8 = 10 kN together, the same as the load, which is a quick check.
 // Two masses on three springs: wall - k1 - m1 - k2 - m2 - k3 - wall
 import "math"
 import "matrix"
-import "solve"
 
 mem m1 = 2       // kg
 mem m2 = 1
@@ -224,30 +223,27 @@ mem k1 = 100     // N/m
 mem k2 = 50
 mem k3 = 100
 
-// The masses can only keep vibrating at w (rad/s) where this determinant is 0
-fn f(w):
-    return matrix.det([
-        [k1 + k2 - w ** 2 * m1, -k2],
-        [-k2, k2 + k3 - w ** 2 * m2],
-    ])
+// Newton's second law for each mass, divided by that mass: acceleration = -A * position
+mem A = [
+    [(k1 + k2) / m1, -k2 / m1],
+    [-k2 / m2, (k2 + k3) / m2],
+]
 
-// Walk along w. Where the sign changes, there is a zero in between.
-for w from 1 to 20:
-    when f(w) * f(w + 1) < 0:
-        mem found = solve.zero(f, w, w + 1)
-        mem ratio = (k1 + k2 - found ** 2 * m1) / k2
-        mem way = "the same way"
-        when ratio < 0:
-            way = "opposite ways"
-        show("{round(found / (2 * math.pi), 3)} Hz: the masses move {way}")
+mem squares = matrix.eigenvalues(A)
+mem shapes = matrix.eigenvectors(A)
+for i in range(len(squares)):
+    mem way = "the same way"
+    when shapes[i][0] * shapes[i][1] < 0:
+        way = "opposite ways"
+    show("{round(sqrt(squares[i]) / (2 * math.pi), 3)} Hz: the masses move {way}")
 ```
 ```output
 1.243 Hz: the masses move the same way
 2.038 Hz: the masses move opposite ways
 ```
 
-**Why it works:** `solve.zero(f, a, b)` finds one zero between `a` and `b`, so the loop first looks for the places where
-`f` changes sign. Two masses have two natural frequencies.
+**Why it works:** when every mass swings as `sin(w t)`, its acceleration is `-w ** 2` times its position. So `w ** 2` is an
+eigenvalue of `A`, and its eigenvector says how far each mass moves. For three masses, make `A` a 3 by 3 matrix.
 
 ## 6. Choosing a column
 
@@ -504,57 +500,50 @@ integral part the car stays 9 % too slow. Too much of it overshoots.
 
 ## 11. Finding the frequencies in a signal
 
-**Problem:** a vibration sensor gives 200 readings in one second. Which frequencies are in the signal, and how strong
-are they? *In the web IDE: "Finding the frequencies in a signal".*
+**Problem:** a vibration sensor gives 1000 readings per second for half a second. Which frequencies are in the signal, and
+how strong are they? *In the web IDE: "Finding the frequencies in a signal".*
 
 <!-- check: example find_frequencies.bl -->
 <!-- check: chart images/cookbook-frequencies.svg -->
 ```branlang
 // Finding the frequencies in a signal
-// 200 readings from a vibrating machine: a Fourier transform finds which frequencies are hidden in them, and how strong they are.
+// 500 noisy readings from a vibrating machine: a Fourier transform finds which frequencies are hidden in them, and how strong they are.
 import "math"
+import "stats"
 import "plot"
 
-mem rate = 200     // readings per second
-mem count = 200    // number of readings
+mem rate = 1000    // readings per second
+mem count = 500    // number of readings
 
-// Made-up readings: two vibrations on top of a constant 0.5. Put your own measurements here.
+// Made-up readings: two vibrations, and noise as large as the weaker one. Put your own measurements here.
+math.random_seed(1)
 fn reading(i):
     mem t = i / rate
-    return 0.5 + 2 * math.sin(2 * math.pi * 12 * t) + 0.8 * math.cos(2 * math.pi * 45 * t)
+    return 2 * math.sin(2 * math.pi * 12 * t) + 0.8 * math.cos(2 * math.pi * 46 * t) + math.random_normal(0, 0.8)
 mem signal = map(range(count), reading)
 
-// How much of the signal swings k times during the measurement
-fn strength(k):
-    mem total = 0
-    for i in range(count):
-        total += signal[i] * math.exp(-2 * math.pi * math.j * k * i / count)
-    return 2 * math.mag(total) / count
+mem found = stats.spectrum(signal, rate)
+for i in range(len(found.strengths)):
+    when found.strengths[i] > 0.4:
+        show("{found.frequencies[i]} Hz with strength {round(found.strengths[i], 2)}")
 
-mem frequencies = []
-mem strengths = []
-for k from 1 to count / 2 - 1:
-    push(frequencies, k * rate / count)
-    push(strengths, strength(k))
-    when strength(k) > 0.1:
-        show("{round(k * rate / count, 1)} Hz with strength {round(strength(k), 2)}")
-
-plot.line(frequencies, strengths)
+plot.line(found.frequencies, found.strengths)
 plot.name("The frequencies in the signal")
 plot.xlabel("frequency (Hz)")
 plot.ylabel("strength")
 plot.show()
 ```
 ```output
-12.0 Hz with strength 2.0
-45.0 Hz with strength 0.8
+12.0 Hz with strength 2.03
+46.0 Hz with strength 0.84
 Plot saved to /home/you/branlang/plot1.svg
 ```
 
-![Two peaks, at 12 Hz and 45 Hz](images/cookbook-frequencies.svg)
+![Two peaks, at 12 Hz and 46 Hz, high above the noise](images/cookbook-frequencies.svg)
 
-**Why it works:** multiplying by a turning complex number and adding up cancels everything except the part that turns
-at the same speed. This is the discrete Fourier transform, written out.
+**Why it works:** `stats.spectrum` is a fast Fourier transform. Noise has a little of every frequency, but a vibration has all
+its strength at one. Two limits to know: half a second of readings tells frequencies 2 Hz apart (1 / 0.5 s), and nothing above
+half the rate, here 500 Hz, can be seen.
 
 ## 12. A result with its uncertainty
 
@@ -737,4 +726,5 @@ Plot saved to /home/you/branlang/plot1.svg
 ![The measurements and the parabola through them](images/cookbook-parabola.svg)
 
 **Why it works:** these are the normal equations of least squares. They find the numbers that make the sum of the squared
-errors as small as possible, for any formula that is a sum of known terms.
+errors as small as possible, for any formula that is a sum of known terms. `stats.fit_polynomial(x, y, 2)` does all of this
+in one line, and `stats.fit_formula` fits formulas that are not such a sum, like `a * math.exp(b * x)`.

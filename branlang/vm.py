@@ -2,13 +2,13 @@
 import copy
 import threading
 
-from .natives import (make_builtins, call_string_method, is_untouched_builtin, type_name, not_callable_message, not_iterable_message, array_index_message, string_index_message,
+from .natives import (make_builtins, call_string_method, is_untouched_builtin, type_name, not_callable_message, not_iterable_message, array_index, string_index_message,
                      member_access_message, member_assign_message)
 from . import stdlib
 from .stdlib._complex import Complex
 from .common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
-from .common import allow_deep_recursion, argument_count_message
+from .common import allow_deep_recursion, argument_count_message, FORMATTING_MESSAGE
 from .bytecode import Op, NativeFunction, Closure, Upvalue, UNSET
 from .compiler import Compiler
 from . import objects
@@ -121,6 +121,7 @@ class VM:
         self.open_upvalues = {}  # stack slot -> open Upvalue pointing at it
         self.handlers = []
         self.max_frames = MAX_FRAMES  # less for a file imported inside a function (_file_exports)
+        self.imports = 0  # files being imported around this one (files that import each other never end)
         self.input = input_state or InputState(stdin_text)
         self.module_cache = module_cache if module_cache is not None else {}
         self.safe_limits = stdlib.limits()  # for on_this_thread
@@ -400,7 +401,9 @@ class VM:
                 elif op == NE:
                     b = pop(); stack[-1] = stack[-1] != b
                 elif op == MOD:
-                    b = pop(); stack[-1] = stack[-1] % b
+                    b = pop()
+                    try: stack[-1] = stack[-1] % b
+                    except KeyError: raise VMError(FORMATTING_MESSAGE) from None  # "%(x)s" % {"a": 1}
                 elif op == DIV:
                     b = pop()
                     if b.__class__ in (int, float, bool, Complex, complex) and b == 0: raise VMError("Division by zero.")
@@ -647,7 +650,7 @@ class VM:
         # GET_INDEX in _execute has inline fast paths for the common cases; keep them in step.
         if isinstance(obj, (ObjInstance, ObjClass)): return objects.get_member(obj, key, in_class)
         if isinstance(obj, list):
-            if not isinstance(key, int) or not (0 <= key < len(obj)): raise VMError(array_index_message(obj, key))
+            if not isinstance(key, int) or not (0 <= key < len(obj)): key = array_index(obj, key, VMError)
             return obj[key]
         if isinstance(obj, dict):
             if not isinstance(key, str): raise VMError("Object key must be a string.")
@@ -667,7 +670,7 @@ class VM:
             if not isinstance(key, str): raise VMError("Object key must be a string.")
             obj[key] = value
         elif isinstance(obj, list):
-            if not isinstance(key, int) or not (0 <= key < len(obj)): raise VMError(array_index_message(obj, key))
+            if not isinstance(key, int) or not (0 <= key < len(obj)): key = array_index(obj, key, VMError)
             obj[key] = value
         else:
             raise VMError(member_assign_message(obj))
@@ -708,12 +711,14 @@ class VM:
         if exports is None:
             from .lexer import Lexer
             from .parser_ast import Parser
+            if self.imports >= MAX_FRAMES: raise VMError(RECURSION_MESSAGE)  # e.g. a file that imports itself
             source = stdlib.read_import_file(filename, VMError)  # also $BRANLANG_HOME/libs
             try:
                 script = Compiler().compile(Parser(Lexer(source).get_tokens(), file=filename).parse())
                 # Its own cache, as in the AST interpreter: a file that two files import runs once for each.
                 module_vm = VM(script, input_state=self.input)
                 module_vm.max_frames = self.max_frames - (len(self.frames) - 1)  # the calls running now count too
+                module_vm.imports = self.imports + 1
                 module_vm.limits = self.limits  # (a thread that an extension started has none of its own)
                 module_vm.run()
             except BranError as e:

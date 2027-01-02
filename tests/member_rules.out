@@ -5,7 +5,7 @@
 true true
 a[-1] error: Array index out of bounds: -1. The array has 3 items: numbers 0 to 2. The last one is array[len(array) - 1].
 a[3] error: Array index out of bounds: 3. The array has 3 items: numbers 0 to 2.
-a[1.0] error: Array index must be an integer, not a float. To turn it into one, use int(...).
+a[1.0] 21
 a["x"] error: Array index must be an integer, not the text "x". The first item is array[0].
 o[1] error: Object key must be a string.
 math["nope"] error: Module 'math' has no member 'nope'.
@@ -14,6 +14,5 @@ math[1] error: Object key must be a string.
 o[1] = 2 error: Object key must be a string.
 a[-1] = 0 error: Array index out of bounds: -1. The array has 3 items: numbers 0 to 2. The last one is array[len(array) - 1].
 a[3] = 0 error: Array index out of bounds: 3. The array has 3 items: numbers 0 to 2.
-a[1.0] = 0 error: Array index must be an integer, not a float. To turn it into one, use int(...).
 a["x"] = 0 error: Array index must be an integer, not the text "x". The first item is array[0].
-[10, 21, 30] 3
+[10, 0, 30] 3

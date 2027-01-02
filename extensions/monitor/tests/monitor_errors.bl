@@ -51,3 +51,10 @@ attempt("watch gives text", fn() => monitor.watch(c, fn(t) => "hot", {"samples":
 attempt("sparkline", fn() => monitor.sparkline([1, "x"]))
 attempt("sparkline width", fn() => monitor.sparkline([1, 2], 0))
 attempt("missing member", fn() => monitor.plot(c))
+
+// What was given instead is named the same on both engines.
+class Probe:
+    fn read():
+        return 1
+for value in [attempt, fn(t) => t, len, Probe, new Probe(), new Probe().read]:
+    attempt("title", fn() => monitor.chart(value))

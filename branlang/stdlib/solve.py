@@ -45,11 +45,12 @@ def build(ctx):
         if any(isinstance(v, float) and float(f"{v:.14g}") != v for v in (a, b, c)) and b * b == 4 * a * c:
             disc = Fraction(0)
         unit = 1.0
-        if any(isinstance(v, float) and v and not 1e-100 < abs(v) < 1e100 for v in (a, b, c)):
+        if any(v and not 1e-100 < abs(v) < 1e100 for v in (a, b, c)):
             # b * b or a * c could overflow or vanish. Solve for x / unit, with coefficients near 1.
-            shift = (math.frexp(c)[1] - math.frexp(a)[1]) // 2 if c else math.frexp(b)[1] - math.frexp(a)[1]
-            top = max(math.frexp(v)[1] + k for v, k in ((a, 2 * shift), (b, shift), (c, 0)) if v)
-            a, b, c = (math.ldexp(v, k - top) for v, k in ((a, 2 * shift), (b, shift), (c, 0)))
+            shift = (power_of_2(c) - power_of_2(a)) // 2 if c else power_of_2(b) - power_of_2(a)
+            top = max(power_of_2(v) + k for v, k in ((a, 2 * shift), (b, shift), (c, 0)) if v)
+            a, b, c = (float(Fraction(v) * Fraction(2) ** (k - top)) if isinstance(v, int) else math.ldexp(v, k - top)
+                       for v, k in ((a, 2 * shift), (b, shift), (c, 0)))
             disc *= Fraction(2) ** (2 * (shift - top))
             unit = math.ldexp(1.0, shift)
         return [Complex(clean(x.real * unit), clean(x.imag * unit)) if isinstance(x, complex) else clean(x * unit)
@@ -101,7 +102,8 @@ def build(ctx):
             raise E(f"{name}(): f(a) and f(b) have the same sign (f({fmt(a)}) = {fmt(fa)} and "
                     f"f({fmt(b)}) = {fmt(fb)}), so there may be no root between them. Choose a and b "
                     "where f changes sign, or give a single starting guess: solve.root(f, guess).")
-        size = max(abs(fa), abs(fb))
+        start, end = a, b
+        size, smaller_end = max(abs(fa), abs(fb)), min(abs(fa), abs(fb))
         smallest = 1e-30 * (b - a)  # below this the root is 0; above it, all its digits are found
         if abs(fa) < abs(fb):
             a, b, fa, fb = b, a, fb, fa
@@ -111,10 +113,11 @@ def build(ctx):
             if fb == 0 or abs(b - a) <= max(4e-16 * abs(b), smallest):
                 break
             if fa != fc and fb != fc:  # inverse quadratic interpolation
-                s = (a * fb * fc / ((fa - fb) * (fa - fc)) + b * fa * fc / ((fb - fa) * (fb - fc))
-                     + c * fa * fb / ((fc - fa) * (fc - fb)))
+                # (Ratios first: for a tiny f, such as 1e-200, a product like fb * fc would be 0.)
+                s = (a * (fb / (fa - fb)) * (fc / (fa - fc)) + b * (fa / (fb - fa)) * (fc / (fb - fc))
+                     + c * (fa / (fc - fa)) * (fb / (fc - fb)))
             else:  # secant
-                s = b - fb * (b - a) / (fb - fa)
+                s = b - fb / (fb - fa) * (b - a)
             tol = max(2e-16 * abs(b), smallest / 2)
             lo, hi = sorted(((3 * a + b) / 4, b))
             if (not lo < s < hi
@@ -134,7 +137,14 @@ def build(ctx):
                 b, fb = s, fs
             if abs(fa) < abs(fb):
                 a, b, fa, fb = b, a, fb, fa
-        if abs(fb) > 1e-6 * size:
+        jump = abs(fb) > 1e-6 * size
+        if not jump and abs(fb) > 1e-6 * smaller_end:
+            # f may be huge at one end only, so compare with its values close by: they are much larger than
+            # the one at a real root, but not at a jump.
+            near = 1e-6 * (end - start)
+            jump = abs(fb) > 0.1 * min(abs(check.call_real(E, ctx, name, f, [x]))
+                                       for x in (max(start, b - near), min(end, b + near)))
+        if jump:
             raise E(f"{name}(): f changes sign near x = {fmt(b)}, but f({fmt(b)}) = {fmt(fb)} is not close to 0: "
                     "the function jumps there (like tan(x) or 1/x) instead of crossing zero.")
         return b
@@ -206,7 +216,9 @@ def build(ctx):
         if n <= 12 and all(isinstance(v, int) for row in A + [b] for v in row):  # whole numbers: exact
             x = gauss_solve(E, name, [[Fraction(v) for v in row] for row in A], [[Fraction(v)] for v in b])
             return [clean(float(row[0])) for row in x]
-        x = gauss_solve(E, name, [list(row) for row in A], [[v] for v in b])
+        x = solve_as_written(E, name, A, [[v] for v in b])
+        if x is None:
+            x = gauss_solve(E, name, [list(row) for row in A], [[v] for v in b])
         return [clean(row[0]) for row in x]
 
     # ---- calculus -----------------------------------------------------------
@@ -236,9 +248,16 @@ def build(ctx):
             # Two more points check it. The error of the rough slope falls with h * h; when it does, what is
             # left over is about the error of `first`. The allowance is for a rounded or measured f.
             h1 = (x + h / SHRINK) - x
-            left_over = (value(x + h1) - value(x - h1)) / (2 * h1) - first - (rough - first) * (h1 / h) ** 2
+            closer = (value(x + h1) - value(x - h1)) / (2 * h1)
+            left_over = closer - first - (rough - first) * (h1 / h) ** 2
             if abs(left_over) <= 1e-5 * abs(first) + 1e-3 * abs(rough - first) + 3e-9 * size / h1:
-                return clean(first, 10)
+                # All six points together are exact for polynomials up to degree 6. That matters when h is large
+                # for this f (exp(x) at 50), but it also enlarges the noise of a rounded f: then `first` is better.
+                u, v = (h / h1) ** 2, (2 * h / h1) ** 2
+                wide = 4 * rough - 3 * first  # the slope from the two outer points
+                better = (closer * u * v / ((u - 1) * (v - 1)) - rough * v / ((u - 1) * (v - u))
+                          + wide * u / ((v - 1) * (v - u)))
+                return clean(better if abs(better - first) > 1e-10 * size / h1 else first, 10)
         except LimitError:
             raise
         except Exception as e:  # f fails at one of the points: try closer ones
@@ -251,7 +270,8 @@ def build(ctx):
         for an f that is rounded or noisy, smaller steps are worse, and `first` is the best there is."""
         slopes, best, best_change, flat = [first], None, math.inf, 0
         first_change = change = None
-        while h > 1e-10 * max(1e-6, abs(x)) and flat < 2:
+        # Near a large x (a time in seconds since 1970) a step of 1 can be a whole wave, so go on to 0.001.
+        while h > max(min(1e-10 * max(1e-6, abs(x)), 1e-3), 64 * math.ulp(x)) and flat < 2:
             h /= SHRINK
             try:
                 slope, _, size, is_flat = estimate(h)
@@ -436,6 +456,10 @@ def build(ctx):
         else:
             check.real(E, name, y0, "y0 (the starting value)")
 
+        def too_big(error, yes=True):
+            error.blew_up = yes  # a smaller step may help
+            return error
+
         def rate(t, y):
             result = ctx.call(f, [t, list(y) if system else y])
             where = f"f({fmt(t)}, y)"
@@ -446,14 +470,15 @@ def build(ctx):
                             + (f" with {check.plural(len(result), 'item')}." if isinstance(result, list) else "."))
                 for v in result:
                     if not check.is_real(v) or not math.isfinite(v):
-                        raise E(f"{name}(): f(t, y) must return finite numbers, but {where} returned {to_text(result)}.")
+                        raise too_big(E(f"{name}(): f(t, y) must return finite numbers, but {where} returned "
+                                        f"{to_text(result)}."), check.is_real(v))
                 return result
             if not check.is_real(result):
                 raise E(f"{name}(): f(t, y) must return a number (dy/dt), but {where} returned "
                         f"{check.show_value(result)}.")
             if not math.isfinite(result):
-                raise E(f"{name}(): {where} is {fmt(result)}; the solution blew up. Try a shorter time "
-                        "span or more steps.")
+                raise too_big(E(f"{name}(): {where} is {fmt(result)}; the solution blew up. Try a shorter time "
+                                "span or more steps."))
             return result
 
         def add(y, k, factor):
@@ -461,19 +486,99 @@ def build(ctx):
                 return [yi + factor * ki for yi, ki in zip(y, k)]
             return y + factor * k
 
-        h = (t1 - t0) / steps
-        ts, ys = [t0], [y0]
-        y = y0
-        for i in range(steps):
-            t = t0 + (t1 - t0) * i / steps
+        def items(y):
+            return y if system else [y]
+
+        def runge_kutta(t, y, h):
+            """(y at t + h, whether h looks too large for this f)."""
             k1 = rate(t, y)
             k2 = rate(t + h / 2, add(y, k1, h / 2))
             k3 = rate(t + h / 2, add(y, k2, h / 2))
             k4 = rate(t + h, add(y, k3, h))
             if system:
-                y = [yi + h / 6 * (a + 2 * b + 2 * c + d) for yi, a, b, c, d in zip(y, k1, k2, k3, k4)]
+                after = [yi + h / 6 * (a + 2 * b + 2 * c + d) for yi, a, b, c, d in zip(y, k1, k2, k3, k4)]
             else:
-                y = y + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+                after = y + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+            too_large = False
+            for yi, zi, a, b, c, d in zip(items(y), items(after), items(k1), items(k2), items(k3), items(k4)):
+                # k2 and k3 are both the rate in the middle of the step, so they should be nearly the same. The
+                # rates at the start and the end should not be far off, or at least their mean should not.
+                size = max(abs(yi), abs(zi))
+                middle, start, bend = abs(h * (c - b)), abs(h * (b - a)), abs(h * (a + d - b - c))
+                if (middle > 0.015 * size or start > 0.5 * size or bend > 0.05 * size
+                        or (middle > start and middle > 1e-6 * max(abs(yi), abs(h * b)))):
+                    too_large = True
+            return after, too_large
+
+        def in_parts(t, y, h, parts):
+            """y at t + h in this many smaller steps, or None when the numbers get too large."""
+            try:
+                for i in range(parts):
+                    y, _ = runge_kutta(t + h * i / parts, y, h / parts)
+            except LimitError:
+                raise
+            except Exception as e:
+                if not blew_up(e):
+                    raise
+                return None
+            return y if all(math.isfinite(v) for v in items(y)) else None
+
+        def blew_up(e):
+            return isinstance(e, OverflowError) or getattr(e, "blew_up", False)
+
+        def careful_step(t, y, h, after, problem):
+            """A step that looks too large (a fast f: y would swing ever wider, to 1e246): split it into 2, 4,
+            8, ... parts until that no longer changes y. `after` is y after the whole step, or None when
+            the numbers got too large (problem)."""
+            nonlocal parts_used, parts_before
+            parts = max(1, parts_before // 4)
+            if parts > 1:
+                after = in_parts(t, y, h, parts)
+            change = rough = math.inf
+            while parts < 8192 and parts_used < 100_000:
+                parts *= 2
+                parts_used += parts
+                before, after = after, in_parts(t, y, h, parts)
+                if before is None or after is None:
+                    continue
+                last, change = change, max(abs(p - q) / (max(abs(s), abs(q), 1e-3 * top) or 1)
+                                           for s, p, q, top in zip(items(y), items(before), items(after), largest))
+                rough = max(abs(p - q) / (max(abs(q), top) or 1)
+                            for p, q, top in zip(items(before), items(after), largest))
+                # Near a jump in f (a heater that switches on and off) smaller parts help only slowly (for a
+                # smooth f the change falls 16 times when they are halved), so a rough answer is enough.
+                jumps = parts >= 8 and change > last / 4 and rough <= 0.01
+                if change <= 1e-5 or jumps:
+                    parts_before = 1 if jumps else parts
+                    return before if parts == 2 else after
+            if problem is not None and not isinstance(problem, OverflowError):
+                raise problem
+            if rough <= 0.1:
+                return after
+            if after is None:
+                raise E(f"{name}(): the numbers got too large after t = {fmt(t)}: the solution blew up there, or it "
+                        f"changes too fast for steps of {fmt(h)}. Try a shorter time span or more steps.")
+            raise E(f"{name}(): y changes too fast near t = {fmt(t)} to follow it in steps of {fmt(h)}. "
+                    "Try more steps or a shorter time span.")
+
+        h = (t1 - t0) / steps
+        ts, ys = [t0], [y0]
+        y = y0
+        parts_used, parts_before = 0, 1
+        largest = [abs(v) for v in items(y)]  # of each value so far
+        for i in range(steps):
+            t = t0 + (t1 - t0) * i / steps
+            after, problem = None, None
+            try:
+                after, too_large = runge_kutta(t, y, h)
+            except LimitError:
+                raise
+            except Exception as e:
+                if not blew_up(e):
+                    raise
+                problem, too_large = e, True
+            y = careful_step(t, y, h, after, problem) if too_large else after
+            largest = [max(top, abs(v)) for top, v in zip(largest, items(y))]
             ts.append(t0 + (t1 - t0) * (i + 1) / steps)
             ys.append(y)
         clean_ys = [[clean(v) for v in state] for state in ys] if system else [clean(v) for v in ys]
@@ -535,6 +640,27 @@ def gauss_solve(E, name, A, B):
         if finite and not all(cmath.isfinite(v) for row in X for v in row):  # an entry like 1e-320 counts as 0
             raise E(f"{name}(): the matrix is singular, or so close to it that {outcome}.")
     return X
+
+
+def solve_as_written(E, name, A, B):
+    """gauss_solve without any rounding, for a small matrix of ordinary decimals such as 0.25 (taken as they
+    are written). [[1, 1], [1, 1.0000000000001]] looks singular after rounding, but it is not.
+    None when that is not possible: calculated numbers (1 / 3) are rounded already, so then an exact
+    answer would be no better, and a singular matrix might not look singular."""
+    values = [v for row in A + B for v in row]
+    if len(A) > 12 or not all(check.is_real(v) and (isinstance(v, int) or math.isfinite(v) and float(f"{v:.14g}") == v)
+                              for v in values):
+        return None
+    X = gauss_solve(E, name, [[as_written(v) for v in row] for row in A], [[as_written(v) for v in row] for row in B])
+    try:
+        return [[float(v) for v in row] for row in X]
+    except OverflowError:
+        return None
+
+
+def power_of_2(v):
+    """The k for which v is between 2^(k - 1) and 2^k (without its sign)."""
+    return v.bit_length() if isinstance(v, int) else math.frexp(v)[1]
 
 
 def as_written(v):

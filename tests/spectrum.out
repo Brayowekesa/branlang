@@ -1,0 +1,24 @@
+101 100.0
+0.0 Hz: 0.5
+12.0 Hz: 2.0
+45.0 Hz: 0.8
+2.0 12.0 0.0
+3 [0.0, 2.0, 4.0]
+{"frequencies": [0.0, 1.0, 2.0], "strengths": [0.0, 0.0, 1.0]} {"frequencies": [0.0, 0.333333333333], "strengths": [3.0, 0.0]}
+--- the transform itself ---
+[10+0j, -2+2j, -2+0j, -2-2j]
+[1+0j, 1+0j, 1+0j] [7+0j]
+[1.0, 2.0, 3.0, 4.0] [0.25+0j, 0+0.25j, -0.25+0j, 0-0.25j]
+true float
+true
+--- errors ---
+stats.spectrum() takes the readings and how many there are per second: stats.spectrum(readings, 1000), but got 1 argument.
+stats.spectrum(): readings needs at least 2 numbers, but it has 1.
+stats.spectrum(): readings must contain only numbers, but item 1 is a string ("2").
+stats.spectrum(): the number of readings per second must be more than 0, but it is 0.
+stats.spectrum(): the readings must be ordinary numbers, but item 2 is not.
+math.fft(): the argument must be an array of numbers, not an empty one.
+math.fft(): the argument must be an array of numbers, not an int.
+math.fft(): every item must be a number, but item 1 is null.
+math.inverse_fft(): every item must be an ordinary number, but item 1 is not.
+math.inverse_fft() takes one array of numbers, but got 2 arguments.

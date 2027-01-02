@@ -1,33 +1,25 @@
 // Finding the frequencies in a signal
-// 200 readings from a vibrating machine: a Fourier transform finds which frequencies are hidden in them, and how strong they are.
+// 500 noisy readings from a vibrating machine: a Fourier transform finds which frequencies are hidden in them, and how strong they are.
 import "math"
+import "stats"
 import "plot"
 
-mem rate = 200     // readings per second
-mem count = 200    // number of readings
+mem rate = 1000    // readings per second
+mem count = 500    // number of readings
 
-// Made-up readings: two vibrations on top of a constant 0.5. Put your own measurements here.
+// Made-up readings: two vibrations, and noise as large as the weaker one. Put your own measurements here.
+math.random_seed(1)
 fn reading(i):
     mem t = i / rate
-    return 0.5 + 2 * math.sin(2 * math.pi * 12 * t) + 0.8 * math.cos(2 * math.pi * 45 * t)
+    return 2 * math.sin(2 * math.pi * 12 * t) + 0.8 * math.cos(2 * math.pi * 46 * t) + math.random_normal(0, 0.8)
 mem signal = map(range(count), reading)
 
-// How much of the signal swings k times during the measurement
-fn strength(k):
-    mem total = 0
-    for i in range(count):
-        total += signal[i] * math.exp(-2 * math.pi * math.j * k * i / count)
-    return 2 * math.mag(total) / count
+mem found = stats.spectrum(signal, rate)
+for i in range(len(found.strengths)):
+    when found.strengths[i] > 0.4:
+        show("{found.frequencies[i]} Hz with strength {round(found.strengths[i], 2)}")
 
-mem frequencies = []
-mem strengths = []
-for k from 1 to count / 2 - 1:
-    push(frequencies, k * rate / count)
-    push(strengths, strength(k))
-    when strength(k) > 0.1:
-        show("{round(k * rate / count, 1)} Hz with strength {round(strength(k), 2)}")
-
-plot.line(frequencies, strengths)
+plot.line(found.frequencies, found.strengths)
 plot.name("The frequencies in the signal")
 plot.xlabel("frequency (Hz)")
 plot.ylabel("strength")

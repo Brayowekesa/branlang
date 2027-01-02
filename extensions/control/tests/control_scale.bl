@@ -42,3 +42,11 @@ try:
     control.zeros(control.tf(long, [1]))
 catch err:
     show(err)
+
+// A pole a billion times faster than the other one: y is 1 - e^-t to the last digit (it was 0.632120696).
+mem far = control.step(control.tf([1e9], [1, 1000000001, 1e9]), 10, 10)
+show(far.y[1], far.y[10])
+show(control.is_stable(control.first_order(1, 1e10)))   // slow, but stable
+// The phase runs on smoothly where the frequency passes an unstable pole pair, without a jump of 360 degrees.
+mem unstable = control.bode(control.tf([1], [1, -0.2, 1]), 0.1, 10, 5).phase_deg
+show(unstable)

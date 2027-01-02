@@ -106,6 +106,9 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2027-01-02.** An array takes a decimal that is a whole number as an index in v0.8.0: `a[4 / 2]` is `a[2]` (it was an
+  error, because `/` always gives a decimal). `a[1.5]` stays an error. No new keywords or opcodes. Approved by the project
+  owner.
 - **2027-01-02.** One more change to the frozen Core surface in v0.8.0: a missing comma between the values of an array, a
   function call, `new` or a text method is an error. `[2 x, 3]` quietly became `[2, 7, 3]` (with `x = 7`), which gave wrong
   answers without a warning. Extra commas stay allowed. No new keywords or opcodes. Approved by the project owner.

@@ -287,17 +287,19 @@ def build(ctx):
             squarings += 1
         scale = 2.0 ** squarings
         X = [[v / scale for v in row] for row in M]
-        result = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
-        term = [row[:] for row in result]
+        # Without the 1s of the identity matrix until the end: in e^X of a system with very fast and very slow
+        # parts they would hide the digits of the slow ones.
+        result = [[0.0] * n for _ in range(n)]
+        term = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
         for k in range(1, 30):
             term = matmul(term, X)
             term = [[v / k for v in row] for row in term]
             result = [[r + t for r, t in zip(rr, tr)] for rr, tr in zip(result, term)]
             if max((abs(v) for row in term for v in row), default=0.0) < 1e-18:
                 break
-        for _ in range(squarings):
-            result = matmul(result, result)
-        return result
+        for _ in range(squarings):  # (1 + R)^2 = 1 + (2 R + R^2)
+            result = [[2 * r + s for r, s in zip(rr, sr)] for rr, sr in zip(result, matmul(result, result))]
+        return [[v + 1.0 if i == j else v for j, v in enumerate(row)] for i, row in enumerate(result)]
 
     def discretise(A, B, h):
         """Phi = e^(A h), G0 = integral of e^(A s) B ds, G1 = integral of e^(A (h - s)) B s ds,
@@ -478,7 +480,7 @@ def build(ctx):
         check.count(E, name, args, 1, "one system: control.is_stable(sys)")
         num, den = system(name, args[0])
         for p in poly_roots(den):
-            if not p.real < -1e-9 * max(1.0, abs(p)):
+            if not p.real < -1e-9 * abs(p):
                 return False
         return True
 
@@ -638,6 +640,13 @@ def build(ctx):
         zs, ps = poly_roots(num), poly_roots(den)
         gain_sign = (num[0] > 0) == (den[0] > 0)
         mags, phases = [], []
+
+        def angle(r, w):
+            """The phase of (jw - r) in degrees, continuous in w: for a complex root in the right half plane
+            atan2 alone jumps from -180 to 180 where w passes the root."""
+            degrees = math.degrees(math.atan2(w - r.imag, -r.real))
+            return degrees - 360 if r.real > 0 and r.imag > 0 and w >= r.imag else degrees
+
         for w in ws:
             s = complex(0, w)
             top, bottom = peval(num, s), peval(den, s)
@@ -651,9 +660,9 @@ def build(ctx):
             # Phase from each zero and pole separately, so it is continuous (unwrapped).
             phase = 0.0 if gain_sign else -180.0
             for z in zs:
-                phase += math.degrees(math.atan2(w - z.imag, -z.real))
+                phase += angle(z, w)
             for p in ps:
-                phase -= math.degrees(math.atan2(w - p.imag, -p.real))
+                phase -= angle(p, w)
             phases.append(clean(phase, 10))
         return {"w": [clean(w) for w in ws], "magnitude_db": mags, "phase_deg": phases}
 

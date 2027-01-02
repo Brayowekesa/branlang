@@ -6,7 +6,7 @@ from .lexer import Lexer, LexerError
 from .parser_ast import Parser, ParserError
 from .interpreter import Interpreter, InterpreterError
 from .vm import Compiler, VM, VMError
-from .common import BranError, allow_deep_recursion, describe, MEMORY_MESSAGE, RECURSION_MESSAGE
+from .common import BranError, allow_deep_recursion, describe, ENCODING_MESSAGE, MEMORY_MESSAGE, RECURSION_MESSAGE
 
 ENGINES = ('ast', 'vm')
 # Default engine; override with --ast / --vm or the BRANLANG_ENGINE env var.
@@ -89,13 +89,22 @@ def main(argv=None):
         finally:  # so a closed pipe is noticed here
             for stream in (sys.stdout, sys.stderr):
                 if stream is not None: stream.flush()  # (None: started with it closed, e.g. `>&-`)
-    except BrokenPipeError:  # the reader left, e.g. `branlang file.bl | head`
-        for stream in (sys.stdout, sys.stderr):
-            try:
-                if stream is not None: stream.flush()
-            except BrokenPipeError:  # Python flushes it once more on exit: let that go nowhere
-                os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+    except OSError as error:
+        output_failed(error)
         sys.exit(1)
+
+
+OUTPUT_MESSAGE = "Error: The output can't be written. Is the disk full?"
+
+
+def output_failed(error):
+    """Printing failed: say why, except when the reader left (`branlang file.bl | head`), which ends quietly."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None: stream.flush()
+        except OSError:  # Python flushes it once more on exit: let that go nowhere
+            os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+    if not isinstance(error, BrokenPipeError): print(OUTPUT_MESSAGE, file=sys.stderr)
 
 
 def _usage():
@@ -155,8 +164,11 @@ def _main(argv):
     except KeyboardInterrupt:  # Ctrl+C
         print("\nStopped.", file=sys.stderr)
         sys.exit(130)
-    except BrokenPipeError:
-        raise  # main() ends quietly
+    except OSError:
+        raise  # the output can't be written: main() says so
+    except UnicodeEncodeError:  # --dis; in a program, show() gives a BranLang error
+        print(f"Error: {ENCODING_MESSAGE}", file=sys.stderr)
+        sys.exit(1)
     except Exception:
         import traceback
         traceback.print_exc()

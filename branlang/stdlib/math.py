@@ -10,6 +10,7 @@ import math
 
 from .. import stdlib
 from . import _check as check
+from . import _fourier
 from ._complex import Complex, clean
 
 
@@ -68,6 +69,13 @@ def build(ctx):
     def nan_domain(x):
         if math.isnan(x):
             return "nan (not a number) cannot be rounded to a whole number."
+
+    def sqrt(x):
+        try:
+            return math.sqrt(x)
+        except OverflowError:  # a whole number over 1.8e308, such as 10 ** 400: its root 1e200 is not too large
+            k = x.bit_length() // 2 - 64
+            return math.ldexp(math.sqrt(x >> 2 * k), k)
 
     def cbrt(x):
         if x == 0:
@@ -146,6 +154,8 @@ def build(ctx):
                     f"{', and not so far apart' if math.isfinite(start) and math.isfinite(stop) else ''}.")
         if n == 1:
             return [float(start)]
+        if abs(stop - start) * (n - 1) > 1e308:  # (stop - start) * i would be too large
+            return [start + (stop - start) * (i / (n - 1)) for i in range(n - 1)] + [float(stop)]
         return [start + (stop - start) * i / (n - 1) for i in range(n - 1)] + [float(stop)]
 
     # ---- random numbers: one series per program run (stdlib.random_numbers) ----
@@ -184,10 +194,116 @@ def build(ctx):
             raise E(f"math.random_normal(): spread can't be negative, but it is {check.fmt(spread)}.")
         return float(stdlib.random_numbers().gauss(mean, spread))
 
+    def pick_from(name, args):
+        check.count(E, name, args, 1, "one array")
+        if not isinstance(args[0], list):
+            raise E(f"{name}(): the argument must be an array, not {check.show_value(args[0])}.")
+        return args[0]
+
+    def _random_pick(args):
+        items = pick_from("math.random_pick", args)
+        if not items:
+            raise E("math.random_pick(): the array is empty, so there is nothing to pick.")
+        return items[stdlib.random_numbers().randint(0, len(items) - 1)]
+
+    def _random_shuffle(args):
+        mixed = pick_from("math.random_shuffle", args)[:]
+        for i in range(len(mixed) - 1, 0, -1):
+            k = stdlib.random_numbers().randint(0, i)
+            mixed[i], mixed[k] = mixed[k], mixed[i]
+        return mixed
+
     def _random_seed(args):
         check.count(E, "math.random_seed", args, 1, "one whole number: math.random_seed(1)")
         stdlib.random_numbers().seed(check.integer(E, "math.random_seed", args[0], "the seed"))
         return None
+
+    # ---- Fourier transforms ----
+    def signal(name, args):
+        check.count(E, name, args, 1, "one array of numbers")
+        if not isinstance(args[0], list) or not args[0]:
+            what = "an empty one" if args[0] == [] else check.show_value(args[0])
+            raise E(f"{name}(): the argument must be an array of numbers, not {what}.")
+        for i, v in enumerate(args[0]):
+            if not check.is_scalar(v):
+                raise E(f"{name}(): every item must be a number, but item {i} is {check.show_value(v)}.")
+            if not isinstance(v, int) and not cmath.isfinite(v) or abs(v) > 1e290:
+                raise E(f"{name}(): every item must be an ordinary number, but item {i} is not.")
+        return args[0]
+
+    def _fft(args):
+        return _fourier.tidy(_fourier.fft(signal("math.fft", args)))
+
+    def _inverse_fft(args):
+        values = signal("math.inverse_fft", args)
+        result = _fourier.tidy([v / len(values) for v in _fourier.fft(values, 1)])
+        return [v.real for v in result] if all(v.imag == 0 for v in result) else result
+
+    # ---- tables of values ----
+    def axis(name, values, what):
+        """The x values of a table, which must go up (or down) all the way."""
+        numbers = check.real_list(E, name, values, what, 2)
+        if not all(math.isfinite(v) for v in numbers):
+            raise E(f"{name}(): {what} must contain ordinary numbers, not infinity or nan.")
+        up = numbers[0] < numbers[1]
+        for i, (a, b) in enumerate(zip(numbers, numbers[1:])):
+            if a == b or (a < b) != up:
+                raise E(f"{name}(): {what} must go up (or down) all the way, but after {check.fmt(a)} comes {check.fmt(b)} "
+                        f"(item {i + 1}).")
+        return numbers
+
+    def find(name, numbers, v, what):
+        """(i, part): v lies between items i and i + 1, `part` of the way."""
+        low, high = sorted((numbers[0], numbers[-1]))
+        if not low <= v <= high:  # also nan
+            raise E(f"{name}(): {check.fmt(v)} is outside the table: {what} goes from {check.fmt(low)} to {check.fmt(high)}.")
+        first, last = 0, len(numbers) - 1
+        while last - first > 1:
+            middle = (first + last) // 2
+            if (numbers[middle] <= v) == (numbers[0] < numbers[-1]) or numbers[middle] == v:
+                first = middle
+            else:
+                last = middle
+        return first, (v - numbers[first]) / (numbers[last] - numbers[first])
+
+    def between(a, b, part):
+        if part == 0 or a == b:
+            return a
+        return b if part == 1 else a * (1 - part) + b * part
+
+    def _interpolate(args):
+        name = "math.interpolate"
+        check.count(E, name, args, 3, "the x values and y values of a table and an x: math.interpolate(xs, ys, x)")
+        xs, ys = axis(name, args[0], "xs"), check.real_list(E, name, args[1], "ys")
+        if len(xs) != len(ys):
+            raise E(f"{name}(): xs and ys must have the same length, but xs has {len(xs)} values and ys has {len(ys)}.")
+        def at(x):
+            i, part = find(name, xs, check.real(E, name, x, "x"), "xs")
+            return clean(between(ys[i], ys[i + 1], part))
+        return [at(x) for x in args[2]] if isinstance(args[2], list) else at(args[2])
+
+    def _interpolate_grid(args):
+        name = "math.interpolate_grid"
+        check.count(E, name, args, 5, "a table with two inputs: math.interpolate_grid(rows, columns, table, row, column)")
+        rows, columns, table = axis(name, args[0], "rows"), axis(name, args[1], "columns"), args[2]
+        if not isinstance(table, list) or len(table) != len(rows):
+            got = f"{len(table)}" if isinstance(table, list) else check.show_value(table)
+            raise E(f"{name}(): the table must be an array with one row for each of the {len(rows)} values of rows, not {got}.")
+        r, down = find(name, rows, check.real(E, name, args[3], "row"), "rows")
+        c, along = find(name, columns, check.real(E, name, args[4], "column"), "columns")
+        ends = []
+        for k in ((r,) if down == 0 else (r + 1,) if down == 1 else (r, r + 1)):
+            row = table[k]
+            if not isinstance(row, list) or len(row) != len(columns):
+                got = check.plural(len(row), "value") if isinstance(row, list) else check.show_value(row)
+                raise E(f"{name}(): every row of the table needs {len(columns)} values, one for each of columns, but row {k} "
+                        f"{'has' if isinstance(row, list) else 'is'} {got}.")
+            used = (c,) if along == 0 else (c + 1,) if along == 1 else (c, c + 1)
+            for j in used:
+                if not check.is_real(row[j]):
+                    raise E(f"{name}(): the table needs a number at row {k}, column {j}, but it has {check.show_value(row[j])}.")
+            ends.append(between(row[used[0]], row[used[-1]], along))
+        return clean(between(ends[0], ends[-1], down))
 
     def _clamp(args):
         check.count(E, "math.clamp", args, 3, "three numbers: math.clamp(x, low, high)")
@@ -263,7 +379,7 @@ def build(ctx):
     return {
         "pi": math.pi, "e": math.e, "tau": math.tau, "inf": math.inf,
         "j": Complex(0, 1),
-        "sqrt": real_fn("sqrt", math.sqrt, domain=sqrt_domain),
+        "sqrt": real_fn("sqrt", sqrt, domain=sqrt_domain),
         "cbrt": real_fn("cbrt", cbrt),
         "sin": real_fn("sin", trig(math.sin), cmath.sin),
         "cos": real_fn("cos", trig(math.cos), cmath.cos),
@@ -288,6 +404,9 @@ def build(ctx):
         "lcm": int_reducer("lcm", _lcm),
         "linspace": _linspace,
         "random": _random, "random_int": _random_int, "random_normal": _random_normal, "random_seed": _random_seed,
+        "random_pick": _random_pick, "random_shuffle": _random_shuffle,
+        "fft": _fft, "inverse_fft": _inverse_fft,
+        "interpolate": _interpolate, "interpolate_grid": _interpolate_grid,
         "clamp": _clamp,
         "complex": _complex,
         "re": _re, "im": _im, "mag": _mag, "phase": _phase, "phase_deg": _phase_deg,

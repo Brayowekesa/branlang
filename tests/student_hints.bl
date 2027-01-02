@@ -1,0 +1,84 @@
+// What students type from Python or MATLAB in their homework, and what the error says to write instead.
+// Each program is written to output.txt and imported, so its syntax error can be caught and shown.
+fn attempt(code):
+    write_file("output.txt", code)
+    try:
+        import "output.txt"
+        show("no error:", code)
+    catch e:
+        show(e)
+
+show("--- text with values in it ---")
+attempt("mem x = 2\nshow(f\"x = \{x\}\")")
+attempt("mem title = f\"plain\"")
+attempt("mem x = 2\nshow(\"x = \{x:.2f\}\")")
+attempt("mem x = 2\nshow(\"x = \{x * 100:8.1f\} %\")")
+attempt("show(\"%.2f m, %d\" % (3.1, 2))")
+attempt("show((1, 2))")
+
+show("--- functions ---")
+attempt("fn weight(m, g=9.81):\n    return m * g")
+attempt("fn area(r) = 3.14 * r ** 2")
+attempt("mem f = lambda x: x * 2")
+attempt("fn check(x):\n    raise \"too hot\"")
+
+show("--- several variables on one line ---")
+attempt("mem L = 10, B = 4")
+attempt("const L = 10, B = 4")
+attempt("fn f():\n    return [1, 2]\nmem F, y = f()")
+attempt("mem [F, y] = [1, 2]")
+attempt("mem F = 0\nmem y = 0\nF, y = [1, 2]")
+
+show("--- loops ---")
+attempt("for i in 0..5:\n    show(i)")
+attempt("mem a = [1]\nfor i in 0..len(a)-1:\n    show(i)")
+attempt("for i in 1:5:\n    show(i)")
+attempt("mem n = 5\nfor i in 1 to n:\n    show(i)")
+attempt("mem forces = \{\"F1\": 120\}\nfor name, f in forces:\n    show(name)")
+
+show("--- arrays ---")
+attempt("mem a = [1, 2]\nmem b = [x * 2 for x in a]")
+attempt("mem a = [1, 2, 3, 4]\nshow(a[0:3])")
+attempt("mem a = [1, 2, 3, 4]\nshow(a[:3])")
+mem a = [1, 2, 3, 4]
+show(map(range(0, 3), fn(i) => a[i]))  // what the message says to write
+
+show("--- a calculation over two lines ---")
+attempt("mem x = 1 +\n    2")
+attempt("mem x = (1 *\n    2)")
+
+show("--- names ---")
+fn f(x):
+    return x
+fn g(x):
+    return x / 2
+fn no_stats():
+    return sum([1, 2])
+fn no_method(which):
+    when which == 0: 
+        return "a".ljust(10)
+    when which == 1:
+        return " a ".strip()
+    return "x = {1}".format(3)
+import "math"
+fn no_member(which):
+    when which == 0:
+        return math.ln(2)
+    return math.abs(-2)
+fn from_block():
+    when true:
+        mem Re = 2300
+    return Re
+for problem in [no_stats, fn() => mean([1, 2]), from_block, fn() => T_hot + 1, fn() => Hello,
+                fn() => no_method(0), fn() => no_method(1), fn() => no_method(2),
+                fn() => no_member(0), fn() => no_member(1), fn() => f - g, fn() => f + 1]:
+    try:
+        show(problem())
+    catch e:
+        show(e)
+import "stats"
+try:
+    no_stats()
+catch e:
+    show(e)
+show(stats.sum([1, 2]))

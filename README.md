@@ -258,7 +258,7 @@ All in the `examples/` folder, all in the IDE's Examples menu, and all runnable 
 | `truss.bl` | The forces in a triangular truss and its supports, from six equations at once |
 | `pipe_flow.bl` | Pressure drop and pump power for water in a steel pipe, smooth and turbulent (Colebrook's equation with `solve.zero`) |
 | `rod_heating.bl` | Heat moving along a metal rod, step by step (finite differences), charted at four moments |
-| `find_frequencies.bl` | Which vibrations are hidden in 200 sensor readings: a Fourier transform written out |
+| `find_frequencies.bl` | Which vibrations are hidden in 200 sensor readings: a Fourier transform with `stats.spectrum` |
 | `tolerance.bl` | 2000 random voltage dividers: how far off 5 % resistors really are (Monte Carlo), with a bar chart |
 | `parabola_fit.bl` | The best parabola through measurements (least squares with `matrix` and `solve.system`) |
 | `oven_pid.bl` | Tuning a PID controller for an oven with the `control` extension: Ziegler-Nichols first, then by hand |
@@ -359,6 +359,16 @@ If you type a word from another language, the error tells you the BranLang word 
 | `x > 3 and x < 5`, `3 < x < 5`, `x is 5` | use `&&`: `x > 3 && x < 5`; use `==` |
 | `x++`, `2x`, `x^2`, `3,5` | use `x += 1`, `2 * x`, `x ** 2`, `3.5` |
 | `'text'`, `a.push(4)`, `a.length` | use `"text"`, `push(a, 4)`, `len(a)` |
+| `f"{x:.2f}"`, `"%.2f" % (x, y)` | use `"{round(x, 2)}"`, without `f` and without format codes |
+| `fn f(x, g=9.81):`, `fn f(x) = 2 * x` | give every value in the call; use `mem f = fn(x) => 2 * x` |
+| `mem a = 1, b = 2`, `mem a, b = f()` | make one variable on each line |
+| `for i in 1:5:`, `for name, f in forces:` | use `for i from 1 to 5:`; use `for name in forces:` and `forces[name]` |
+| `[2 * x for x in a]`, `a[0:3]` | use `map(a, fn(x) => 2 * x)`, `map(range(0, 3), fn(i) => a[i])` |
+| `sum(a)`, `math.ln(x)`, `raise "no"` | use `stats.sum(a)`, `math.log(x)`, `throw "no"` |
+
+Some habits give no error, only another result: `mem n = 7 // 2` stores 7, because `//` starts a comment (use `math.floor(7 / 2)`);
+`2 * a` and `a + b` repeat and join arrays (use `map`, `matrix.scale` or `matrix.add`); and `f(x=3)` stores 3 in your own
+variable `x` and then passes it as the first value.
 
 ## Strings
 
@@ -392,10 +402,25 @@ Like named functions, it captures the variables around it. Use a named `fn name(
 | Types | `str(x)`, `int(x)`, `float(x)`, `type(x)` (`"int"`, `"float"`, `"complex"`, `"string"`, `"bool"`, `"null"`, `"array"`, `"object"`, `"function"`, `"class"`, or the class name for an instance) |
 | Arrays | `len(x)`, `push(arr, item)`, `pop(arr)`, `range(end)` / `range(start, end, step)` (end not included), `sort(arr)`, `reverse(arr or string)`, `join(arr, sep)` |
 | Higher-order (array and function in either order) | `map(arr, f)`, `filter(arr, f)` (items where `f(item)` is truthy), `reduce(arr, f, initial)` (`f(acc, item)`, left to right) |
+| Output | `show_table(names, rows)` or `show_table(names, rows, decimals)`: rows in straight columns |
 | Files | `read_file(path)`, `write_file(path, content)` |
 
 `sort` and `reverse` return a new array and leave the original unchanged. `int("3.7")` gives `3`;
 converting text that isn't a number raises an error you can `catch`.
+
+`show_table` prints results in straight columns, here with 2 decimals:
+
+```branlang
+mem rows = []
+for v from 10 to 30 step 10:
+    push(rows, [v, v / 3.6, v ** 2 / 250])
+show_table(["km/h", "m/s", "braking (m)"], rows, 2)
+# km/h   m/s  braking (m)
+# ----  ----  -----------
+#   10  2.78         0.40
+#   20  5.56         1.60
+#   30  8.33         3.60
+```
 
 ## Plotting
 
@@ -444,6 +469,17 @@ import "math"
 show(math.deg(math.atan(1)), math.linspace(0, 1, 5))  # 45.0 [0.0, 0.25, 0.5, 0.75, 1.0]
 ```
 
+**Values between the lines of a table**, such as a steam table or a data sheet. `math.interpolate_grid` does the same for
+a table with two inputs. An x outside the table is an error, not a guess.
+
+```branlang
+import "math"
+mem temperature = [100, 110, 120, 130]               # C
+mem pressure = [101.42, 143.38, 198.67, 270.28]      # kPa, saturated water
+show(math.interpolate(temperature, pressure, 115))   # 171.025
+show(round(math.interpolate(pressure, temperature, 150), 1))   # 111.2
+```
+
 **Random numbers** are in `math` too. With `math.random_seed` the program gets the same numbers every time; without it,
 new ones. They are good for simulations and games, not for passwords or other secrets.
 
@@ -488,6 +524,25 @@ show(stats.mean(marks), stats.median(marks), stats.std(marks))   # 76.6 75 9.134
 show(stats.fit_line([1, 2, 3, 4], [2.1, 3.9, 6.2, 7.8]))         # {"slope": 1.94, "intercept": 0.15, "r2": 0.995661375661}
 ```
 
+For points on a curve, `stats.fit_polynomial(x, y, 2)` finds the best parabola (3 for a cubic, and so on), and
+`stats.fit_formula` the best constants for a formula of your own, here Newton's law of cooling. Both also give the
+`uncertainty` of each constant (its standard error) and `r2`, which is 1 for a perfect fit. The start values need to be roughly
+right: from values far off, the search can end at constants that fit badly. Then `r2` is far below 1; try other start values.
+
+```branlang
+import "stats"
+import "math"
+mem t = [0, 1, 2, 3, 4, 5, 6]
+mem T = [90.2, 74.1, 61.0, 51.8, 45.2, 39.5, 35.9]
+mem curve = stats.fit_polynomial(t, T, 2)
+show(map(curve.coefficients, fn(c) => round(c, 3)))        # [1.246, -16.332, 89.607]
+show(round(stats.predict(curve, 2.5), 2))                  # 56.57
+
+mem fit = stats.fit_formula(fn(t, room, start, k) => room + (start - room) * math.exp(-k * t), t, T, [20, 90, 0.1])
+show(map(fit.constants, fn(c) => round(c, 3)))             # [24.075, 90.332, 0.289]
+show(map(fit.uncertainty, fn(u) => round(u, 3)))           # [0.889, 0.287, 0.008]
+```
+
 **matrix** - a matrix is an array of rows, a vector is a plain array. Functions never change their inputs.
 
 ```branlang
@@ -510,11 +565,11 @@ show("I =", round(math.mag(I), 3), "A at", round(math.phase_deg(I), 2), "deg")  
 
 | Module | Functions |
 | --- | --- |
-| `math` | `pi`, `e`, `tau`, `inf`, `sqrt`, `cbrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `exp`, `log(x)` (natural) / `log(x, base)`, `log10`, `log2`, `floor`, `ceil`, `deg(rad)`, `rad(deg)`, `hypot(a, b, ...)`, `factorial(n)`, `gcd(a, b, ...)`, `lcm(a, b, ...)`, `linspace(start, stop, n)` (includes both ends), `clamp(x, low, high)`, `random()` (0 to 1) / `random(low, high)`, `random_int(low, high)` (both ends included), `random_normal(mean, spread)`, `random_seed(n)` |
+| `math` | `pi`, `e`, `tau`, `inf`, `sqrt`, `cbrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `exp`, `log(x)` (natural) / `log(x, base)`, `log10`, `log2`, `floor`, `ceil`, `deg(rad)`, `rad(deg)`, `hypot(a, b, ...)`, `factorial(n)`, `gcd(a, b, ...)`, `lcm(a, b, ...)`, `linspace(start, stop, n)` (includes both ends), `clamp(x, low, high)`, `interpolate(xs, ys, x)`, `interpolate_grid(rows, columns, table, row, column)`, `fft(values)`, `inverse_fft(values)`, `random()` (0 to 1) / `random(low, high)`, `random_int(low, high)` (both ends included), `random_normal(mean, spread)`, `random_pick(list)`, `random_shuffle(list)`, `random_seed(n)` |
 | complex (in `math`) | `j`, `complex(re, im)`, `re(z)`, `im(z)`, `mag(z)`, `phase(z)` (radians), `phase_deg(z)`, `polar(mag, angle_deg)`, `conj(z)`, `csqrt(x)` (square root that allows negatives); `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh` also accept complex numbers |
-| `solve` | `quadratic(a, b, c)` (array of real or complex roots), `root(f, a, b)` (root between a and b, where f changes sign) / `root(f, guess)`, `linear(A, b)` (solves A x = b), `diff(f, x)` (derivative), `integrate(f, a, b)`, `ode(f, y0, t0, t1, steps)` or `ode(f, y0, [t0, t1], steps)` (steps optional, default 100; dy/dt = f(t, y); returns `{"t": [...], "y": [...]}`; y0 may be an array for a system of equations) |
-| `stats` | `sum`, `mean`, `median`, `mode` (smallest value on a tie), `variance(data)` / `variance(data, true)`, `std(data)` / `std(data, true)`, `min`, `max`, `range`, `percentile(data, p)` (p from 0 to 100), `correlation(x, y)`, `fit_line(x, y)` (least squares: `{"slope", "intercept", "r2"}`) |
-| `matrix` | `identity(n)`, `zeros(rows, cols)`, `add(a, b)`, `sub(a, b)`, `scale(m, k)`, `mul(a, b)` (matrix x matrix, matrix x vector, vector x matrix), `transpose(m)`, `det(m)`, `inverse(m)`, `dot(u, v)`, `cross(u, v)` (3-vectors), `norm(v)` (length), `shape(m)` |
+| `solve` | `quadratic(a, b, c)` (array of real or complex roots), `root(f, a, b)` (root between a and b, where f changes sign) / `root(f, guess)`, `linear(A, b)` (solves A x = b), `diff(f, x)` (derivative), `integrate(f, a, b)`, `ode(f, y0, t0, t1, steps)` or `ode(f, y0, [t0, t1], steps)` (steps optional, default 100; dy/dt = f(t, y); returns `{"t": [...], "y": [...]}`; y0 may be an array for a system of equations; a step that is too large for a fast f is split inside) |
+| `stats` | `sum`, `mean`, `median`, `mode` (smallest value on a tie), `variance(data)` / `variance(data, true)`, `std(data)` / `std(data, true)`, `min`, `max`, `range`, `percentile(data, p)` (p from 0 to 100), `correlation(x, y)`, `fit_line(x, y)` (least squares: `{"slope", "intercept", "r2"}`), `fit_polynomial(x, y, degree)`, `fit_formula(f, x, y, start)`, `predict(fit, x)`, `spectrum(readings, rate)` (`{"frequencies", "strengths"}`) |
+| `matrix` | `identity(n)`, `zeros(rows, cols)`, `add(a, b)`, `sub(a, b)`, `scale(m, k)`, `mul(a, b)` (matrix x matrix, matrix x vector, vector x matrix), `transpose(m)`, `det(m)`, `inverse(m)`, `dot(u, v)`, `cross(u, v)` (3-vectors), `norm(v)` (length), `shape(m)`, `eigenvalues(m)`, `eigenvectors(m)` (one vector for each value, in the same order) |
 
 *   **Rounding:** results of approximate methods (`root`, `diff`, `integrate`, `ode`, `linear`, `inverse`, stats,
     `sin`/`cos`/`tan`, `deg`, `polar`, ...) are rounded to 12 significant digits (`diff` to 10), which hides

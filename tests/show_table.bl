@@ -1,0 +1,43 @@
+// show_table: results in straight columns. Numbers go to the right, text to the left.
+import "math"
+fn attempt(f):
+    try:
+        show("no error:", f())
+    catch e:
+        show(e)
+mem rows = [["Kitchen", 320, 21.5], ["Hall", 90, 18], ["Office upstairs", 1210, 20.25]]
+show_table(["Room", "Power (W)", "T (C)"], rows)
+show("")
+show_table(["Room", "Power (W)", "T (C)"], rows, 1)
+show("")
+show_table(["x", "1/x"], map([1, 3, 7, -2000000], fn(x) => [x, 1 / x]), 4)
+show("")
+show("empty cells, words among numbers, other values:")
+show_table(["a", "b", "c", "d"], [[1, "none", true, [1, 2.5]], [null, 2.5, null, 3 + 2 * math.j], [300, -0.0001, false, math.inf]], 2)
+show("")
+show("no rows:")
+show_table(["a", "long name"], [])
+show_table([1, 2], [[1e20, 0.5], [2.0, "two
+lines"]], 0)
+fn my_table():
+    show_table(["ends with spaces  "], [["x"]])
+show(my_table())
+show(rows[1])
+
+show("--- errors ---")
+attempt(fn() => show_table(rows))
+attempt(fn() => show_table("x", rows))
+attempt(fn() => show_table([], rows))
+attempt(fn() => show_table(["x"], 5))
+attempt(fn() => show_table(["x"], [1, 2]))
+attempt(fn() => show_table(["x", "y"], [[1, 2], [3]]))
+attempt(fn() => show_table(["x"], [[1]], 1.5))
+attempt(fn() => show_table(["x"], [[1]], -1))
+
+show("--- a program may use the name itself ---")
+fn show_table(a):
+    return a + 1
+show(show_table(1))
+
+show("--- rounding to zero ---")
+show(round(-0.0004, 2), round(-0.0, 1), round(-0.4), round(-0.06, 1), round(-5 * 0.0, 3))

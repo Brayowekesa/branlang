@@ -1,0 +1,47 @@
+--- text with values in it ---
+Expected ')', but found text in double quotes. A text needs no 'f' in front of it: "x = {x}" already fills in the value of x.
+Expected the end of the line, but found the text "plain". A text needs no 'f' in front of it: "x = {x}" already fills in the value of x.
+In {x:.2f} at line 2:11: Expected the closing '}', but found ':'. BranLang has no format codes like ':.2f'. To round a number, use round, like: {round(x, 2)}
+In {x * 100:8.1f} at line 2:11: Expected the closing '}', but found ':'. BranLang has no format codes like ':.2f'. To round a number, use round, like: {round(x, 2)}
+Expected ')', but found ','. To put values into a text, write them in { }, like: "x = {round(x, 2)} m"
+Expected ')', but found ','. An array is written with square brackets, like: [1, 2, 3]
+--- functions ---
+Expected ')', but found '='. An input can't have a value of its own here: leave out the '=' and give the value in every call.
+Expected ':', but found '='. A function that fits on one line is written like: mem area = fn(x) => x * 2
+Expected the end of the line, but found the name 'x'. A function without a name starts with 'fn', like: fn(x) => x * 2
+'raise' is not a BranLang keyword. To stop with an error, use 'throw', like: throw "The load is too big"
+--- several variables on one line ---
+Expected the end of the line, but found ','. Make one variable on each line, like: mem B = 1
+Expected the end of the line, but found ','. Make one variable on each line, like: const B = 1
+Expected '=', but found ','. Make one variable on each line, like: mem F = 1. To take values out of an array, pick them by number, like: mem F = result[0]
+Expected a name, but found '['. Make one variable on each line. To take values out of an array, pick them by number, like: mem a = result[0]
+Expected the end of the line, but found ','. Change one variable on each line, like: F = 1. To take values out of an array, pick them by number, like: F = result[0]
+--- loops ---
+A 'for ... in' loop goes over an array or an object. To count, use: for i from 1 to 10:
+A 'for ... in' loop goes over an array or an object. To count, use: for i from 1 to 10:
+A 'for ... in' loop goes over an array or an object. To count, use: for i from 1 to 10:
+A 'for ... in' loop goes over an array or an object. To count, use: for i from 1 to 10:
+Expected 'in' or 'from' after the loop variable, but found ','. A loop has one variable. For the names in an object: for name in things: and then things[name]. For the positions in an array: for i in range(len(items)): and then items[i].
+--- arrays ---
+Expected ',' or ']', but found 'for'. To make an array from another one, use map, like: map(a, fn(x) => x * 2)
+Expected ']', but found ':'. To take a part of an array, use map, like: map(range(0, 3), fn(i) => a[i])
+Expected a value, but found ':'. To take a part of an array, use map, like: map(range(0, 3), fn(i) => a[i])
+[1, 2, 3]
+--- a calculation over two lines ---
+Expected a value, but found the end of the line. A calculation can't go on to the next line. Make it shorter by storing a part of it in a variable first.
+Expected a value, but found the end of the line. A calculation can't go on to the next line. Make it shorter by storing a part of it in a variable first.
+--- names ---
+Undefined variable 'sum'. It is in the stats module: write import "stats" first, then stats.sum
+Undefined variable 'mean'. It is in the stats module: write import "stats" first, then stats.mean
+Undefined variable 'Re'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
+Undefined variable 'T_hot'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
+Undefined variable 'Hello'. If it is text, put it in double quotes: "Hello". A class or function must be defined first.
+String has no method named 'ljust'. To line up columns, use: show_table(["x", "y"], rows)
+String has no method named 'strip'. Did you mean 'trim'?
+String has no method named 'format'. To put values into a text, write them in { }, like: "x = {round(x, 2)} m"
+Module 'math' has no member 'ln'. The natural logarithm is math.log(x).
+Module 'math' has no member 'abs'. It needs no module: write abs(...) without 'math.'.
+Can't use '-' between function and function. Make a new function that calls both, like: fn(x) => f(x) - g(x)
+Can't use '+' between function and int.
+Undefined variable 'sum'. It is in the stats module: stats.sum
+3

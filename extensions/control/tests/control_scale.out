@@ -10,3 +10,6 @@
 2.197 3.91
 null
 control.zeros(): the system has order 60; this module handles at most 50.
+0.632120558461 0.99995460007
+true
+[1.157333068, 4.019728822, 90.0, 175.9802712, 178.8426669]

@@ -386,7 +386,7 @@
     "builtin-functions": {
       "patterns": [
         {
-          "match": "\\b(?:write_file|read_file|vibecheck|reverse|filter|reduce|float|range|round|join|push|sort|sqrt|type|vibe|abs|int|len|map|max|min|pop|pow|str)\\b",
+          "match": "\\b(?:show_table|write_file|read_file|vibecheck|reverse|filter|reduce|float|range|round|join|push|sort|sqrt|type|vibe|abs|int|len|map|max|min|pop|pow|str)\\b",
           "name": "support.function.builtin.branlang"
         }
       ]

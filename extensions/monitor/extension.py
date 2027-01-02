@@ -30,6 +30,7 @@ import time
 from collections import deque
 
 from branlang import stdlib
+from branlang.natives import a_type
 from branlang.stdlib import plot as plot_module
 
 CHART_TAG = "monitor.chart"
@@ -66,7 +67,7 @@ def type_name(v):
         return "an array"
     if isinstance(v, dict):
         return "an object"
-    return "a function" if callable(v) else "a value"
+    return a_type(v)   # "a function", "a class" or "an instance", the same on both engines
 
 
 def number_text(v):

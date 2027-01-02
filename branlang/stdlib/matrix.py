@@ -12,10 +12,12 @@ import math
 from fractions import Fraction
 
 from . import _check as check
+from . import _eigen
 from ._complex import clean
-from .solve import as_written, gauss_solve
+from .solve import as_written, gauss_solve, solve_as_written
 
 
+MAX_EIGEN = 100            # rows of a matrix for its eigenvalues
 MAX_ENTRIES = 100_000_000  # of matrix.identity and matrix.zeros
 
 
@@ -124,6 +126,16 @@ def build(ctx):
             return [clean(x * k) for x in m]
         return tidy([[x * k for x in row] for row in m])
 
+    def total(products):
+        """Their sum without rounding on the way, so 1e16 + 1 - 1e16 is 1 (and the same on every Python version)."""
+        products = list(products)
+        if any(isinstance(p, float) for p in products) and all(check.is_real(p) for p in products):
+            try:
+                return math.fsum(products)
+            except (OverflowError, ValueError):  # a sum that is too large, or inf - inf
+                pass
+        return sum(products)
+
     def _mul(args):
         full = "matrix.mul"
         check.count(E, full, args, 2, "two arguments: matrix.mul(A, B) or matrix.mul(A, vector)")
@@ -140,16 +152,16 @@ def build(ctx):
                 raise E(f"{full}(): cannot multiply a {shape_text(a)} matrix by a {shape_text(b)} matrix: "
                         f"the first one's columns ({len(a[0])}) must equal the second one's rows ({len(b)}).")
             cols = list(zip(*b))
-            return tidy([[sum(x * y for x, y in zip(row, col)) for col in cols] for row in a])
+            return tidy([[total(x * y for x, y in zip(row, col)) for col in cols] for row in a])
         if kind_a == "matrix":  # matrix times column vector
             if len(a[0]) != len(b):
                 raise E(f"{full}(): cannot multiply a {shape_text(a)} matrix by a vector of length {len(b)}: "
                         f"the vector needs {len(a[0])} values (one per column).")
-            return [clean(sum(x * y for x, y in zip(row, b))) for row in a]
+            return [clean(total(x * y for x, y in zip(row, b))) for row in a]
         if len(a) != len(b):  # row vector times matrix
             raise E(f"{full}(): cannot multiply a vector of length {len(a)} by a {shape_text(b)} matrix: "
                     f"the vector needs {len(b)} values (one per row).")
-        return [clean(sum(x * y for x, y in zip(a, col))) for col in zip(*b)]
+        return [clean(total(x * y for x, y in zip(a, col))) for col in zip(*b)]
 
     def _transpose(args):
         full = "matrix.transpose"
@@ -164,7 +176,10 @@ def build(ctx):
         n = len(m)
         if all(isinstance(v, int) for row in m for v in row):
             return bareiss_det(m)
-        given, sign, result = m[:], 1, 1
+        if n <= 12 and all(check.is_real(v) and math.isfinite(v) for row in m for v in row):
+            # Exact too, with the numbers as they are written (0.1 is 1/10), so a singular matrix gives 0, not 6.7e-16.
+            return exact_det([[as_written(v) for v in row] for row in m])
+        sign, result = 1, 1
         for col in range(n):
             pivot = max(range(col, n), key=lambda r: abs(m[r][col]))
             if m[pivot][col] == 0:
@@ -176,9 +191,6 @@ def build(ctx):
             for r in range(col + 1, n):
                 factor = m[r][col] / m[col][col]
                 m[r] = [a - factor * p for a, p in zip(m[r], m[col])]
-        if n <= 12 and all(check.is_real(v) and math.isfinite(v) for row in given for v in row):
-            # Exact too, with the numbers as they are written (0.1 is 1/10), so a singular matrix gives 0, not 6.7e-16.
-            return exact_det([[as_written(v) for v in row] for row in given])
         return clean(sign * result)
 
     def exact_det(m):
@@ -222,7 +234,31 @@ def build(ctx):
             inverse = gauss_solve(E, full, m, identity)
             return [[float(v) for v in row] for row in inverse]
         identity = [[float(r == c) for c in range(n)] for r in range(n)]
-        return tidy(gauss_solve(E, full, m, identity))
+        return tidy(solve_as_written(E, full, m, identity) or gauss_solve(E, full, m, identity))
+
+    def eigen(name, args):
+        full = f"matrix.{name}"
+        check.count(E, full, args, 1, "one square matrix")
+        m = as_square(full, args[0])
+        if len(m) > MAX_EIGEN:
+            raise E(f"{full}(): the matrix is too large; it can have at most {MAX_EIGEN} rows, but it has {len(m)}.")
+        try:
+            m = [[v if isinstance(v, complex) else float(v) for v in row] for row in m]
+            finite = all(math.isfinite(abs(v)) for row in m for v in row)
+        except OverflowError:
+            finite = False
+        if not finite:
+            raise E(f"{full}(): every entry must be an ordinary number, not infinity, nan or one larger than 1.8e308.")
+        pairs = _eigen.eigen(m)
+        if pairs is None:
+            raise E(f"{full}(): could not find the eigenvalues of this matrix.")
+        return pairs
+
+    def _eigenvalues(args):
+        return [value for value, _ in eigen("eigenvalues", args)]
+
+    def _eigenvectors(args):
+        return [vector for _, vector in eigen("eigenvectors", args)]
 
     def two_vectors(full, args, usage):
         check.count(E, full, args, 2, usage)
@@ -235,7 +271,7 @@ def build(ctx):
         a, b = two_vectors(full, args, "two vectors of the same length")
         if len(a) != len(b):
             raise E(f"{full}(): the vectors have different lengths ({len(a)} and {len(b)}).")
-        return clean(sum(x * y for x, y in zip(a, b)))
+        return clean(total(x * y for x, y in zip(a, b)))
 
     def _cross(args):
         full = "matrix.cross"
@@ -266,5 +302,6 @@ def build(ctx):
         "sub": elementwise("sub", lambda x, y: x - y),
         "scale": _scale, "mul": _mul, "transpose": _transpose,
         "det": _det, "inverse": _inverse,
+        "eigenvalues": _eigenvalues, "eigenvectors": _eigenvectors,
         "dot": _dot, "cross": _cross, "norm": _norm, "shape": _shape,
     }

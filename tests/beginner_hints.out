@@ -52,7 +52,7 @@ Array index out of bounds: 3. The array has 3 items: numbers 0 to 2.
 Array index out of bounds: -1. The array has 3 items: numbers 0 to 2. The last one is array[len(array) - 1].
 Array index out of bounds: 0. The array is empty.
 Array index out of bounds: 1. The array has 1 item: number 0.
-Array index must be an integer, not a float. To turn it into one, use int(...).
+Array index must be a whole number, not 1.5. To round it, use round(...).
 Array index must be an integer, not null.
 Array index must be an integer, not the text "push". To add an item, use: push(array, item)
 Array index must be an integer, not the text "length". For the number of items, use: len(array)

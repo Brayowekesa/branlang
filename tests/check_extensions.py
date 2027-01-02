@@ -178,6 +178,10 @@ def main():
         ("invalid JSON", "badjson", '{"name": "badjson",\n  "version": }',
          "extension.json of the 'badjson' extension is not valid JSON (line 2, column 14)."),
         ("not an object", "notobject", "[1, 2]", "extension.json of the 'notobject' extension must be a JSON object {...}."),
+        ("a number with too many digits", "bignumber", '{"name": ' + "9" * 5000 + "}", J.format("bignumber")[:-2]
+         + " can't be used: a number in it has too many digits, or its lists and objects are nested too deeply."),
+        ("nested too deeply", "deep", "[" * 200_000, J.format("deep")[:-2]
+         + " can't be used: a number in it has too many digits, or its lists and objects are nested too deeply."),
         ("missing name", "noname", m(name=None),
          J.format("noname") + '"name" is missing. Add the extension\'s name, like: "name": "my_sensor"'),
         ("invalid name", "Bad-Name", m(name="Bad-Name"),
@@ -580,6 +584,8 @@ def main():
                                        encoding="utf-8")
     same_on_both("a .bl library from BRANLANG_HOME/libs",
                  'import "check_lib.bl"\nshow(LIB_NAME, lib_double(4))', "from libs 8\n")
+    same_on_both("a library name too long for a file",
+                 f'try:\n    import "{"a" * 300}.bl"\ncatch e:\n    show(e.contains("Module not found"))', "true\n")
     (TMP / "check_lib.bl").write_text('mem LIB_NAME = "local file"\nfn lib_double(x):\n    return x\n',
                                       encoding="utf-8")
     same_on_both("a local file wins over the library", 'import "check_lib.bl"\nshow(LIB_NAME)', "local file\n")
@@ -643,6 +649,28 @@ def main():
     check("branpkg --help", code == 0 and "install" in out and "remove" in out, out)
     code, out = pkg("frobnicate")
     check("branpkg unknown command", code == 1 and "Unknown command 'frobnicate'" in out, out)
+
+    # A terminal that can't show a character, and a reader that stops early: no Python traceback.
+    def real_pkg(*args, **options):
+        env = dict(os.environ, PYTHONIOENCODING="ascii", BRANLANG_HOME=str(HOME))
+        return subprocess.run([sys.executable, str(ROOT / "branpkg.py"), *args], stderr=subprocess.PIPE, env=env, **options)
+    make_extension(extensions.user_extensions_dir() / "accented",
+                   {"name": "accented", "version": "1.0", "description": "Caf\u00e9 \u2713"}, SIMPLE_CODE)
+    for command in (["list"], ["info", "accented"]):
+        ended = real_pkg(*command, stdout=subprocess.PIPE)
+        check(f"branpkg {command[0]}: output that is not UTF-8",
+              ended.returncode == 0 and b"Caf\\xe9 \\u2713" in ended.stdout and ended.stderr == b"", repr(ended))
+    if os.name == "posix":
+        reader, writer = os.pipe()
+        os.close(reader)  # nobody reads the output
+        ended = real_pkg("list", stdout=writer)
+        os.close(writer)
+        check("branpkg list: a closed pipe", ended.returncode == 1 and ended.stderr == b"", repr(ended))
+    if os.path.exists("/dev/full"):
+        with open("/dev/full", "w") as full: ended = real_pkg("list", stdout=full)
+        check("branpkg list: a full disk", ended.returncode == 1 and ended.stderr
+              == b"Error: The output can't be written. Is the disk full?\n", repr(ended))
+    shutil.rmtree(HOME)
 
     code, out = pkg("new", "thermo", "--dir", str(TMP / "work"))
     new_dir = TMP / "work" / "thermo"

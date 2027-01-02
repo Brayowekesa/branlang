@@ -67,3 +67,6 @@ attempt("resample an array", fn() => daq.resample([1, 2, 3], 2))
 attempt("resample one sample", fn() => daq.resample(daq.record(fn(t) => t, {"samples": 1}), 2))
 attempt("level not a number", fn() => daq.crossings(rec, "high"))
 attempt("wrong count", fn() => daq.smooth(rec))
+mem odd = daq.record(fn(t) => t, {"samples": 3})
+odd.names = [["value"]]
+attempt("channel names that are arrays", fn() => daq.average(odd))

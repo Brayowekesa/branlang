@@ -264,6 +264,7 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   - **Recursion**: both engines report "Maximum recursion depth exceeded." as a catchable error with a line number
     at the same depth: `common.MAX_FRAMES` calls, counting the main program (the VM's frame limit; the AST
     interpreter counts its calls the same way, shared with the interpreters of imported files).
+    Files that import each other without end get the same error after `MAX_FRAMES` nested imports.
     `common.allow_deep_recursion()` raises Python's own recursion limit (less on Python 3.11, where that limit
     also guards C code that could overflow a thread's stack) so it doesn't stop ordinary code first; a
     `RecursionError` that still happens (code nested many blocks deep on the AST interpreter, an array nested

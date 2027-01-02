@@ -359,6 +359,19 @@ show("Thanks, {name}. That is {length * 100} cm.")
 Thanks, Ada. That is 250.0 cm.
 ```
 
+`\t` inside a text is a tab. It lines up the columns of a small table, as long as the values are short:
+
+```branlang
+show("load\tforce")
+show("{5}\t{round(5 * 9.81, 1)}")
+show("{120}\t{round(120 * 9.81, 1)}")
+```
+```output
+load	force
+5	49.1
+120	1177.2
+```
+
 ### Common mistakes
 
 **Mixing up numbers and text.** `"5"` with quotes is text, not a number. Multiplying it repeats it:
@@ -752,6 +765,10 @@ show(rectangle(3, 2))
 null
 ```
 
+**Writing the names of the inputs in a call.** The inputs go by their order, not by their names. `height=5` inside a
+call stores 5 in a variable called `height`, or is an error if there is none. Write only the values, in the right order:
+`rectangle(3, 5)`.
+
 **Calling a function above the place where it is written.** Put your functions at the top of the program.
 
 ### Exercises
@@ -835,6 +852,36 @@ P1
 {"name": "P1", "power": 800, "running": true, "room": "cellar"}
 ```
 
+A `for` loop goes through the names in an object. `forces[name]`, with square brackets, gives the value that belongs to
+the name:
+
+```branlang
+mem forces = {"F1": 120, "F2": 80}
+for name in forces:
+    show("{name}: {forces[name]} N")
+```
+```output
+F1: 120 N
+F2: 80 N
+```
+
+**A table of results.** Collect the rows in an array, and `show_table` prints them in straight columns, here with 1 decimal:
+
+```branlang
+mem rows = []
+for t from 0 to 3:
+    push(rows, [t, 15 * t - 4.905 * t ** 2, 15 - 9.81 * t])
+show_table(["time (s)", "height (m)", "speed (m/s)"], rows, 1)
+```
+```output
+time (s)  height (m)  speed (m/s)
+--------  ----------  -----------
+       0         0.0         15.0
+       1        10.1          5.2
+       2        10.4         -4.6
+       3         0.9        -14.4
+```
+
 You can put objects in an array. That gives you a small table:
 
 ```branlang
@@ -860,6 +907,22 @@ show(sizes[3])
 ```
 ```output
 BranLang Error (line 2): Array index out of bounds: 3. The array has 3 items: numbers 0 to 2.
+```
+
+**Calculating with a whole array.** `2 * a` repeats the array, and `a + b` puts one array behind the other. You get no
+error. To multiply every value, use `map`. To add two arrays value by value, use the `matrix` module:
+
+```branlang
+import "matrix"
+mem force = [3, 0, 4]
+show("Wrong: {2 * force}")
+show("Right: {map(force, fn(f) => 2 * f)}")
+show("Sum:   {matrix.add(force, [1, 1, 1])}")
+```
+```output
+Wrong: [3, 0, 4, 3, 0, 4]
+Right: [6, 0, 8]
+Sum:   [4, 1, 5]
 ```
 
 **Misspelling a name in an object.** This gives `null` instead of an error, so check the spelling when you see
@@ -1008,6 +1071,8 @@ show(math.log10(1000), math.round_up(2.1))
 3.0 3
 ```
 
+`math.interpolate(xs, ys, x)` reads a value between two lines of a table, such as a steam table.
+
 It also has **random numbers**: `math.random_int(1, 6)` rolls a die, `math.random()` gives a number from 0 to 1, and
 `math.random(18, 25)` one from 18 to 25:
 
@@ -1058,6 +1123,9 @@ show("At 25 N: {round(line.slope * 25 + line.intercept, 1)} mm")
 stretch = 0.494 * force + 0.09
 At 25 N: 12.4 mm
 ```
+
+If your points lie on a curve, `stats.fit_polynomial(x, y, 2)` finds the best parabola, and `stats.fit_formula` fits a
+formula of your own. The [README](../README.md#math-and-engineering) has an example of both.
 
 **`solve`** solves equations. `solve.zero` finds where a function is 0. For example, a ball is thrown up at 15 m/s.
 Its height after t seconds is `15 * t - 4.905 * t ** 2`. When does it land?

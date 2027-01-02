@@ -78,9 +78,28 @@ scientific libraries, and the installed package was used like a new user would. 
   engines.
 - Error texts: "Expected 1 argument" (not "1 arguments"), and a huge number is shortened (`1e400`, not all its digits).
 
+**Whole numbers from a division work as an array index**: `a[4 / 2]` is `a[2]`. It was an error, because `/` always gives a
+decimal. `a[1.5]` is still one, and says to use `round(...)`.
+
+**Curve fitting** in `stats`: `stats.fit_polynomial(x, y, degree)`, and `stats.fit_formula(f, x, y, start)` for the constants
+of a formula of your own. Both give the uncertainty of each constant and `r2`. `stats.predict(fit, x)` gives a fitted line
+or polynomial at any x.
+
+**Eigenvalues and eigenvectors**: `matrix.eigenvalues(A)` and `matrix.eigenvectors(A)`, also complex ones.
+
+**Frequencies in a signal:** `stats.spectrum(readings, rate)`, a fast Fourier transform for any number of readings, and
+`math.fft` and `math.inverse_fft` for the transform itself.
+
+**Tables of results:** `show_table(["x", "y"], rows)` prints straight columns, and `show_table(names, rows, 2)` gives
+decimals 2 places. `round(-0.0004, 2)` is `0.0` now, not `-0.0`.
+
+**Interpolation** in a table of values: `math.interpolate(xs, ys, x)`, and `math.interpolate_grid(...)` for a table with two
+inputs.
+
 **Random numbers**, in the `math` module: `math.random()` (from 0 to 1) and `math.random(low, high)`,
 `math.random_int(1, 6)` (whole numbers, both ends included), `math.random_normal(mean, spread)` for noise and tolerances,
-and `math.random_seed(n)` to get the same numbers every time, on every computer. `import "random"` says where they are.
+`math.random_pick(list)`, `math.random_shuffle(list)`, and `math.random_seed(n)` to get the same numbers every time, on
+every computer. `import "random"` says where they are.
 
 **More units** for `eng.convert`: area, volume, density, flow, force, torque, rotation (`rpm`), frequency, voltage,
 current and resistance, and more pressure, energy and power units (`MPa`, `GPa`, `MJ`, `MW`, `BTU`, ...). `"m²"`, `"kΩ"`,
@@ -99,8 +118,27 @@ Their answers were checked against scientific libraries. Writing them showed two
 - The legend of a chart no longer hides a line that is drawn from a few points. When there is something in every corner,
   it goes to the middle of a side.
 
+**A second round of hard tests**, before the release: thousands of problems compared with scientific libraries, damaged
+programs, attacks on the web playground, and 60 programs written as a first-year student would. Fixed:
+
+- **`solve.ode` gave wrong answers without a warning** when something changes fast within one step: `y' = -1000 y` ended at
+  2e245 instead of 0. Such a step is now split inside, and when that is not enough there is an error.
+- **Very large, very small and nearly equal numbers** in `stats`, `matrix`, `solve`, `math` and `eng`: for example
+  `stats.std` of numbers near 1e-200 was 0, and `solve.linear` called a matrix with 1 and 1.0000000000001 singular.
+  `solve.root` no longer takes a jump for a root, and `solve.diff` is more exact for large x.
+- **`control`**: right digits for very fast and very slow poles together, no jump of 360 degrees in the phase of a Bode plot,
+  and a very slow system counts as stable.
+- **Python errors that could still be seen**: `"%(x)s" % object`, a name too long for a file, a `__str__` that changes the
+  object being shown, a full disk, a closed pipe, a terminal without UTF-8 and a damaged `extension.json`.
+- **Differences between the engines**: an error in the question of `ask()`, a file imported inside a function that another
+  file's `map` calls, files that import themselves, and the texts of `monitor` errors.
+- Errors for code nested too deeply give the line. The web IDE answers a request that is not a JSON object with a clear 400.
+- [DEPLOY.md](DEPLOY.md): a public playground needs a proxy in front that reads the request headers first.
+
 Error messages that students met on the way say more:
 
+- Habits from Python and MATLAB: `f"..."`, `{x:.2f}`, `fn f(x, g=9.81)`, `mem a = 1, b = 2`, `for i in 1:5`,
+  `for name, value in ...`, `[2 * x for x in a]`, `a[0:3]`, `sum(a)`, `math.ln(x)` and `raise`.
 - `class B extends A:` and `class B < A:` say to write `class B(A):`.
 - "Undefined variable" says where the name should have been made.
 - An error in a built-in module names the function you typed: `solve.zero()`, not its other name `solve.root()`.

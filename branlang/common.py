@@ -53,7 +53,8 @@ def _nested_text(value, seen):
         # Lists, not generators, for the same reason as bran_text above.
         if isinstance(value, list):
             return "[" + ", ".join([_nested_text(item, seen) for item in value]) + "]"
-        return "{" + ", ".join([f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in value.items()]) + "}"
+        # list(...): a __str__ method may add names to the object while it is being written.
+        return "{" + ", ".join([f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in list(value.items())]) + "}"
     return to_text(value)
 
 
@@ -81,7 +82,10 @@ FOREIGN_KEYWORD_HINTS = {
     "def": "Functions start with 'fn', like: fn area(r):",
     "function": "Functions start with 'fn', like: fn area(r):",
     "func": "Functions start with 'fn', like: fn area(r):",
+    "raise": "To stop with an error, use 'throw', like: throw \"The load is too big\"",
 }
+# Functions that are easy to expect without a module: they are in stats.
+_STATS_WORDS = {"sum", "mean", "average", "median", "std", "variance", "percentile"}
 _LOGIC_HINT = "To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:"
 LOGIC_WORD_HINTS = {"and": _LOGIC_HINT, "or": _LOGIC_HINT,
                     "is": "To compare two values, use '==', like: when x == 5:",
@@ -118,15 +122,16 @@ def undefined_variable_message(name, known=()):
     words = sorted({word for word in known if not word.startswith("_")} | {"show", "ask", "true", "false", "null"})
     for word in words:
         if word.lower() == name.lower(): return message + f" Did you mean '{word}'? Capital letters matter."
-    if name in stdlib.math_names() and (len(name) > 1 or name == "e"):
-        module = known["math"] if "math" in known else None
+    home = "math" if name in stdlib.math_names() and (len(name) > 1 or name == "e") else "stats" if name in _STATS_WORDS else None
+    if home:
+        module = known[home] if home in known else None
         if isinstance(module[0] if isinstance(module, tuple) else module, stdlib.Module):  # the AST engine keeps (value, is constant)
-            return message + f" It is in the math module: math.{name}"
-        return message + f" It is in the math module: write import \"math\" first, then math.{name}"
+            return message + f" It is in the {home} module: {home}.{name}"
+        return message + f" It is in the {home} module: write import \"{home}\" first, then {home}.{name}"
     if len(name) > 2:
         close = difflib.get_close_matches(name, words, n=1, cutoff=0.75)
         if close: return message + f" Did you mean '{close[0]}'?"
-    if name[0].isupper():
+    if name[0].isupper() and len(name) > 2 and name.isalpha():  # Re, R1 and T_hot are variables, not text
         return message + f" If it is text, put it in double quotes: \"{name}\". A class or function must be defined first."
     return message + " Create it with mem (or fn) before this line. A name made inside a block ends with that block."
 
@@ -184,6 +189,8 @@ NOT_WHOLE_MESSAGE = "Infinity and NaN (not a number) can't be turned into a whol
 INFINITIES_MESSAGE = "Infinity and -infinity can't be added up: the sum has no value."
 TOO_MANY_DIGITS_MESSAGE = "This whole number has too many digits to be turned into text or back (the most is 4300)."
 NOT_UTF8_MESSAGE = "This text can't be read, because it is not UTF-8 text."
+FILE_NAME_MESSAGE = "This is not a valid file name: it contains a null character."
+UNHASHABLE_MESSAGE = "An array or an object can't be used here, where a name or a number is needed."
 ENCODING_MESSAGE = "This text has a character that can't be written here: the output doesn't use UTF-8."
 
 # What Python says when an operator doesn't fit its values, e.g. "a" - 1, [1] + 1, "a" < 1, -"a".
@@ -223,6 +230,8 @@ def _operand_message(text):
         return message + " For matrices and vectors, use the matrix module: matrix.sub(a, b)."
     others = [kind for kind in kinds if kind not in ("int", "float", "bool", "complex")]
     if others == ["string"]: message += " To turn text into a number, use int(...) or float(...)."
+    elif others == ["function", "function"] and match.re is not _COMPARE_ERROR:
+        message += f" Make a new function that calls both, like: fn(x) => f(x) {op} g(x)"
     elif "null" in others: message += " null means there is no value."
     elif others == ["array"] and match.re is not _COMPARE_ERROR:
         message += " To change every item of an array, use map, like: map(a, fn(x) => x + 1)"
@@ -243,11 +252,13 @@ def from_python_error(error):
         if message.startswith("cannot convert float"): return NOT_WHOLE_MESSAGE
         if message.endswith("in fsum") and "inf" in message: return INFINITIES_MESSAGE
         if message.startswith("Exceeds the limit"): return TOO_MANY_DIGITS_MESSAGE
+        if message.startswith("embedded null"): return FILE_NAME_MESSAGE  # a file function of an extension
         if isinstance(error, UnicodeDecodeError): return NOT_UTF8_MESSAGE
         if isinstance(error, UnicodeError): return ENCODING_MESSAGE
         if "too large to convert to C" in message or "cannot fit" in message: return SIZE_TOO_LARGE_MESSAGE
         if isinstance(error, OverflowError): return TOO_LARGE_MESSAGE
     if isinstance(error, TypeError):
+        if "unhashable type" in message: return UNHASHABLE_MESSAGE  # Python 3.14 words it differently
         operand_message = _operand_message(message)
         if operand_message is not None: return operand_message
     for python_name, bran_name in _PYTHON_TYPE_NAMES.items():

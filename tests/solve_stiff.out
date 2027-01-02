@@ -1,0 +1,9 @@
+true
+0.54114 exact 0.54114
+0.8623 exact 0.8623
+0.96646 3.07e-05 0.03351
+1
+true
+23.4850948581
+solve.ode(): the numbers got too large after t = 0: the solution blew up there, or it changes too fast for steps of 0.01. Try a shorter time span or more steps.
+solve.ode(): the numbers got too large after t = 1: the solution blew up there, or it changes too fast for steps of 0.02. Try a shorter time span or more steps.

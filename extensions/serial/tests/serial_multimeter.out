@@ -20,3 +20,4 @@ The device at sim:multimeter did not answer within 1 second.
 true
 false
 The device at sim:multimeter is closed. Open it again with serial.connect(...).
+The device at sim:multimeter did not answer within 1 second.

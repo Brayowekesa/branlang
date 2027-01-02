@@ -173,6 +173,7 @@ def build(ctx):
             kind = "port"
             port = open_real(target, options)
         next_id[0] += 1
+        port.timeout = options["timeout"]  # what the port uses, whatever a program later writes in device.timeout
         devices[next_id[0]] = port
         return {"id": next_id[0], "kind": kind, "target": target, "simulated": kind != "port",
                 "baud": options["baud"], "timeout": options["timeout"], "open": True}
@@ -204,7 +205,7 @@ def build(ctx):
         except Exception:
             raise lost(device) from None
         if line is None:
-            raise ctx.Error(f"The device at {device['target']} did not answer within {seconds(device['timeout'])}.")
+            raise ctx.Error(f"The device at {device['target']} did not answer within {seconds(port.timeout)}.")
         return line
 
     def write(args):
