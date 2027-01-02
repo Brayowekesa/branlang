@@ -1,4 +1,4 @@
-from flask import Flask, Response, render_template, request, jsonify
+from flask import Flask, Response, abort, render_template, request, jsonify
 import errno, io, contextlib, ipaddress, json, os, re, socket, sys, threading, time
 from urllib.parse import urlsplit
 import requests
@@ -405,6 +405,19 @@ def index():
     return render_template('index.html', editor_words=editor_words(), ai_completion=ai_completion)
 
 
+def request_data():
+    """The JSON object a request sent. Anything else (an array, a number, endless nesting) gets a 400 reply."""
+    try:
+        data = request.get_json() or {}
+    except RecursionError:
+        data = None
+    if not isinstance(data, dict):
+        reply = jsonify({**BUSY_JSON, "error": "BranLang Error: The request must be a JSON object."})
+        reply.status_code = 400
+        abort(reply)
+    return data
+
+
 @app.route('/run', methods=['POST'])
 def run_code():
     # The rate limit comes before the body is read, so a refused visitor costs no upload time.
@@ -412,7 +425,7 @@ def run_code():
                                                 "short time. Try again in {wait}.")
     if limited:
         return limited
-    data = request.get_json() or {}
+    data = request_data()
     source = data.get('code', '')
     stdin_text = data.get('stdin', None)  # None => interactive mode, "" => batch zero-lines
     if app.config['SAFE_MODE']:
@@ -504,7 +517,7 @@ def run_live():
                                                 "short time. Try again in {wait}.")
     if limited:
         return limited
-    data = request.get_json() or {}
+    data = request_data()
     source = data.get('code', '')
     stdin_text = data.get('stdin', None)
     if not app.config['SAFE_MODE']:
@@ -612,7 +625,7 @@ def complete():
     if not api_key:
         return jsonify({"error": "Missing Google API Key"}), 500
 
-    data = request.get_json() or {}
+    data = request_data()
     user_code = data.get('code', '')
 
     # Prepare the prompt for BranLang
