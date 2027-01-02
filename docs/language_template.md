@@ -422,6 +422,17 @@ aluminium: 69 GPa
 oak: 11 GPa
 ```
 
+A missing comma is an error, so a forgotten `*` can't turn into an extra value:
+
+<!-- check: error -->
+```branlang
+mem x = 7
+show([2 x, 3])
+```
+```output
+BranLang Error (line 2): Expected ',' or ']', but found the name 'x'. A number can't be followed by a name. To multiply, use '*', like: 2 * x
+```
+
 ## Objects
 
 An object holds named values. Keys are text in double quotes. Read and write a value with a dot

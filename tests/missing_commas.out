@@ -1,0 +1,22 @@
+--- arrays ---
+Expected ',' or ']', but found the name 'x'. A number can't be followed by a name. To multiply, use '*', like: 2 * x
+Expected ',' or ']', but found the number 2.
+Expected ',' or ']', but found the text "b".
+Expected ',' or ']', but found the number 3.
+Expected ',' or ']' in the array that starts on line 1, but found the number 4.
+Expected ']', but found ','. Put a comma between two arrays, like: [[1, 2], [3, 4]]
+Expected ']', but found ','. Put a comma between two arrays, like: [[1, 2], [3, 4]]
+Expected ']', but found ','. To pick an item from a row, use two pairs of brackets, like: a[0][1]
+Expected ',' or ']', but found ')'.
+Expected ']', but found the end of the program.
+--- calls ---
+Expected ',' or ')', but found the number 2.
+In {max(1 2)} at line 1:7: Expected ',' or ')', but found the number 2.
+Expected ',' or ')', but found the number 1.
+Expected ',' or ')', but found the number 2.
+Expected ',' or ')', but found the number 1.
+Expected ',' or ')', but found ']'.
+Expected ')', but found the end of the program.
+--- still fine ---
+[2, 7, 3] [1, 2] 2
+[14, 3] [3] [-1, -2] [4] [5, 7]

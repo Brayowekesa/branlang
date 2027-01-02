@@ -6,7 +6,7 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## v0.8.0 (2027-01-01), fewer traps for beginners
 
-**Seven changes to the language and the web IDE. The first four can change a program that ran before.**
+**Eight changes to the language and the web IDE. The first five can change a program that ran before.**
 
 - **Comparisons can't be chained.** `2 < x < 5` compared the answer of `2 < x` with 5, so it was always true. Now it is an
   error that says to write `2 < x && x < 5`. This counts for all of `<`, `>`, `<=`, `>=`, `==` and `!=`, so
@@ -20,6 +20,9 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
   `loop ((line = next_line()) != null):`. So do `+=`, `-=` and the others, as in `loop (n -= 1):`.
 - **`round(x)` gives a whole number**: `round(3.2)` is `3`, not `3.0`. `round(x, digits)` is unchanged, also
   `round(3.2, 0)`, which is `3.0`. Infinity, nan and complex numbers stay as they were.
+- **A missing comma is an error.** With `x = 7`, `[2 x, 3]` was quietly `[2, 7, 3]`, and `max(1 2)` was `max(1, 2)`. Now an
+  array, a function call, `new` and a text method say "Expected ',' or ']', but found ...". A comma too many, as in
+  `[1, 2,]`, is still fine. `[[1, 2] [3, 4]]` and `a[0, 1]` were errors already and now say what to write.
 - **Arrays can go over several lines**, indented as you like, with comments, empty lines and a comma after the last
   value. A comma that is missing at the end of a line is an error.
 - **Empty lines after a `:`** are allowed before the block. A line with only a tab, or a tab and a comment, now counts

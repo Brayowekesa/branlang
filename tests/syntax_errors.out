@@ -71,7 +71,7 @@ Expected a key in double quotes in an object, but found '}'. Like: {"x": 1}
 Expected '(' after 'loop', but found the name 'x'. Like: loop (x < 5):
 Expected ':', but found the name 'and'. To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:
 Expected the end of the line, but found the name 'or'. To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:
-Undefined variable 'and'. To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:
+Expected ',' or ')', but found the name 'and'. To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:
 The first line of a program can't be indented. Remove the spaces at its start.
 --- what those messages suggest works ---
 {"a": 1, "b": 2} {"a": 1, "b": 2}

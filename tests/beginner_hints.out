@@ -85,8 +85,8 @@ Undefined variable 'Dog'. If it is text, put it in double quotes: "Dog". A class
 Expected ')', but found '=>'. For 'greater than or equal to', use '>='.
 Expected ')', but found '=>'. For 'greater than or equal to', use '>='.
 Expected ':', but found '=>'. For 'greater than or equal to', use '>='.
-Expected a value, but found '=>'. A function without a name starts with 'fn', like: fn(x) => x * 2
-Expected a value, but found '=>'. A function without a name starts with 'fn', like: fn(x) => x * 2
+Expected ',' or ')', but found '=>'. A function without a name starts with 'fn', like: fn(x) => x * 2
+Expected ',' or ')', but found '=>'. A function without a name starts with 'fn', like: fn(x) => x * 2
 Expected ':', but found '=>'. A function with a name has a block: end this line with ':' and write the next line indented, like: return x * 2
 Expected ')', but found ','. An array is written with square brackets, like: [1, 2, 3]
 Expected ')', but found ','. ask only takes the question, like: ask("How many? "). For a number, use askInt or askFloat.
@@ -132,5 +132,5 @@ Expected the end of the line, but found the name 'x'. Did you mean 'mem' at the 
 Expected the end of the line, but found the name 'i'. Did you mean 'for' at the start of the line?
 Expected the end of the line, but found ':'. Did you mean 'otherwise' at the start of the line?
 Expected the end of the line, but found the number 6.
-Expected ']', but found ','.
+Expected ']', but found ','. To pick an item from a row, use two pairs of brackets, like: a[0][1]
 Unexpected character '^' at line 3:15. Maybe a '"' is missing on line 1: the text that starts there goes over several lines. For powers, use '**', like: x ** 2
