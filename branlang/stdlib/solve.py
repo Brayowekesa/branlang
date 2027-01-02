@@ -14,6 +14,7 @@ from fractions import Fraction
 
 from ..common import LimitError, to_text
 from . import _check as check
+from . import check_time
 from ._complex import Complex, clean
 
 MAX_ITERATIONS = 200
@@ -641,6 +642,7 @@ def gauss_solve(E, name, A, B):
                     f"so {outcome}.")
         A[col], A[pivot] = A[pivot], A[col]
         B[col], B[pivot] = B[pivot], B[col]
+        check_time()
         for r in range(col + 1, n):
             factor = A[r][col] / A[col][col]
             if factor:
@@ -648,6 +650,7 @@ def gauss_solve(E, name, A, B):
                 B[r] = [b - factor * p for b, p in zip(B[r], B[col])]
     X = [None] * n
     for r in range(n - 1, -1, -1):
+        check_time()
         X[r] = [(B[r][k] - sum(A[r][c] * X[c][k] for c in range(r + 1, n))) / A[r][r]
                 for k in range(len(B[r]))]
     if not exact:

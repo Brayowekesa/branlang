@@ -157,8 +157,8 @@ def _worker_command():
     return [sys.executable, "-c", package_bootstrap("from branlang.sandbox import _worker_main; _worker_main()")]
 
 
-def _failed(error):
-    return {"ok": False, "output": "", "error": error, "plots": []}
+def _failed(error, output=""):
+    return {"ok": False, "output": output, "error": error, "plots": []}
 
 
 def _worker_died(returncode, stderr, time_limit):
@@ -285,7 +285,7 @@ def stream_in_subprocess(source, stdin_text="", engine=None, time_limit=DEFAULT_
     request = _worker_request(source, stdin_text, engine, time_limit, output_limit, memory_limit_mb, plot_limit,
                               stream=True)
     limit = reply_limit(output_limit, plot_limit)
-    result = None
+    result, printed, room = None, [], max(0, int(output_limit)) + 1000  # what was printed (and the note that it was cut off)
     with _Worker(time_limit, on_exit) as worker:
         worker.send(request)
         while True:
@@ -306,12 +306,16 @@ def stream_in_subprocess(source, stdin_text="", engine=None, time_limit=DEFAULT_
                 result = item.get("result")
                 break
             if item.get("kind") in LIVE_KINDS:
+                if item["kind"] == "output" and isinstance(item.get("text"), str) and room > 0:
+                    printed.append(item["text"][:room])
+                    room -= len(item["text"])
                 yield item
-    if not isinstance(result, dict):
+    if not isinstance(result, dict):  # it ended without an answer: what it printed before is still worth showing
         if worker.timed_out:
             result = _failed(time_limit_error(time_limit))
         else:
             result = _worker_died(worker.process.returncode, worker.stderr, time_limit)
+        result["output"] = "".join(printed)
     yield {"kind": "done", "result": result}
 
 

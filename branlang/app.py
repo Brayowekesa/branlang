@@ -1,5 +1,5 @@
 from flask import Flask, Response, abort, render_template, request, jsonify
-import errno, io, contextlib, ipaddress, json, os, re, socket, sys, threading, time
+import errno, io, ipaddress, json, os, re, socket, sys, threading, time
 from urllib.parse import urlsplit
 import requests
 from dotenv import load_dotenv
@@ -9,9 +9,6 @@ from .extensions import INSTALLED
 # folder above site-packages; a checkout keeps python-dotenv's own search.
 load_dotenv(os.path.join(os.getcwd(), '.env') if INSTALLED else None)
 
-# The same runner as the command line (branlang/cli.py)
-from .cli import run
-from .common import BranError, describe
 from . import extensions
 from . import stdlib
 from . import liverun
@@ -440,24 +437,28 @@ def run_code():
         finally:
             slots.release()
 
-    buf = io.StringIO()
-    # Plots made with plot.show() are captured as SVG text instead of being saved to files.
-    with stdlib.capture_figures() as plots:
-        try:
-            with contextlib.redirect_stdout(buf):
-                # pass stdin_text exactly as provided; branlang.run interprets None vs ""
-                run(source, stdin_text=stdin_text)
-            return jsonify({"ok": True, "output": buf.getvalue(), "plots": plots})
-        except Exception as e:
-            message = describe(e) if isinstance(e, BranError) else str(e)
-            # Plots shown before the error are still returned.
-            return jsonify({"ok": False, "error": message, "output": buf.getvalue(), "plots": plots}), 400
+    bad = not_text(source, stdin_text)
+    if bad:
+        return bad
+    # Plots made with plot.show() are captured as SVG text instead of being saved to files, and plots shown before
+    # an error are still returned. (stdin_text exactly as provided: branlang.run interprets None vs "".)
+    result = liverun.run_in_process(source, stdin_text)
+    return jsonify(result), (200 if result["ok"] else 400)
+
+
+def not_text(source, stdin_text):
+    """A 400 reply when the code or the input is not text, else None."""
+    if isinstance(source, str) and (stdin_text is None or isinstance(stdin_text, str)):
+        return None
+    return jsonify({"ok": False, "output": "", "plots": [],
+                    "error": "BranLang Error: The code and the input must be text."}), 400
+
 
 def bad_safe_request(source, stdin_text):
     """A 400 reply when a safe-mode run request is not acceptable, else None."""
-    if not isinstance(source, str) or not (stdin_text is None or isinstance(stdin_text, str)):
-        return jsonify({"ok": False, "output": "", "plots": [],
-                        "error": "BranLang Error: The code and the input must be text."}), 400
+    bad = not_text(source, stdin_text)
+    if bad:
+        return bad
     if len(source) > app.config['SAFE_MAX_CODE']:
         return jsonify({"ok": False, "output": "", "plots": [],
                         "error": "BranLang Error: The program is too long for the web playground "
@@ -521,9 +522,9 @@ def run_live():
     source = data.get('code', '')
     stdin_text = data.get('stdin', None)
     if not app.config['SAFE_MODE']:
-        if not isinstance(source, str) or not (stdin_text is None or isinstance(stdin_text, str)):
-            return jsonify({"ok": False, "output": "", "plots": [],
-                            "error": "BranLang Error: The code and the input must be text."}), 400
+        bad = not_text(source, stdin_text)
+        if bad:
+            return bad
         return live_reply(liverun.stream_in_process(source, stdin_text))
     bad = bad_safe_request(source, stdin_text)
     if bad:
@@ -613,6 +614,26 @@ def example(example_id):
         return jsonify({**example_info(example_id), "code": f.read()})
 
 
+# Google's name for its newest Flash model. A model with a number is switched off after a year or so, and then every
+# completion fails.
+GEMINI_MODEL = "gemini-flash-latest"
+COMPLETION_PROMPT = """You complete programs in BranLang, a small language for math, engineering and plotting.
+It is not Python. The rules:
+- mem x = 5 makes a variable, x = 6 changes it, const g = 9.81 makes a constant.
+- Blocks start with a colon and are indented with 4 spaces. Comments start with //
+- fn area(r): starts a function, return gives its answer, fn(x) => x * 2 is a short one.
+- when x > 0: / otherwise when x < 0: / otherwise: are the conditions. Use && and || and not.
+- for i from 1 to 10: (10 included), for item in items: and loop (n < 10): are the loops.
+- show("x = {round(x, 2)}") prints. Text is always in double quotes. ** is a power.
+- len(a), push(a, item), map(a, fn(x) => x * 2), filter(a, fn(x) => x > 0), ask("Name? ")
+- import "math" first, then math.sqrt(x), math.sin(x), math.pi. Other modules: solve, stats, matrix, plot, eng.
+- plot.line(x, y, "label"), plot.graph(f, xmin, xmax), plot.name("title"), plot.show()
+Answer only with the code that comes next. Don't repeat the code, don't explain, and don't use ``` marks.
+
+The code:
+"""
+
+
 @app.route('/complete', methods=['POST'])
 def complete():
     if not app.config['AUTOCOMPLETE']:
@@ -628,53 +649,68 @@ def complete():
     data = request_data()
     user_code = data.get('code', '')
 
-    # Prepare the prompt for BranLang
-    prompt_text = f"""
-    You are an expert coder in a language called BranLang.
-    BranLang syntax uses 'mem' for variables, 'fn' for functions, 'show' for output.
-    Complete the following code snippet. Do not explain, just provide the code completion.
-    
-    Code:
-    {user_code}
-    """
-
-    model_name = os.getenv("GEMINI_MODEL", "gemini-1.5-flash-latest")
+    model_name = os.getenv("GEMINI_MODEL") or GEMINI_MODEL
     # The key goes in a header, never in the URL, so it cannot show up in error messages or logs.
     gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-    payload = {
-        "contents": [{
-            "parts": [{"text": prompt_text}]
-        }]
-    }
-
+    payload = {"contents": [{"parts": [{"text": COMPLETION_PROMPT + str(user_code)}]}]}
     try:
         response = requests.post(gemini_url, json=payload, timeout=30,
                                  headers={'Content-Type': 'application/json', 'x-goog-api-key': api_key})
         if response.status_code == 200:
-            result = response.json()
-            # Extract text from Gemini response structure
-            completion = result.get('candidates', [{}])[0].get('content', {}).get('parts', [{}])[0].get('text', '// AI returned no text')
-            return jsonify({"completion": completion})
-        else:
-            # Only the status code: the service's response body is not passed on to users.
-            return jsonify({"error": f"AI Error: the completion service answered with status {response.status_code}."}), 500
+            return jsonify({"completion": completion_text(response.json())})
+        # Only what the status code means: the service's response body is not passed on to users.
+        reasons = {400: "the completion service refused the request. Is GOOGLE_API_KEY a valid key?",
+                   403: "the completion service refused GOOGLE_API_KEY.",
+                   404: f"there is no AI model called '{model_name}' (any more). Set GEMINI_MODEL in .env to another one, "
+                        f"or leave it out to use {GEMINI_MODEL}.",
+                   429: "the completion service has had too many requests with this key. Try again later."}
+        reason = reasons.get(response.status_code, f"the completion service answered with status {response.status_code}.")
+        return jsonify({"error": f"AI Error: {reason}"}), 500
     except Exception:
         # Fixed text: a network error's own message can include request details.
         return jsonify({"error": "AI Error: could not reach the completion service."}), 500
 
-def port_in_use(host, port):
-    """Whether another program already listens on the port."""
+
+def completion_text(reply):
+    """The code in Gemini's reply, without the ``` lines that models like to put around code."""
+    candidates = reply.get('candidates') or [{}]
+    parts = (candidates[0].get('content') or {}).get('parts') or []
+    text = "".join(part.get('text', '') for part in parts if not part.get('thought'))
+    fenced = re.fullmatch(r"\s*```[^\n]*\n(.*?)\n?```\s*", text, re.DOTALL)
+    return (fenced.group(1) if fenced else text) or '// AI returned no text'
+
+
+def address_problem(host, port):
+    """Why the IDE can't use this address, or None."""
     with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM) as s:
         if os.name == "posix": s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # as the server does
         try: s.bind((host, port))
-        except OSError as e: return e.errno == errno.EADDRINUSE
-    return False
+        except OSError as e:
+            if e.errno == errno.EADDRINUSE:
+                other = port + 1 if port < 65535 else 5000
+                return (f"Port {port} is already in use, maybe by another copy of the IDE. Close that program, or choose "
+                        f"another port by setting BRANLANG_PORT, for example to {other}.")
+            if e.errno in (errno.EACCES, errno.EPERM):
+                return (f"This computer doesn't let you use port {port}. Choose another port by setting BRANLANG_PORT, "
+                        "for example to 5000.")
+            return (f"The IDE can't use the address '{host}'. Leave BRANLANG_HOST out to use this computer only "
+                    "(127.0.0.1).")
+    return None
+
+
+def port_number(text):
+    """The port in BRANLANG_PORT (5000 when it is empty), or None when it is not a port."""
+    text = (text or "").strip() or "5000"
+    return int(text) if re.fullmatch(r"[0-9]{1,5}", text) and 1 <= int(text) <= 65535 else None
 
 
 def main():
     """`python app.py` and the `branlang-ide` command: the IDE on BRANLANG_HOST (default 127.0.0.1)."""
     host = os.getenv("BRANLANG_HOST", "127.0.0.1")
-    port = int(os.getenv("BRANLANG_PORT", "5000"))
+    port = port_number(os.getenv("BRANLANG_PORT"))
+    if port is None:
+        print("BRANLANG_PORT must be a whole number from 1 to 65535, like 5000.", file=sys.stderr)
+        sys.exit(1)
     forced = env_flag("BRANLANG_SAFE_MODE")
     app.config['SAFE_MODE'] = forced if forced is not None else not is_local_host(host)
     app.config['BIND_HOST'] = host
@@ -689,9 +725,9 @@ def main():
     if app.config['SAFE_MODE']:
         mode += f", up to {guard()['slots'].count} programs at once"
         mode += ", AI autocomplete on" if app.config['AUTOCOMPLETE'] else ", AI autocomplete off"
-    if not os.environ.get("WERKZEUG_RUN_MAIN") and port_in_use(host, port):  # (the debugger's reloader reuses its port)
-        print(f"Port {port} is already in use, maybe by another copy of the IDE. Close that program, or choose "
-              f"another port by setting BRANLANG_PORT, for example to {port + 1}.", file=sys.stderr)
+    problem = None if os.environ.get("WERKZEUG_RUN_MAIN") else address_problem(host, port)  # (the debugger's reloader reuses its port)
+    if problem:
+        print(problem, file=sys.stderr)
         sys.exit(1)
     print(f"BranLang web IDE on http://{host}:{port} ({mode})\n"
           "Open that address in your browser. To stop the IDE, press Ctrl+C here.", flush=True)

@@ -85,13 +85,27 @@ at most 5 seconds, so keep real-time recordings short there.
 | Call | Does |
 | --- | --- |
 | `daq.save_csv(rec, "data.csv")` (also `daq.write_csv`) | writes the header `t,<channels>` and one row per sample; gives the row count |
-| `daq.load_csv("data.csv")` (also `daq.read_csv`) | reads such a file back as a recording (the rate comes from the first two times) |
+| `daq.load_csv("data.csv")` (also `daq.read_csv`) | reads a file of numbers as a recording: the first column is the time, whatever its name (the rate comes from the first two times) |
+| `daq.load_table("data.csv")` (also `daq.read_table`) | reads any CSV file as an object with one array per column, also text and empty cells |
 | `daq.logger("log.csv", ["temp", "pressure"])` | starts a log file (overwriting it) and gives a logger |
 | `daq.log(logger, t, [21.5, 101.3])` | appends one row at once, so nothing is lost if the program stops |
 
 Numbers are written with every digit, so a saved recording loads back exactly. In the web playground's
-safe mode all four refuse with "Saving files is turned off in the web playground (safe mode)." (or
+safe mode all five refuse with "Saving files is turned off in the web playground (safe mode)." (or
 "Reading files ...").
+
+**Files from a spreadsheet or an instrument** work too. The first line must name the columns. Values may be separated by
+commas, semicolons or tabs; with semicolons or tabs, `20,5` is read as 20.5. `daq.load_table` gives the columns:
+
+```
+mem table = daq.load_table("springs.csv")      // mass (kg),length (m),note
+show(table["mass (kg)"])                       // [0.1, 0.2, 0.3]
+show(table.note)                               // ["first", null, "bent"]
+```
+
+A column is an array of numbers, with `null` for an empty cell. When one of its cells is text, the whole column is text.
+Charts and fits need numbers everywhere: `daq.full_rows(table, ["mass (kg)", "length (m)"])` leaves out each row where one of
+these columns is empty. Without the names it looks at all columns.
 
 ## Mistakes
 
@@ -101,6 +115,7 @@ Every mistake is a BranLang error with plain-English text, so `try`/`catch` can 
 ## Examples and tests
 
 - `examples/temperature_alarm.bl`: record a noisy temperature, smooth it, find when it passes a limit, plot it.
+- `examples/spring_from_file.bl`: read measurements from a spreadsheet's CSV file, skip a missing value and find the stiffness of a spring.
 - `examples/sensor_sources.bl`: record two `sensor` extension devices through lambdas.
 - `python branpkg.py test extensions/daq` runs the golden tests on both engines and the examples.
 - `python extensions/daq/tests/check_daq.py` checks the maths, CSV round trips, real-time waiting and safe mode.

@@ -4,7 +4,7 @@ The rules are at the top of that file. -->
 
 # BranLang cookbook
 
-Fifteen complete programs for first- and second-year engineering and math. Find one that is close to your problem,
+Sixteen complete programs for first- and second-year engineering and math. Find one that is close to your problem,
 copy it, and change the numbers at the top. Every program runs as it is, and the box below it shows what it prints.
 
 New to BranLang? Start with the [tutorial](TUTORIAL.md). The programs marked *in the web IDE* are also in its
@@ -16,7 +16,7 @@ New to BranLang? Start with the [tutorial](TUTORIAL.md). The programs marked *in
 | **Mechanics and structures** | [Forces in a truss](#4-forces-in-a-truss), [Natural frequencies](#5-natural-frequencies), [Choosing a column](#6-choosing-a-column) |
 | **Heat and fluids** | [Pressure drop in a pipe](#7-pressure-drop-in-a-pipe), [A rod heating up](#8-a-rod-heating-up), [Pump and pipe together](#9-pump-and-pipe-together) |
 | **Control and signals** | [Cruise control](#10-cruise-control), [Finding the frequencies in a signal](#11-finding-the-frequencies-in-a-signal) |
-| **Statistics and lab data** | [A result with its uncertainty](#12-a-result-with-its-uncertainty), [Tolerances by random trials](#13-tolerances-by-random-trials) |
+| **Statistics and lab data** | [A result with its uncertainty](#12-a-result-with-its-uncertainty), [Tolerances by random trials](#13-tolerances-by-random-trials), [Measurements from a spreadsheet](#16-measurements-from-a-spreadsheet) |
 | **Calculus and matrices** | [Two equations that are not linear](#14-two-equations-that-are-not-linear), [Fitting a parabola](#15-fitting-a-parabola) |
 
 ## 1. Node voltages
@@ -614,16 +614,10 @@ show("Average: {round(stats.average(outputs), 2)} V")
 show("95 % are between {round(stats.percentile(outputs, 2.5), 2)} and {round(stats.percentile(outputs, 97.5), 2)} V")
 show("The worst possible: {round(9 * 1900 / (1050 + 1900), 2)} to {round(9 * 2100 / (950 + 2100), 2)} V")
 
-// Count how many outputs fall in each step of 0.05 V
-mem labels = []
-mem counts = []
-for i from 0 to 7:
-    mem low = 5.8 + 0.05 * i
-    push(labels, str(round(low, 2)))
-    push(counts, len(filter(outputs, fn(v) => v >= low && v < low + 0.05)))
-plot.bars(labels, counts)
+// How often did each output occur?
+plot.histogram(outputs)
 plot.name("2000 voltage dividers with 5 % resistors")
-plot.xlabel("output from ... (V)")
+plot.xlabel("output (V)")
 plot.ylabel("how many")
 plot.show()
 ```
@@ -728,3 +722,59 @@ Plot saved to /home/you/branlang/plot1.svg
 **Why it works:** these are the normal equations of least squares. They find the numbers that make the sum of the squared
 errors as small as possible, for any formula that is a sum of known terms. `stats.fit_polynomial(x, y, 2)` does all of this
 in one line, and `stats.fit_formula` fits formulas that are not such a sum, like `a * math.exp(b * x)`.
+
+## 16. Measurements from a spreadsheet
+
+**Problem:** the lab measurements are in a spreadsheet, and one cell is empty. Find the stiffness of the spring. *This runs on
+your own computer, not in a shared web playground, where programs can't read files.*
+
+In Excel, LibreOffice or Google Sheets, give every column a name in the first row, save or download the sheet as **CSV**,
+and put the file in the folder where you run BranLang.
+
+<!-- check: chart images/cookbook-spring.svg -->
+```branlang
+// A spring, measured in the lab
+// Read measurements that were typed into a spreadsheet and saved as CSV, and find the stiffness of the spring.
+import "daq"
+import "stats"
+import "plot"
+
+// Your own file goes here. This one is written first, so that the example runs everywhere.
+write_file("example_spring.csv", "mass (kg);length (cm);note\n0,1;12,1;\n0,2;14,0;\n0,3;;forgot to measure\n0,4;18,2;\n0,5;20,1;\n")
+mem table = daq.load_table("example_spring.csv")
+
+// One length was not measured: leave out the rows where one of these two columns is empty
+mem full = daq.full_rows(table, ["mass (kg)", "length (cm)"])
+show("{len(full.note)} of {len(table.note)} rows are complete")
+mem force = map(full["mass (kg)"], fn(m) => m * 9.81)
+mem length = map(full["length (cm)"], fn(cm) => cm / 100)
+
+// Hooke's law: force = stiffness * length - a constant, so the slope of the line is the stiffness
+mem line = stats.best_fit(length, force)
+show_table(["length (m)", "force (N)"], map(range(len(force)), fn(i) => [length[i], force[i]]), 3)
+show("stiffness: {round(line.slope, 1)} N/m (r2 = {round(line.r2, 4)})")
+
+plot.scatter(length, force, "measured")
+plot.func(fn(x) => line.slope * x + line.intercept, min(length), max(length), "best line")
+plot.name("Stiffness of a spring")
+plot.xlabel("length (m)")
+plot.ylabel("force (N)")
+plot.show()
+```
+```output
+4 of 5 rows are complete
+length (m)  force (N)
+----------  ---------
+     0.121      0.981
+     0.140      1.962
+     0.182      3.924
+     0.201      4.905
+stiffness: 48.5 N/m (r2 = 0.9996)
+Plot saved to /home/you/branlang/plot1.svg
+```
+
+![The measured points lie on a straight line](images/cookbook-spring.svg)
+
+**Why it works:** `daq.load_table` gives one array for each column, and `null` for an empty cell. It reads commas, semicolons
+and tabs, and also numbers such as `0,25`. For your own file, leave out the `write_file` line and change the names of the
+file and the columns. `show(table)` prints what was read. [All about daq](../extensions/daq/README.md).

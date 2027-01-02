@@ -114,17 +114,25 @@ while threading.active_count() > before and time.monotonic() < deadline:
     time.sleep(0.05)
 check(threading.active_count() <= before, "[full] the program thread kept running after the stream was closed")
 
-# ... and one that is writing a value with a text that never ends.
-before = threading.active_count()
-stream = liverun.stream_in_process('mem a = [1]\nfor i from 1 to 40:\n    a = [a, a]\nshow("start")\nshow(a)', "")
-for event in stream:
-    if event["kind"] == "output":
-        break
-stream.close()
-deadline = time.monotonic() + 6
-while threading.active_count() > before and time.monotonic() < deadline:
-    time.sleep(0.05)
-check(threading.active_count() <= before, "[full] Stop did not end a program that was writing a huge text")
+# ... and one that is writing a value with a text that never ends, or in the middle of one long calculation.
+for what, program in (("writing a huge text", 'mem a = [1]\nfor i from 1 to 40:\n    a = [a, a]\nshow("start")\nshow(a)'),
+                      ("multiplying large matrices", 'import "matrix"\nmem A = matrix.identity(1500)\nshow("start")\nmatrix.times(A, A)')):
+    before = threading.active_count()
+    stream = liverun.stream_in_process(program, "")
+    for event in stream:
+        if event["kind"] == "output":
+            break
+    stream.close()
+    deadline = time.monotonic() + 6
+    while threading.active_count() > before and time.monotonic() < deadline:
+        time.sleep(0.05)
+    check(threading.active_count() <= before, f"[full] Stop did not end a program that was {what}")
+
+# What a program printed before the worker was killed stays in the result.
+events = list(sandbox.stream_in_subprocess('show("before")\nmem a = 7 ** 10 ** 9\nshow("after")', time_limit=1))
+check(events[-1]["result"] == {"ok": False, "output": "before\n", "plots": [], "error":
+                               "BranLang Error: The program took longer than 1 second and was stopped."},
+      f"[safe] a killed run lost its output: {events[-1]}")
 
 # Two full-mode live runs at once keep their output apart.
 slow = 'import "monitor"\nmem c = monitor.chart("x")\nfor i from 1 to 30:\n    show("A{i}")\n    monitor.watch(c, fn(t) => t, {"rate": 100, "samples": 2, "real_time": true})\n'
@@ -181,6 +189,32 @@ for safe in (True, False):
     reply = client.post("/run_live", json={"code": 5})
     check(reply.status_code == 400 and reply.is_json and "must be text" in reply.get_json()["error"],
           f"/run_live (safe={safe}) with bad code: {reply.status_code}")
+
+# /run in full mode: two runs at once keep their output apart, and nobody sees Python's own words.
+ide.app.config["SAFE_MODE"] = False
+ide.configure_safety()
+replies = {}
+
+
+def post_run(key):
+    replies[key] = ide.app.test_client().post("/run", json={"code": f"for i from 1 to 3000:\n    show('{key}')".replace("'", '"')}).get_json()
+
+
+sys.setswitchinterval(1e-5)
+try:
+    threads = [threading.Thread(target=post_run, args=(key,)) for key in "AB"]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+finally:
+    sys.setswitchinterval(switch_interval)
+check({key: reply["output"] for key, reply in replies.items()} == {"A": "A\n" * 3000, "B": "B\n" * 3000},
+      "[full] two /run requests at once mixed their output")
+for body in ({"code": 5}, {"code": None}, {"code": "show(1)", "stdin": 5}):
+    reply = client.post("/run", json=body)
+    check(reply.status_code == 400 and reply.get_json()["error"] == "BranLang Error: The code and the input must be text.",
+          f"[full] /run with {body}: {reply.status_code} {reply.get_json()}")
 
 ide.app.config["SAFE_MODE"] = True
 ide.configure_safety()

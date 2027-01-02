@@ -48,6 +48,14 @@ else:
         port = other.getsockname()[1]
         ended = subprocess.run([sys.executable, str(ROOT / "app.py")], capture_output=True, text=True, timeout=60,
                                stdin=subprocess.DEVNULL, env=dict(os.environ, BRANLANG_PORT=str(port), BRANLANG_HOST="127.0.0.1"))
+    for setting, message in (({"BRANLANG_PORT": "abc"}, "BRANLANG_PORT must be a whole number from 1 to 65535, like 5000.\n"),
+                             ({"BRANLANG_PORT": "99999"}, "BRANLANG_PORT must be a whole number from 1 to 65535, like 5000.\n"),
+                             ({"BRANLANG_PORT": str(port), "BRANLANG_HOST": "no such host"}, "The IDE can't use the address 'no such host'. "
+                              "Leave BRANLANG_HOST out to use this computer only (127.0.0.1).\n")):
+        wrong = subprocess.run([sys.executable, str(ROOT / "app.py")], capture_output=True, text=True, timeout=60,
+                               stdin=subprocess.DEVNULL, env={**os.environ, "BRANLANG_HOST": "127.0.0.1", **setting})
+        if wrong.returncode != 1 or wrong.stdout or wrong.stderr != message:
+            failures.append(f"the web IDE with {setting}: {wrong.returncode} {wrong.stdout!r} {wrong.stderr!r}")
     if ended.returncode != 1 or ended.stdout or not ended.stderr.startswith(f"Port {port} is already in use"):
         failures.append(f"a port in use: exit code {ended.returncode}, output {ended.stdout!r}, error {ended.stderr!r}")
 

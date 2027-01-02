@@ -154,6 +154,23 @@ with tempfile.TemporaryDirectory() as tmp:
     for i in range(3):
         call("log", lg, i, i * 1.5)
     check("logger rows", call("load_csv", log_path)["values"] == [0.0, 1.5, 3.0], "")
+    for what, data, table in (
+            ("Excel's Unicode text", "Zeit\tW\u00e4rme\r\n0\t1,5\r\n".encode("utf-16"), {"Zeit": [0], "W\u00e4rme": [1.5]}),
+            ("a byte order mark", b"\xef\xbb\xbfa,b\r\n1,-2e3\r\n", {"a": [1], "b": [-2000.0]}),
+            ("an old Windows file", b"caf\xe9,b\n1,2\n", {"caf\u00e9": [1], "b": [2]}),
+            ("empty columns at the end", b"a,b,,\n1,2,,\n,,,\n3,4,,\n", {"a": [1, 3], "b": [2, 4]}),
+            ("a comma for thousands", b"a\tb\n1.5\t1,234\n", {"a": [1.5], "b": ["1,234"]}),
+            ("a line break inside quotes", b'a,b\n"x\ny",2\n', {"a": ["x\ny"], "b": [2]}),
+            ("only names", b"a,b\n", {"a": [], "b": []})):
+        with open(path, "wb") as f:
+            f.write(data)
+        got = call("load_table", path)
+        check("load_table: " + what, got == table, repr(got))
+    for data, message in ((b"PK\x03\x04...", "is a spreadsheet, not a CSV file"), (bytes(range(256)), "can't be read as text"),
+                          (b"\n \n", "is empty"), (b"a,b\n1,2,3\n", "has 3 values on line 2, but 2 columns")):
+        with open(path, "wb") as f:
+            f.write(data)
+        error("load_table: " + message, lambda: call("load_table", path), message)
     error("missing file", lambda: call("load_csv", os.path.join(tmp, "nope.csv")), "there is no file")
     error("unwritable path", lambda: call("save_csv", two, os.path.join(tmp, "no", "dir", "x.csv")),
           "cannot write the file")
@@ -199,6 +216,7 @@ try:
               "Saving files is turned off in the web playground (safe mode).")
         error("safe load_csv", lambda: safe["load_csv"](["x.csv"]),
               "Reading files is turned off in the web playground (safe mode).")
+        error("safe load_table", lambda: safe["load_table"](["x.csv"]), "Reading files is turned off")
         error("safe logger", lambda: safe["logger"](["x.csv", ["a"]]), "Saving files is turned off")
         error("safe log", lambda: safe["log"]([{"path": "x.csv", "names": ["a"], "count": 0}, 0, 1]),
               "Saving files is turned off")

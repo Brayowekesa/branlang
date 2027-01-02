@@ -150,6 +150,7 @@ REFERENCE = [
         {"call": "plot.line(x, y)", "about": "Draw a line through points."},
         {"call": "plot.points(x, y)", "about": "Draw points (a scatter plot).", "aka": ["plot.scatter"]},
         {"call": "plot.bars(labels, values)", "about": "Draw a bar chart.", "aka": ["plot.bar"]},
+        {"call": "plot.histogram(data, bars)", "about": "Draw how often values occur: each bar counts the values in one step. Without bars (how many), the steps are round numbers."},
         {"call": "plot.show()", "about": "Show the chart (saves plot1.svg on the command line)."},
         {"call": "plot.name(text)", "about": "Give the chart a title.", "aka": ["plot.title"]},
         {"call": "plot.xlabel(text)", "about": "Label the x axis."},

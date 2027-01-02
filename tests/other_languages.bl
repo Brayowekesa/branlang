@@ -1,0 +1,39 @@
+// Functions and methods of other languages: the error says what to write in BranLang
+fn attempt(f):
+    try:
+        show(f())
+    catch e:
+        show(e)
+mem o = {"mass": 2, "length": 3}
+mem a = [3, 1, 2]
+mem text = "Hello"
+mem counts = 4
+
+attempt(fn() => input("Name? "))
+attempt(fn() => keys(o))
+attempt(fn() => o.keys())
+attempt(fn() => enumerate(a))
+attempt(fn() => isinstance(3, int))
+attempt(fn() => append(a, 4))
+attempt(fn() => size(a))
+attempt(fn() => number("3.5"))
+attempt(fn() => format(3.14159, 2))
+attempt(fn() => contains(text, "ell"))
+attempt(fn() => sorted(a))
+attempt(fn() => exit())
+show("--- a name of the program itself comes first ---")
+attempt(fn() => count)
+show("--- texts ---")
+attempt(fn() => text.toUpperCase())
+attempt(fn() => text.slice(0, 2))
+attempt(fn() => text.startsWith("He"))
+attempt(fn() => ", ".join(a))
+show("--- arrays ---")
+attempt(fn() => a.contains(2))
+attempt(fn() => a.slice(0, 2))
+attempt(fn() => a.max())
+attempt(fn() => a.sum())
+show("--- what the hints say works ---")
+for name in o:
+    show(name, o[name])
+show(len(filter(a, fn(x) => x == 2)) > 0, map(range(0, 2), fn(i) => a[i]), join(a, ", "), text.contains("ell"), type(3) == "int")

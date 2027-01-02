@@ -1,0 +1,27 @@
+// A spring, measured in the lab
+// Read measurements that were typed into a spreadsheet and saved as CSV, and find the stiffness of the spring.
+import "daq"
+import "stats"
+import "plot"
+
+// Your own file goes here. This one is written first, so that the example runs everywhere.
+write_file("example_spring.csv", "mass (kg);length (cm);note\n0,1;12,1;\n0,2;14,0;\n0,3;;forgot to measure\n0,4;18,2;\n0,5;20,1;\n")
+mem table = daq.load_table("example_spring.csv")
+
+// One length was not measured: leave out the rows where one of these two columns is empty
+mem full = daq.full_rows(table, ["mass (kg)", "length (cm)"])
+show("{len(full.note)} of {len(table.note)} rows are complete")
+mem force = map(full["mass (kg)"], fn(m) => m * 9.81)
+mem length = map(full["length (cm)"], fn(cm) => cm / 100)
+
+// Hooke's law: force = stiffness * length - a constant, so the slope of the line is the stiffness
+mem line = stats.best_fit(length, force)
+show_table(["length (m)", "force (N)"], map(range(len(force)), fn(i) => [length[i], force[i]]), 3)
+show("stiffness: {round(line.slope, 1)} N/m (r2 = {round(line.r2, 4)})")
+
+plot.scatter(length, force, "measured")
+plot.func(fn(x) => line.slope * x + line.intercept, min(length), max(length), "best line")
+plot.name("Stiffness of a spring")
+plot.xlabel("length (m)")
+plot.ylabel("force (N)")
+plot.show()

@@ -22,7 +22,7 @@ split(number) -> split() takes the text to cut at, not int.
 contains(number) -> contains() takes the text to look for, not int.
 replace(number, text) -> replace() takes two texts: old and new, not int.
 replace(text, null) -> replace() takes two texts: old and new, not null.
-nope() -> String has no method named 'nope'.
+nope() -> String has no method named 'nope'. A text has: upper, lower, trim, contains, split and replace.
 --- huge numbers, infinity and NaN ---
 10.0 ** 400 -> A number is too large for this calculation (decimal numbers go up to about 1.8e308).
 10 ** 400 * 1.5 -> A number is too large for this calculation (decimal numbers go up to about 1.8e308).

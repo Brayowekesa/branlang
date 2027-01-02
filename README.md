@@ -182,8 +182,8 @@ The easiest way to get started with BranLang is through its web-based IDE.
       ```
       GOOGLE_API_KEY="YourGoogleApiKeyGoesHere"
 
-      # Optional: Specify a different Gemini model (the default is gemini-1.5-flash-latest)
-      # GEMINI_MODEL="gemini-1.5-pro-latest"
+      # Optional: Specify a different Gemini model (the default is gemini-flash-latest, the newest Flash model)
+      # GEMINI_MODEL="name-of-the-model"
       ```
 
 4.  **Run the Web Server:**
@@ -220,7 +220,7 @@ another name, list that name in `BRANLANG_ALLOWED_HOSTS` (comma-separated). To l
 ### Using the IDE
 
 *   **Run:** press **▶ RUN**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) from anywhere on the page.
-    Text in the STDIN box is fed to `ask()` calls, one line each. Output appears while the program runs.
+    Text in the **Input** box is fed to `ask()` calls, one line each. Output appears while the program runs.
 *   **■ Stop:** stops a running program (or press **Esc**). In safe mode it stops any program at once; on your own
     computer (full mode) it stops it at its next loop step or function call. Only one single, very long calculation
     (like `10 ** 10 ** 9`) runs to its end in the background first.
@@ -265,7 +265,7 @@ All in the `examples/` folder, all in the IDE's Examples menu, and all runnable 
 | `live_monitor.bl` | A water tank charted live while the program runs, with alarm limits (`monitor` extension) |
 | `plant_monitor.bl` | A simulated tank read over Modbus and a simulated multimeter, recorded together (`modbus`, `serial`, `daq`) |
 
-The [cookbook](https://github.com/Brayowekesa/branlang/blob/master/docs/COOKBOOK.md) has fifteen worked problems with their output and charts, six of them from
+The [cookbook](https://github.com/Brayowekesa/branlang/blob/master/docs/COOKBOOK.md) has sixteen worked problems with their output and charts, six of them from
 this list: circuits, structures, heat, fluids, control, signals, lab data and matrices.
 
 To add your own, drop a `.bl` file in `examples/`. Its first comment line is the title shown in the menu and
@@ -314,8 +314,8 @@ bran> square(7)
 
 *   Variables, functions and classes persist between inputs.
 *   An expression on its own (or a function call) prints its value, unless it is `null`.
-*   A line ending in `:` starts a block; finish it with an empty line. Open brackets also continue the input.
-*   Errors are reported and the session carries on. Type `exit` (or press Ctrl-D) to quit.
+*   A line ending in `:` starts a block; finish it with an empty line. An open `[` or `{` also continues the input.
+*   Errors are reported and the session carries on. Type `exit` or `exit()` (or press Ctrl-D) to quit.
 
 ## Editor support
 
@@ -436,11 +436,11 @@ plot.show()
 
 *   On the command line, `plot.show()` saves the chart as `plot1.svg` (then `plot2.svg`, ...) and prints where it went. Open the file in any web browser.
     In the web IDE the chart appears below the output.
-*   Draw: `plot.line(x, y)`, `plot.scatter(x, y)`, `plot.bar(labels, values)`, `plot.func(f, xmin, xmax)`.
-    Each takes an optional last argument, a label for the legend. Several calls draw on the same chart in different colours.
+*   Draw: `plot.line(x, y)`, `plot.scatter(x, y)`, `plot.bar(labels, values)`, `plot.func(f, xmin, xmax)`,
+    and `plot.histogram(data)` for how often values occur (`plot.histogram(data, 20)` for 20 bars). Each takes an optional last argument, a label for the legend. Several calls draw on the same chart in different colours.
 *   Decorate: `plot.title(text)`, `plot.xlabel(text)`, `plot.ylabel(text)`, `plot.grid(false)` to hide the grid.
 *   Logarithmic axes: `plot.log_x()` and `plot.log_y()` space 1, 10, 100, ... evenly, for frequencies, decay and anything
-    else that covers a wide range. They show only numbers above 0, and not bar charts. Call `plot.log_x()` before `plot.func`.
+    else that covers a wide range. They show only numbers above 0, and not bar charts or histograms. Call `plot.log_x()` before `plot.func`.
 *   Finish: `plot.show()`, or `plot.save("chart.svg")` to choose the file name. Both start a new, empty chart.
     `plot.clear()` throws away the current chart.
 *   `plot.func` skips points where the function fails or gives no number (like `1 / x` at 0), leaving a gap.
@@ -651,7 +651,7 @@ like built-in modules, with `import "name"`. BranLang comes with these (each has
 | Extension | What it does | Uses |
 |---|---|---|
 | `control` | transfer functions, PID, step and Bode responses, stability | nothing |
-| `daq` | simulated signals, recording several channels, smoothing, threshold crossings, CSV logs | files |
+| `daq` | simulated signals, recording several channels, smoothing, threshold crossings, CSV files from a spreadsheet or instrument | files |
 | `serial` | serial/USB instruments with SCPI commands; simulated multimeter, power supply and echo | hardware |
 | `modbus` | Modbus TCP and RTU client (registers and coils); a simulated water tank | network, hardware |
 | `plc` | Siemens S7 client (S7comm, port 102): data blocks, merkers, inputs and outputs by address like `DB1.DBD4`, tags; a simulated S7 PLC with a tank | network, hardware |
@@ -812,7 +812,7 @@ The latest results from a completely fresh setup are in [docs/TEST_RESULTS.md](h
 ## Project direction and contributing
 
 - [docs/TUTORIAL.md](https://github.com/Brayowekesa/branlang/blob/master/docs/TUTORIAL.md): the tutorial for complete beginners, 11 lessons with exercises.
-- [docs/COOKBOOK.md](https://github.com/Brayowekesa/branlang/blob/master/docs/COOKBOOK.md): fifteen complete engineering and math programs to copy and change.
+- [docs/COOKBOOK.md](https://github.com/Brayowekesa/branlang/blob/master/docs/COOKBOOK.md): sixteen complete engineering and math programs to copy and change.
 - [docs/LANGUAGE.md](https://github.com/Brayowekesa/branlang/blob/master/docs/LANGUAGE.md): the language reference. Every statement, operator and built-in, with a
   working example for each. It is generated by `python tools/gen_language_doc.py` from `docs/language_template.md`
   (the hand-written part) and `branlang/stdlib/reference.py` (the built-ins); edit those, not LANGUAGE.md.

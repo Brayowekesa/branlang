@@ -41,6 +41,8 @@ def not_callable_message(name, value):
     name is None when the called value has no name, like 3(x + 1)."""
     what = f"'{name}'" if name else "This value"
     if value is None:
+        if name and name.endswith((".keys", ".values", ".items")):
+            return f"{what} is null, so it can't be called. To go through the names in an object, use: for name in object:"
         return f"{what} is null, so it can't be called. Is the name spelled right?"
     message = f"{what} is {a_type(value)}, not a function, so it can't be called."
     if isinstance(value, (int, float, complex)) and not isinstance(value, bool):
@@ -67,6 +69,22 @@ _ARRAY_MEMBER_HINTS = {
     "reverse": "To reverse, use: reverse(array)", "join": "To join the items, use: join(array, \", \")",
     "map": "Use: map(array, fn(x) => x * 2)", "filter": "Use: filter(array, fn(x) => x > 0)",
     "reduce": "Use: reduce(array, fn(a, b) => a + b, 0)",
+    **dict.fromkeys(("contains", "includes", "has"), "To look for an item, use: len(filter(array, fn(x) => x == item)) > 0"),
+    **dict.fromkeys(("max", "min"), "Use: max(array) or min(array)"),
+    **dict.fromkeys(("sum", "mean", "average"), "It is in the stats module, like: stats.sum(array)"),
+    "slice": "For a part of an array, use: map(range(start, end), fn(i) => array[i])",
+}
+
+# The same for a text: "abc".toUpperCase() -> upper.
+_TEXT_METHOD_HINTS = {
+    **dict.fromkeys(("toUpperCase", "toUpper", "uppercase"), "Did you mean 'upper'?"),
+    **dict.fromkeys(("toLowerCase", "toLower", "lowercase"), "Did you mean 'lower'?"),
+    "strip": "Did you mean 'trim'?", "replaceAll": "Did you mean 'replace'?",
+    **dict.fromkeys(("includes", "find", "index", "indexOf", "startswith", "startsWith"), "To look for a text inside it, use: text.contains(\"abc\")"),
+    **dict.fromkeys(("length", "len", "size"), "For the length of a text, use len(text)."),
+    **dict.fromkeys(("ljust", "rjust", "center", "padEnd", "padStart"), "To line up columns, use: show_table([\"x\", \"y\"], rows)"),
+    "format": "To put values into a text, write them in { }, like: \"x = {round(x, 2)} m\"",
+    "join": "To join the items of an array, use: join(array, \", \")",
 }
 
 
@@ -153,13 +171,8 @@ def call_string_method(Error, text, name, args):
         if len(args) != 2: raise Error("replace() requires two arguments.")
         return text.replace(need_text(args[0], "takes two texts: old and new"),
                             need_text(args[1], "takes two texts: old and new"))
-    hint = ""
-    if name in ("length", "len", "size"): hint = " For the length of a text, use len(text)."
-    elif name in ("ljust", "rjust", "center", "padEnd", "padStart"):
-        hint = " To line up columns, use: show_table([\"x\", \"y\"], rows)"
-    elif name == "format": hint = " To put values into a text, write them in { }, like: \"x = {round(x, 2)} m\""
-    elif name == "strip": hint = " Did you mean 'trim'?"
-    raise Error(f"String has no method named '{name}'.{hint}")
+    hint = _TEXT_METHOD_HINTS.get(name, "A text has: upper, lower, trim, contains, split and replace.")
+    raise Error(f"String has no method named '{name}'. {hint}")
 
 
 def file_problem(error, path):

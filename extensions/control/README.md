@@ -84,9 +84,33 @@ at `points` frequencies (default 200), spaced evenly on a log scale from `w_min`
 The phase is unwrapped: it is added up from each pole and zero, so it does not jump by 360 degrees.
 To draw a Bode plot, call `plot.log_x()` for a logarithmic frequency axis (see `examples/bode_damping.bl`).
 
+## Stability margins
+
+`control.stability_margins(sys)` (`control.margin`) says how far a feedback loop is from becoming unstable. `sys` is the
+open loop: controller times plant, before you close it with `control.closed_loop`.
+
+```branlang
+import "control"
+mem open = control.transfer_function([1], [1, 3, 2, 0])   // 1 / (s (s + 1) (s + 2))
+mem m = control.stability_margins(open)
+show(m.gain_margin, m.phase_margin)   // 6.0 53.41078618
+show(m.stable)                        // true
+```
+
+- `gain_margin`, `gain_margin_db`: the gain can grow by this factor before the loop becomes unstable. `null` when no gain does
+  that. Less than 1 means: below this factor of today's gain the loop changes between stable and unstable.
+- `phase_margin`: how many degrees of extra delay the loop can take. `null` when the gain is never 1.
+- `w_phase_180`, `w_gain_1`: the frequencies (rad/s) where the two are measured: where the phase is -180 degrees, and where
+  the gain is 1.
+- `stable`: whether the closed loop is stable with today's gain. Look here first: for a system that crosses more than once,
+  the numbers are for the crossing that is nearest to the limit.
+
+As a rule of thumb, aim for a gain margin of at least 2 (6 dB) and a phase margin of 45 to 60 degrees.
+
 ## Examples and tests
 
 - `examples/pid_tuning.bl`: P, PI and PID control of a slow plant, with step summaries and a plot.
 - `examples/bode_damping.bl`: Bode magnitude and phase for three damping ratios.
+- `examples/stability_margins.bl`: how much gain a loop can take, and what happens close to the limit.
 - `tests/*.bl` with `.out` / `.err`: golden tests for both engines.
 - `tests/check_control.py`: numerical checks against textbook results (run with `python extensions/control/tests/check_control.py`).

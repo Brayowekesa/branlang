@@ -1,0 +1,23 @@
+// How much gain can a control loop take?
+// More gain makes a loop faster, until it starts to swing. The stability margins say how far away that is.
+import "control"
+import "plot"
+
+// A motor with a slow sensor: 1 / (s (s + 1) (0.5 s + 1))
+mem plant = control.transfer_function([1], [0.5, 1.5, 1, 0])
+mem limit = control.stability_margins(plant).gain_margin
+show("The loop becomes unstable at a gain of {round(limit, 2)}")
+
+mem rows = []
+for gain in [0.4, 1, 2, 2.8]:
+    mem open = control.series(gain, plant)
+    mem m = control.stability_margins(open)
+    mem response = control.step_response(control.closed_loop(open), 25)
+    push(rows, [gain, m.gain_margin_db, m.phase_margin, control.step_summary(response).peak])
+    plot.line(response.t, response.y, "gain {gain}")
+show_table(["gain", "gain margin (dB)", "phase margin (deg)", "highest position"], rows, 2)
+
+plot.name("Close to the limit, the loop keeps swinging")
+plot.xlabel("time (s)")
+plot.ylabel("position")
+plot.show()

@@ -86,6 +86,9 @@ Each of these changes what a program means, so it needs a decision-log entry (RO
 - **`x =+ 1`** stores 1, because it reads as `x = (+1)`. Could be an error.
 - **`sort(a)` on its own line** does nothing visible, because it returns a sorted copy. Could be an error, like `1 + 2`
   on its own line.
+- **`-x ** 2`** is `(-x) ** 2`, so 9 for `x = 3`, where school books, Python and MATLAB give -9. Formulas such as the bell curve
+  `math.exp(-(t ** 2))` come out wrong without an error when the brackets are forgotten. Could follow the school rule. (Found
+  2027-01-02; the tutorial and the reference warn about it.)
 - **Characters of a text**: there is no way to get one. `"abc"[0]`, `for c in "abc":` and `split("")` are all errors.
 - **`return` without a value** could mean `return null`.
 

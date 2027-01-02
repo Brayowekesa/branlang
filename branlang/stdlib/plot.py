@@ -10,13 +10,17 @@
 import math
 import os
 import re
+from bisect import bisect_right
+from fractions import Fraction
 from html import escape
 
 from .. import stdlib
 from ..common import to_text
 from ..natives import file_problem, type_name
+from .solve import as_written
 
 WIDTH, HEIGHT = 640, 420
+MAX_BARS = 200  # of a histogram
 SAMPLES = 200  # plot.func evaluates the function at SAMPLES + 1 evenly spaced x values
 
 # Categorical colours, always used in this order (validated for colour-blind separation).
@@ -98,6 +102,27 @@ def _tick_text(v, step):
     return f"{v:.{decimals}f}"
 
 
+# ---- histograms ------------------------------------------------------------------
+def _edges(values, bars):
+    """Where the bars of a histogram start, and where the last one ends. Without a number of bars the edges are
+    round numbers, and a few different whole numbers (dice, marks) get one bar each, in the middle above the number."""
+    lo, hi = min(values), max(values)
+    whole = all(v == int(v) for v in values)
+    if bars is None and whole and hi - lo <= 20:
+        return [int(lo) + i - 0.5 for i in range(int(hi - lo) + 2)]
+    lo, hi = _pad_flat(lo, hi)
+    if bars is not None:
+        start, step = as_written(lo), (as_written(hi) - as_written(lo)) / bars
+        return [float(start + step * i) for i in range(bars + 1)]
+    wanted = (hi - lo) / (math.ceil(math.log2(len(values))) + 1)  # Sturges' rule
+    power = math.floor(math.log10(wanted))
+    step = min((Fraction(m) * Fraction(10) ** power for m in (1, 2, 5, 10)), key=lambda s: abs(math.log(s / Fraction(wanted))))
+    if whole:
+        step = max(step, Fraction(1))
+    first, last = math.floor(as_written(lo) / step), math.ceil(as_written(hi) / step)
+    return [float(step * i) for i in range(first, last + 1)]
+
+
 # ---- logarithmic axes: the ends are powers of ten (2 is 100), the ticks are values ----
 def _log_range(values, snap):
     """The ends of the axis for these values. With snap it grows to whole powers of ten."""
@@ -174,7 +199,8 @@ def build(ctx):
             raise Error(f"plot.{name}(): {what} must be an array of numbers, not {type_name(value)}.")
         for i, v in enumerate(value):
             if not _is_number(v):
-                raise Error(f"plot.{name}(): {what}[{i}] is {type_name(v)} '{to_text(v)}', but every item must be a number.")
+                found = "null" if v is None else f"{type_name(v)} '{to_text(v)}'"
+                raise Error(f"plot.{name}(): {what}[{i}] is {found}, but every item must be a number.")
             if not math.isfinite(v):
                 raise Error(f"plot.{name}(): {what}[{i}] is {v}; plots need finite numbers.")
         return [float(v) for v in value]
@@ -193,7 +219,10 @@ def build(ctx):
     def add(name, series):
         kinds = fig().kinds()
         if kinds and (("bar" in kinds) != (series["kind"] == "bar")):
-            raise Error(f"plot.{name}(): a bar chart can't share a figure with lines or points. "
+            raise Error(f"plot.{name}(): a bar chart can't share a figure with lines, points or a histogram. "
+                        "Call plot.show() (or plot.clear()) first to start a new figure.")
+        if "histogram" in kinds and series["kind"] == "histogram":
+            raise Error(f"plot.{name}(): a figure can hold only one histogram. "
                         "Call plot.show() (or plot.clear()) first to start a new figure.")
         if len(fig().series) >= len(COLORS):
             raise Error(f"plot.{name}(): a figure can hold at most {len(COLORS)} series.")
@@ -225,6 +254,32 @@ def build(ctx):
                 raise Error("plot.bar(): every bar series in one figure needs the same labels in the same order.")
         label = text_arg("bar", args[2], "series label") if len(args) == 3 and args[2] is not None else None
         add("bar", {"kind": "bar", "categories": names, "values": values, "label": label})
+
+    def histogram(args):
+        check_count("histogram", args, 1, 3, "an array of numbers, and optionally how many bars and a label: "
+                                             "plot.histogram(data) or plot.histogram(data, 10, \"label\")")
+        values = numbers("histogram", args[0], "data")
+        if not values:
+            raise Error("plot.histogram(): the array is empty, so there is nothing to draw.")
+        bars = args[1] if len(args) > 1 else None
+        if bars is not None and not (_is_finite_number(bars) and bars == int(bars) and 1 <= bars <= MAX_BARS):
+            raise Error(f"plot.histogram(): the number of bars must be a whole number from 1 to {MAX_BARS}, "
+                        f"not {to_text(bars) if _is_number(bars) else type_name(bars)}.")
+        label = text_arg("histogram", args[2], "label") if len(args) == 3 and args[2] is not None else None
+        if not math.isfinite(max(values) - min(values)):
+            raise Error("plot.histogram(): the values are too large to draw.")
+        try:
+            edges = _edges(values, None if bars is None else int(bars))
+        except (OverflowError, ValueError, ZeroDivisionError):  # steps smaller than the smallest number there is
+            raise Error("plot.histogram(): the values are too close together to draw.") from None
+        counts = [0] * (len(edges) - 1)
+        for v in values:  # a value on the border of two bars counts for the right one, except at the very end
+            counts[min(max(bisect_right(edges, v) - 1, 0), len(counts) - 1)] += 1
+        outline = [(edges[0], 0.0)]
+        for i, n in enumerate(counts):
+            outline += [(edges[i], float(n)), (edges[i + 1], float(n))]
+        add("histogram", {"kind": "histogram", "edges": edges, "counts": counts, "label": label,
+                          "segments": [outline + [(edges[-1], 0.0)]]})
 
     def func(args):
         check_count("func", args, 3, 4, "a function, xmin, xmax and an optional label: "
@@ -302,6 +357,9 @@ def build(ctx):
         if "bar" in figure.kinds():
             raise Error(f"plot.{name}(): a bar chart can't have a logarithmic axis, because bars start at 0 and that axis "
                         "has no 0. Use plot.points or plot.line.")
+        if "histogram" in figure.kinds():
+            raise Error(f"plot.{name}(): a histogram can't have a logarithmic axis, because its bars start at 0 and that "
+                        "axis has no 0.")
         for s in figure.series:
             if s.get("function") and figure.log_y:
                 parts = [[]]
@@ -326,7 +384,7 @@ def build(ctx):
     def finished_svg(name):
         if not fig().series:
             raise Error(f"plot.{name}(): there is nothing to {name} yet. Draw something first with "
-                        "plot.line, plot.scatter, plot.bar or plot.func.")
+                        "plot.line, plot.scatter, plot.bar, plot.histogram or plot.func.")
         figure, state["figure"] = fig(), Figure()
         check_log(name, figure)
         try:
@@ -367,7 +425,7 @@ def build(ctx):
         state["figure"] = Figure()
 
     return {
-        "line": line, "scatter": scatter, "bar": bar, "func": func,
+        "line": line, "scatter": scatter, "bar": bar, "func": func, "histogram": histogram,
         "title": setter("title", "title"), "xlabel": setter("xlabel", "xlabel"),
         "ylabel": setter("ylabel", "ylabel"), "grid": grid,
         "log_x": log_axis("log_x"), "log_y": log_axis("log_y"),
@@ -385,6 +443,8 @@ def render(figure):
     """The figure as a standalone SVG document."""
     series = figure.series
     is_bar = series[0]["kind"] == "bar"
+    counting = any(s["kind"] == "histogram" for s in series)
+    ylabel = "count" if counting and figure.ylabel is None else figure.ylabel
     log_x, log_y = figure.log_x, figure.log_y
     out = []
 
@@ -400,10 +460,11 @@ def render(figure):
             ylo, yhi = _log_range(ys, snap=True)
             ys = [math.log10(y) for y in ys]
         else:
-            ylo, yhi, yticks, ystep = _ticks(min(ys), max(ys), 6, snap=True)
+            # Up to 6 steps, and for a histogram no halves: 1.5 values can't fall in a bar.
+            ylo, yhi, yticks, ystep = _ticks(min(ys), max(ys), min(6, max(1, int(max(ys)))) if counting else 6, snap=True)
         # Leave a little room so a line or point at the very top/bottom isn't hidden by the frame.
         margin = (yhi - ylo) * 0.04
-        if min(ys) - ylo < margin * 0.5: ylo -= margin
+        if min(ys) - ylo < margin * 0.5 and not (counting and min(ys) >= 0): ylo -= margin
         if yhi - max(ys) < margin * 0.5: yhi += margin
         only_lines = all(s["kind"] == "line" for s in series)
         xmin, xmax = _log_range(xs, snap=False) if log_x else (min(xs), max(xs))
@@ -422,7 +483,7 @@ def render(figure):
     else:
         ytexts = [_tick_text(t, ystep) for t in yticks]
     left = 16 + max(_text_width(t) for t in ytexts) + 10
-    if figure.ylabel:
+    if ylabel:
         left += 22
     top = 50 if figure.title else 22
     rotate = False
@@ -517,12 +578,18 @@ def render(figure):
             out.append(f'<line x1="{_f(sx(0))}" y1="{top}" x2="{_f(sx(0))}" y2="{_f(top + ph)}" '
                        f'stroke="{ZERO}"/>')
         out.append('<g clip-path="url(#plot-area)">')
-        # Lines first, then points on top of them; colours stay in series order.
-        order = sorted(range(len(series)), key=lambda i: series[i]["kind"] == "scatter")
+        # A histogram first, lines on top of it, then points on top of them; colours stay in series order.
+        order = sorted(range(len(series)), key=lambda i: ("histogram", "line", "scatter").index(series[i]["kind"]))
         for si in order:
             s = series[si]
             color = COLORS[si]
-            if s["kind"] == "line":
+            if s["kind"] == "histogram":
+                for x0, x1, n in zip(s["edges"], s["edges"][1:], s["counts"]):
+                    if n:
+                        out.append(f'<rect x="{_f(sx(x0) + 0.75)}" y="{_f(sy(n))}" width="{_f(max(sx(x1) - sx(x0) - 1.5, 0.5))}" '
+                                   f'height="{_f(sy(0) - sy(n))}" fill="{color}" fill-opacity="0.85">'
+                                   f'<title>{x0:.12g} to {x1:.12g}: {n}</title></rect>')
+            elif s["kind"] == "line":
                 for seg in s["segments"]:
                     if len(seg) == 1:
                         x, y = seg[0]
@@ -549,10 +616,10 @@ def render(figure):
     if figure.xlabel:
         out.append(f'<text x="{_f(left + pw / 2)}" y="{HEIGHT - 12}" text-anchor="middle" font-size="13" '
                    f'fill="{INK}">{_x(figure.xlabel)}</text>')
-    if figure.ylabel:
+    if ylabel:
         cy = top + ph / 2
         out.append(f'<text x="18" y="{_f(cy)}" text-anchor="middle" font-size="13" fill="{INK}" '
-                   f'transform="rotate(-90 18 {_f(cy)})">{_x(figure.ylabel)}</text>')
+                   f'transform="rotate(-90 18 {_f(cy)})">{_x(ylabel)}</text>')
 
     # Legend (top right, inside the plot) for labelled series.
     labelled = [(COLORS[i], s) for i, s in enumerate(series) if s["label"]]
@@ -573,6 +640,10 @@ def render(figure):
             for s in series:
                 if s["kind"] == "scatter":  # a point is about as wide as 3 marks on a line
                     marks.extend((sx(x), sy(y)) for x, y in s["points"] for _ in range(3))
+                    continue
+                if s["kind"] == "histogram":
+                    marks.extend((sx(x0 + (x1 - x0) * i / 4), sy(n * j / 10)) for x0, x1, n in
+                                 zip(s["edges"], s["edges"][1:], s["counts"]) if n for i in range(5) for j in range(11))
                     continue
                 for seg in s["segments"]:
                     seg = [(sx(x), sy(y)) for x, y in seg]

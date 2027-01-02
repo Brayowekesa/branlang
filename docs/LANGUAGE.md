@@ -1215,7 +1215,7 @@ short form 2
 
 `ask(prompt)` shows the prompt and returns the line the user types, as text. `askInt` and `askFloat` turn
 the answer into a whole or decimal number, and give an error (which `try`/`catch` can catch) if it is not
-one. In the web IDE, the lines of the STDIN box are the answers.
+one. In the web IDE, the lines of the Input box are the answers.
 
 <!-- check: stdin Ada\n3 -->
 ```branlang
@@ -1303,6 +1303,7 @@ examples use the plain-English one.
 | `control` | `control.steady_state_gain` | `control.dc_gain` |
 | `control` | `control.step_summary` | `control.step_info` |
 | `control` | `control.pid_controller` | `control.pid` |
+| `control` | `control.stability_margins` | `control.margin` |
 | `daq` | `daq.read` | `daq.value` |
 | `daq` | `daq.acquire` | `daq.record` |
 | `daq` | `daq.mean` | `daq.average` |
@@ -1312,6 +1313,7 @@ examples use the plain-English one.
 | `daq` | `daq.threshold` | `daq.crossings` |
 | `daq` | `daq.write_csv` | `daq.save_csv` |
 | `daq` | `daq.read_csv` | `daq.load_csv` |
+| `daq` | `daq.read_table` | `daq.load_table` |
 | `modbus` | `modbus.disconnect` | `modbus.close` |
 | `modbus` | `modbus.read_holding` | `modbus.read_registers` |
 | `modbus` | `modbus.read_input_registers` | `modbus.read_inputs` |
@@ -1515,6 +1517,7 @@ Load with `import "plot"`.
 | `plot.line(x, y)` | Draw a line through points. |  |
 | `plot.points(x, y)` | Draw points (a scatter plot). | `plot.scatter` |
 | `plot.bars(labels, values)` | Draw a bar chart. | `plot.bar` |
+| `plot.histogram(data, bars)` | Draw how often values occur: each bar counts the values in one step. Without bars (how many), the steps are round numbers. |  |
 | `plot.show()` | Show the chart (saves plot1.svg on the command line). |  |
 | `plot.name(text)` | Give the chart a title. | `plot.title` |
 | `plot.xlabel(text)` | Label the x axis. |  |
@@ -1566,7 +1569,7 @@ Load with `import "genz"`.
 
 ### control (extension)
 
-A bundled extension; load with `import "control"`. Control systems: transfer functions, block diagrams, step and impulse responses, PID controllers, poles, stability and Bode plots. Pure computation.
+A bundled extension; load with `import "control"`. Control systems: transfer functions, block diagrams, step and impulse responses, PID controllers, poles, stability, Bode plots and stability margins. Pure computation.
 
 | Use | What it does | Other names |
 | --- | --- | --- |
@@ -1597,6 +1600,8 @@ A bundled extension; load with `import "control"`. Control systems: transfer fun
 | `control.step_info(result)` | Short name for control.step_summary. | `control.step_summary` |
 | `control.frequency_response(sys, w_min, w_max, points)` | Bode data from w_min to w_max rad/s (log spaced, points optional, default 200); gives {w, magnitude_db, phase_deg}. Also control.bode. | `control.bode` |
 | `control.bode(sys, w_min, w_max, points)` | Short name for control.frequency_response. | `control.frequency_response` |
+| `control.stability_margins(sys)` | How far the loop around sys is from unstable: {gain_margin, gain_margin_db, phase_margin, w_phase_180, w_gain_1, stable}. sys is the open loop (controller times plant). Also control.margin. | `control.margin` |
+| `control.margin(sys)` | Short name for control.stability_margins. | `control.stability_margins` |
 
 ### daq (extension)
 
@@ -1616,7 +1621,9 @@ A bundled extension; load with `import "daq"`. Data acquisition: sample simulate
 | `daq.resample(recording, rate)` | The recording at a new rate (samples per second), by straight-line interpolation between samples. |  |
 | `daq.crossings(data, level, name)` | Where a channel crosses level: an array of {t, direction} with direction "up" or "down" (t is interpolated). For an array, t is the position. | `daq.threshold(data, level, name)` |
 | `daq.save_csv(recording, file)` | Write the recording to a CSV file with the header t,<channel names>; gives the number of rows. Off in the web playground. | `daq.write_csv(recording, file)` |
-| `daq.load_csv(file)` | Read a CSV file (header t,<channel names>, then numbers) back as a recording. Off in the web playground. | `daq.read_csv(file)` |
+| `daq.load_csv(file)` | Read a CSV file as a recording: the first column is the time, the others are the channels, with their names on the first line. Commas, semicolons or tabs. Off in the web playground. | `daq.read_csv` |
+| `daq.load_table(file)` | Read any CSV file as an object with one array per column: table.mass, table["length (m)"]. Numbers, text, and null for an empty cell. Off in the web playground. | `daq.read_table` |
+| `daq.full_rows(table, columns)` | The table without the rows that have an empty cell (null) in one of these columns. Without columns: in any column. |  |
 | `daq.logger(file, names)` | Start a CSV log file with the header t,<names> (overwrites the file) and give a logger for daq.log. |  |
 | `daq.log(logger, t, values)` | Append one row (time t and one value per channel) to a logger's file; gives the number of rows logged so far. |  |
 

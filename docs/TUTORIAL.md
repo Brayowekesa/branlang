@@ -291,6 +291,19 @@ show(Speed)
 BranLang Error (line 2): Undefined variable 'Speed'. Did you mean 'speed'? Capital letters matter.
 ```
 
+**A minus in front of a power.** This one gives no error. In school, -3² is -9, but BranLang takes the minus first, so
+`-x ** 2` is (-3) times (-3). Put the power in brackets:
+
+```branlang
+mem x = 3
+show(-x ** 2)
+show(-(x ** 2))
+```
+```output
+9
+-9
+```
+
 ### Exercises
 
 1. A room is 4.2 m long, 3.5 m wide and 2.5 m high. Store the three sizes in variables. Print the floor area and
@@ -347,7 +360,7 @@ of letters, counting the space.
 
 A program can ask the person who runs it a question. `ask` gives you their answer as text. `askInt` gives a whole
 number, and `askFloat` gives a decimal number. In the terminal, BranLang waits while you type. In the web IDE,
-write the answers in the **STDIN** box before you press RUN, one on each line. With the answers `Ada` and `2.5`:
+write the answers in the **Input** box before you press RUN, one on each line. With the answers `Ada` and `2.5`:
 
 <!-- check: stdin Ada\n2.5 -->
 ```branlang
@@ -1278,6 +1291,13 @@ Plot saved to /home/you/branlang/plot1.svg
 `plot.bars` compares things that have names. This line draws a bar for each room:
 `plot.bars(["Kitchen", "Hall", "Office"], [320, 90, 210])`.
 
+`plot.histogram` shows how often values occur, for example when you measure the same thing many times. This line gives one
+bar for each mark from 1 to 5: `plot.histogram([3, 4, 4, 5, 2, 4, 3, 5, 4, 1])`. For numbers with decimals, each bar
+counts the values in one step, such as 5.8 to 5.85. `plot.histogram(data, 20)` makes 20 bars.
+
+Are your measurements in a spreadsheet? The cookbook shows how to
+[read them from a file](COOKBOOK.md#16-measurements-from-a-spreadsheet).
+
 When the numbers cover a wide range, such as 10 to 100000, `plot.log_x()` or `plot.log_y()` gives every factor of 10 the
 same space on that axis. The [low-pass filter in the cookbook](COOKBOOK.md#3-a-low-pass-filter) uses it.
 
@@ -1493,7 +1513,7 @@ you programmed it yourself.
 
 ## Where to go next
 
-- The [cookbook](COOKBOOK.md) has fifteen complete programs for real engineering problems, each with its output and a
+- The [cookbook](COOKBOOK.md) has sixteen complete programs for real engineering problems, each with its output and a
   short explanation. Find one close to your own problem and change the numbers.
 - The web IDE has an **Examples** menu with bigger programs: a bending beam, a baseball with air drag, an electric
   circuit, heat loss through a wall and more. The same files are in the [examples](../examples) folder.

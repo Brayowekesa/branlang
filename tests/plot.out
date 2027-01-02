@@ -12,7 +12,7 @@ bars: 5 true false
 Plot saved to tests/_plot_test.svg
 Plot saved to tests/_plot_test.svg
 tick 4: true
-error: plot.show(): there is nothing to show yet. Draw something first with plot.line, plot.scatter, plot.bar or plot.func.
+error: plot.show(): there is nothing to show yet. Draw something first with plot.line, plot.scatter, plot.bar, plot.histogram or plot.func.
 lengths -> plot.line(): x has 3 values but y has 2; they must be the same length.
 not numbers -> plot.scatter(): x[1] is string 'two', but every item must be a number.
 not array -> plot.line(): x must be an array of numbers, not int.
@@ -23,7 +23,7 @@ func range -> plot.func(): xmin (3) must be smaller than xmax (1).
 no numbers -> plot.func(): the function gave no numbers between 0 and 1 (it returned string 'hi' at x = 0).
 save ext -> plot.save(): 'chart.png' must end in .svg (plots are saved as SVG images).
 grid -> plot.grid() takes true or false, not string.
-mix bar -> plot.bar(): a bar chart can't share a figure with lines or points. Call plot.show() (or plot.clear()) first to start a new figure.
-save empty -> plot.save(): there is nothing to save yet. Draw something first with plot.line, plot.scatter, plot.bar or plot.func.
+mix bar -> plot.bar(): a bar chart can't share a figure with lines, points or a histogram. Call plot.show() (or plot.clear()) first to start a new figure.
+save empty -> plot.save(): there is nothing to save yet. Draw something first with plot.line, plot.scatter, plot.bar, plot.histogram or plot.func.
 kept
 done

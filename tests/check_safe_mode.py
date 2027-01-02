@@ -64,6 +64,9 @@ CASES = {
                                                    'plot.func(g, 0, 1)', False, STOPPED, "", 0),
     "a text of a million million characters stopped": ('mem a = [1]\nfor i from 1 to 40:\n    a = [a, a]\n'
                                                       'try:\n    show(a)\ncatch e:\n    show(e)', False, STOPPED, "", 0),
+    **{f"a long calculation in one call stopped: {call}": (f'import "{call.split(".")[0]}"\nimport "matrix"\nshow("start")\n'
+                                                           f'mem A = matrix.identity(500)\nmem x = range(400000)\n{call}', False, STOPPED, "start\n", 0)
+       for call in ("matrix.times(A, A)", "matrix.inverse(A)", "math.fft(x)", "stats.fit_polynomial(x, x, 20)")},
     # 220,000 characters are printed; the first 100,000 are kept (ending part-way through a line).
     "huge output cut off": ('for i from 1 to 20000:\n    show("0123456789")\nshow("done")', True, None,
                             ("0123456789\n" * 20000)[:100_000] + "\n" + CUT_OFF, 0),
@@ -156,18 +159,32 @@ if flask is not None:
     # /complete never shows the API key, even when the request fails.
     secret = "test-secret-key-1234"
     os.environ["GOOGLE_API_KEY"] = secret
+    autocomplete, web.app.config["AUTOCOMPLETE"] = web.app.config["AUTOCOMPLETE"], True
     seen = {}
 
     def failing_post(url, **kwargs):
         seen["url"] = url
         raise web.requests.ConnectionError(f"could not connect to {url} with key {secret}")
 
+    class Reply:
+        def __init__(self, status_code, text=""): self.status_code, self.text = status_code, text
+        def json(self): return {"candidates": [{"content": {"parts": [{"text": self.text}]}}]}
+
     real_post, web.requests.post = web.requests.post, failing_post
     try:
         response = client.post("/complete", json={"code": "mem x = "})
+        for reply, words in ((Reply(200, "```branlang\n5\n```"), {"completion": "5"}),
+                             (Reply(404, secret), "there is no AI model called"), (Reply(403, secret), "refused GOOGLE_API_KEY"),
+                             (Reply(429, secret), "too many requests"), (Reply(500, secret), "answered with status 500.")):
+            web.requests.post = lambda url, **kwargs: reply
+            got = client.post("/complete", json={"code": "mem x = "}).get_json()
+            check(f"/complete when the service answers {reply.status_code}",
+                  got == words if isinstance(words, dict) else words in got["error"] and secret not in got["error"], got)
     finally:
         web.requests.post = real_post
         os.environ.pop("GOOGLE_API_KEY", None)
+        web.app.config["AUTOCOMPLETE"] = autocomplete
+    check("/complete asked the service", "generativelanguage" in seen.get("url", ""), seen)
     check("/complete hides the key", secret not in response.get_data(as_text=True), response.get_data(as_text=True))
     check("/complete keeps the key out of the URL", secret not in seen.get("url", ""), seen.get("url"))
 

@@ -37,6 +37,31 @@ ALIASES = {
 }
 
 
+_ONE_CHART = "Every chart is a picture of its own: call plot.show() after each one."
+_FITS = "The axes fit what is drawn. To look at a part, draw only that part."
+# Names from Python and MATLAB that no similar name here explains: (module, name) -> what to write.
+MEMBER_HINTS = {
+    ("math", "ln"): "The natural logarithm is math.log(x).",
+    ("math", "nan"): "For a missing value, use null.", ("math", "NaN"): "For a missing value, use null.",
+    ("math", "pow"): "For a power, use '**', like: x ** 2",
+    ("math", "derivative"): "It is in the solve module: solve.slope",
+    ("solve", "derivative"): "Did you mean 'slope'?",
+    ("solve", "integral"): "Did you mean 'area'?",
+    ("matrix", "determinant"): "Did you mean 'det'?",
+    ("stats", "hist"): "To draw how often values occur, use plot.histogram(data).",
+    ("stats", "histogram"): "To draw how often values occur, use plot.histogram(data).",
+    ("plot", "plot"): "To draw a line, use plot.line(x, y). To draw a function, use plot.graph(f, xmin, xmax).",
+    ("plot", "legend"): "Give a label as the last argument, and the legend appears, like: plot.line(x, y, \"speed\")",
+    ("plot", "label"): "Give a label as the last argument, and the legend appears, like: plot.line(x, y, \"speed\")",
+    ("plot", "pie"): "To compare parts, use plot.bars(labels, values).",
+    ("plot", "figure"): _ONE_CHART, ("plot", "subplot"): _ONE_CHART, ("plot", "subplots"): _ONE_CHART,
+    ("plot", "xlim"): _FITS, ("plot", "ylim"): _FITS, ("plot", "axis"): _FITS,
+    ("plot", "semilogx"): "Call plot.log_x() first, then plot.line(x, y).",
+    ("plot", "semilogy"): "Use plot.line(x, y) and plot.log_y().",
+    ("plot", "loglog"): "Call plot.log_x() and plot.log_y(), then plot.line(x, y).",
+}
+
+
 class Module(dict):
     """A loaded built-in module: an object whose members are its functions and values.
     Unlike a plain object, reading a member that doesn't exist is an error."""
@@ -47,10 +72,13 @@ class Module(dict):
     def missing_member_message(self, key):
         import difflib
         message = f"Module '{self.name}' has no member '{key}'."
-        if self.name == "math" and key == "ln": return message + " The natural logarithm is math.log(x)."
+        if (self.name, key) in MEMBER_HINTS: return message + " " + MEMBER_HINTS[self.name, key]
         if self.name == "math" and key in ("abs", "round", "max", "min"):
             return message + f" It needs no module: write {key}(...) without 'math.'."
         if f"random_{key}" in self: return message + f" Did you mean 'random_{key}'?"
+        homes = [home for home in ("math", "stats", "solve", "matrix", "plot") if key in member_names(home)]
+        if homes and self.name in MODULE_NAMES and self.name not in homes:
+            return message + f" It is in the {homes[0]} module: {homes[0]}.{key}"
         close = difflib.get_close_matches(str(key), list(self.keys()), n=1)
         return message + (f" Did you mean '{close[0]}'?" if close else "")
 
@@ -86,15 +114,19 @@ def load_module(name, Error, call, is_callable):
     return extensions.load_extension(name, Error, call, is_callable)
 
 
-_math_names = None
+_member_names = {}
+
+def member_names(module):
+    """The names in a built-in module, to help someone who looks for one of them in another place."""
+    if module not in _member_names:
+        from ..common import BranError
+        _member_names[module] = frozenset(load(module, BranError, None, None))
+    return _member_names[module]
+
 
 def math_names():
     """The names in the math module, to help someone who writes sin(x) instead of math.sin(x)."""
-    global _math_names
-    if _math_names is None:
-        from ..common import BranError
-        _math_names = frozenset(load("math", BranError, None, None))
-    return _math_names
+    return member_names("math")
 
 
 def looks_like_module_name(name):
@@ -400,6 +432,16 @@ class StopCheck:
             self.inner.tick()
         if self.stop.is_set():
             raise LimitError(STOPPED_MESSAGE)
+
+
+def check_time():
+    """For members with long calculations of their own, now and then (once per row of a matrix, ...): ends the
+    program when Stop was pressed (STOPPED_MESSAGE) or, in safe mode, when its time is up."""
+    if stop_requested():
+        raise LimitError(STOPPED_MESSAGE)
+    run_limits = limits()
+    if run_limits is not None and time.monotonic() > run_limits.deadline:
+        raise LimitError(time_limit_message(run_limits.time_limit))
 
 
 def sleep_until(target):
