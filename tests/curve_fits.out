@@ -30,7 +30,7 @@ stats.fit_formula(): 2 constants can't be found from 1 measurement; there must b
 stats.fit_formula(): the formula must give a number, but for x = 1 it gave a string ("text").
 math.log(): the logarithm is only defined for positive numbers, but got -1.
 stats.fit_formula(): the formula must be a function (e.g. fn(x) => x * x), not an array.
-stats.predict(): the first argument must be what stats.fit_polynomial or stats.best_fit gave. For your own formula, call it with fit.constants.
+stats.predict(): the first argument must be what stats.fit_polynomial or stats.best_fit gave. To use a formula of your own, call it: f(x, fit.constants[0], fit.constants[1], fit.constants[2]).
 stats.predict(): x must be a number, not a string ("3").
 stats.predict(): the first argument must be what stats.fit_polynomial or stats.best_fit gave.
 --- hard ones ---

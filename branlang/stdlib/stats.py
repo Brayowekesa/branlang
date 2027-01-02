@@ -262,7 +262,10 @@ def build(ctx):
         elif isinstance(fit, dict) and "slope" in fit and "intercept" in fit:
             coefficients = [check.real(E, full, fit[key], f"the {key}") for key in ("slope", "intercept")]
         else:
-            hint = (" For your own formula, call it with fit.constants." if isinstance(fit, dict) and "constants" in fit else "")
+            hint = ""
+            if isinstance(fit, dict) and isinstance(fit.get("constants"), list):  # of stats.fit_formula
+                values = ", ".join(f"fit.constants[{i}]" for i in range(min(len(fit["constants"]), 3)))
+                hint = f" To use a formula of your own, call it: f(x, {values}{', ...' if len(fit['constants']) > 3 else ''})."
             raise E(f"{full}(): the first argument must be what stats.fit_polynomial or stats.best_fit gave.{hint}")
         if isinstance(args[1], list):
             return [clean(_fit.value(coefficients, x)) for x in check.real_list(E, full, args[1], "x", 0)]
