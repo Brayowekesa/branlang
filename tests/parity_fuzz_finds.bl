@@ -45,3 +45,28 @@ fn import_inside(n):
     catch e:
         show(e)
 import_inside(300)
+
+// ask turns its question into text, also when the question isn't shown because nobody is at a keyboard.
+class Question:
+    fn __str__():
+        throw "this question has no text"
+attempt(fn() => ask(new Question()))
+
+// A file runs once for each file that imports it, also when its importer is called by the map of another file.
+write_file("output.txt", "fn each(f):\n    return map([1, 2], f)\nclass Caller:\n    fn init(f):\n        self.f = f\n    fn __str__():\n        return str(self.f(3))")
+import "././output.txt"
+write_file("output.txt", "show(\"the file runs\")\nmem loaded = 10")
+fn load_it(x):
+    import "./././output.txt"
+    return loaded + x
+show(load_it(0))
+show(each(load_it))
+show(new Caller(load_it))
+
+// A file that imports itself is stopped after the same number of times.
+write_file("test_output.txt", 0)
+write_file("output.txt", "write_file(\"test_output.txt\", int(read_file(\"test_output.txt\")) + 1)\nimport \"output.txt\"")
+try:
+    import "././././output.txt"
+catch e:
+    show(e, read_file("test_output.txt"))

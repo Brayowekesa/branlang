@@ -121,6 +121,7 @@ class VM:
         self.open_upvalues = {}  # stack slot -> open Upvalue pointing at it
         self.handlers = []
         self.max_frames = MAX_FRAMES  # less for a file imported inside a function (_file_exports)
+        self.imports = 0  # files being imported around this one (files that import each other never end)
         self.input = input_state or InputState(stdin_text)
         self.module_cache = module_cache if module_cache is not None else {}
         self.safe_limits = stdlib.limits()  # for on_this_thread
@@ -710,12 +711,14 @@ class VM:
         if exports is None:
             from .lexer import Lexer
             from .parser_ast import Parser
+            if self.imports >= MAX_FRAMES: raise VMError(RECURSION_MESSAGE)  # e.g. a file that imports itself
             source = stdlib.read_import_file(filename, VMError)  # also $BRANLANG_HOME/libs
             try:
                 script = Compiler().compile(Parser(Lexer(source).get_tokens(), file=filename).parse())
                 # Its own cache, as in the AST interpreter: a file that two files import runs once for each.
                 module_vm = VM(script, input_state=self.input)
                 module_vm.max_frames = self.max_frames - (len(self.frames) - 1)  # the calls running now count too
+                module_vm.imports = self.imports + 1
                 module_vm.limits = self.limits  # (a thread that an extension started has none of its own)
                 module_vm.run()
             except BranError as e:

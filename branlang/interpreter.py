@@ -91,7 +91,7 @@ def call_value(interpreter, callee, arguments):
 
 class _ThreadState(threading.local):
     """What a program's interpreters are doing in the current thread (see Interpreter._call_hook)."""
-    running = 0         # programs and imported files being run in this thread
+    running = None      # the interpreter of the program or imported file being run in this thread
     interpreter = None  # the interpreter made for this thread, if an extension started it
 
 _threads_lock = threading.Lock()  # for Interpreter._thread_calls
@@ -108,6 +108,7 @@ class Interpreter:
         self._limits = stdlib.run_ticker()  # safe-mode time limit and/or live-run Stop, else None
         self._depth = 0  # BranLang function calls running now on this interpreter (for `return`)
         self._calls = [0]  # the same, shared with the interpreters of imported files (for MAX_FRAMES)
+        self._imports = 0  # files being imported around this one (files that import each other never end)
         self._thread = _ThreadState()
         self._thread_calls = [0]  # calls running now in threads that extensions started
         self._define_builtins()
@@ -118,12 +119,14 @@ class Interpreter:
         for name, fn in make_builtins(InterpreterError, call, is_callable).items():
             self.globals.define(name, BuiltInFunction(name, fn, builtin_name=name), is_constant=True)
     def _call_hook(self, fn, args):
-        """Call a BranLang function from Python code (map, ctx.call of an extension, ...). In a thread that an
+        """Call a BranLang function from Python code (map, ctx.call of an extension, ...). As on the VM, the
+        interpreter that is running calls it: the map of an imported file may be used by the program later on,
+        and a function of the program must still find the files that the program has imported. In a thread that an
         extension started itself, the call gets an interpreter of its own: this one may be running in the
         program's thread, and an interpreter runs one thing at a time (self.globals follows it)."""
         state = self._thread
         if state.interpreter is not None: return call_value(state.interpreter, fn, args)
-        if state.running: return call_value(self, fn, args)
+        if state.running is not None: return call_value(state.running, fn, args)
         interpreter = copy.copy(self)  # shares the program's variables, input, imported files and limits
         interpreter._depth, interpreter._calls = 0, [0]
         with _threads_lock:
@@ -139,15 +142,15 @@ class Interpreter:
     def call_method_of(self, instance, method, args):
         """An instance's __add__, __str__, ... for objects.py."""
         state = self._thread
-        if state.interpreter is None and state.running:  # the usual case, with few Python calls: see MAX_FRAMES
-            return method.__call__(self, args, instance)
+        if state.interpreter is None and state.running is not None:  # the usual case, with few Python calls: see MAX_FRAMES
+            return method.__call__(state.running, args, instance)
         return self._call_hook(InstanceMethod(instance, method), args)
     def interpret(self, tree):
         allow_deep_recursion()  # so MAX_FRAMES, not Python's limit, stops deep recursion
-        self._thread.running += 1
+        outer, self._thread.running = self._thread.running, self
         try: return self.execute_block(tree, self.globals)
         except ReturnValue: raise InterpreterError("Return statement used outside of a function.")
-        finally: self._thread.running -= 1
+        finally: self._thread.running = outer
     def execute_block(self, block_node, environment):
         previous_env = self.globals; self.globals = environment; last_value = None
         try:
@@ -347,8 +350,10 @@ class Interpreter:
         if filename in self._module_cache:
             env = self._module_cache[filename]
         else:
+            if self._imports >= MAX_FRAMES: raise InterpreterError(RECURSION_MESSAGE)  # e.g. a file that imports itself
             code = stdlib.read_import_file(filename, InterpreterError)  # also $BRANLANG_HOME/libs
             module_interpreter = Interpreter()
+            module_interpreter._imports = self._imports + 1
             module_interpreter._calls = self._calls  # calls through the module (e.g. its map) count too
             module_interpreter._thread, module_interpreter._thread_calls = self._thread, self._thread_calls
             module_interpreter._limits = self._limits  # (a thread that an extension started has none of its own)
@@ -373,9 +378,10 @@ class Interpreter:
         raise ReturnValue(self.visit(node.expr))
     def visit_Ask(self, node):
         prompt = self.visit(node.prompt)
+        prompt = "" if prompt is None else to_text(prompt)  # also when it isn't shown: a __str__ method may fail
 
         if self._interactive_mode:
-            try: user_input = input("" if prompt is None else to_text(prompt))
+            try: user_input = input(prompt)
             except EOFError: raise InterpreterError("No more input available.") from None
         else:
             if self._stdin_index[0] >= len(self._stdin_lines):
