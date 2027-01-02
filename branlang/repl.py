@@ -2,7 +2,7 @@
 import sys
 from .lexer import Lexer, Token, TokenType
 from .parser_ast import Parser, Block, FnCall, VarAccess
-from .common import BranError, LexerError, ParserError, MEMORY_MESSAGE, allow_deep_recursion, describe, to_text
+from .common import BranError, LexerError, ParserError, MEMORY_MESSAGE, NOT_UTF8_MESSAGE, allow_deep_recursion, describe, to_text
 
 PROMPT, CONTINUE_PROMPT = "bran> ", "...   "
 def help_text():
@@ -153,6 +153,10 @@ def main(engine='vm'):
         except KeyboardInterrupt:
             print("\n(cancelled)")
             continue
+        except UnicodeDecodeError:
+            print(f"BranLang Error: {NOT_UTF8_MESSAGE}", file=sys.stderr)
+            if interactive: continue
+            sys.exit(1)  # a file or pipe: where the next line starts is not known
         if not source.strip():
             continue
         if source.strip() in ('exit', 'quit'):

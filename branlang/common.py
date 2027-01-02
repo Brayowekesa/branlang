@@ -189,6 +189,7 @@ NOT_WHOLE_MESSAGE = "Infinity and NaN (not a number) can't be turned into a whol
 INFINITIES_MESSAGE = "Infinity and -infinity can't be added up: the sum has no value."
 TOO_MANY_DIGITS_MESSAGE = "This whole number has too many digits to be turned into text or back (the most is 4300)."
 NOT_UTF8_MESSAGE = "This text can't be read, because it is not UTF-8 text."
+FILE_NAME_MESSAGE = "This is not a valid file name: it contains a null character."
 ENCODING_MESSAGE = "This text has a character that can't be written here: the output doesn't use UTF-8."
 
 # What Python says when an operator doesn't fit its values, e.g. "a" - 1, [1] + 1, "a" < 1, -"a".
@@ -250,6 +251,7 @@ def from_python_error(error):
         if message.startswith("cannot convert float"): return NOT_WHOLE_MESSAGE
         if message.endswith("in fsum") and "inf" in message: return INFINITIES_MESSAGE
         if message.startswith("Exceeds the limit"): return TOO_MANY_DIGITS_MESSAGE
+        if message.startswith("embedded null"): return FILE_NAME_MESSAGE  # a file function of an extension
         if isinstance(error, UnicodeDecodeError): return NOT_UTF8_MESSAGE
         if isinstance(error, UnicodeError): return ENCODING_MESSAGE
         if "too large to convert to C" in message or "cannot fit" in message: return SIZE_TOO_LARGE_MESSAGE
