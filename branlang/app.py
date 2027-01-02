@@ -108,6 +108,7 @@ class ServerGuard:
     - at most SAFE_OPEN_PER_VISITOR POST requests open at the same time per visitor (429), and SAFE_MAX_OPEN in
       all (503), counted from before the body is read, so slow uploads count too."""
     PIECE = 64 * 1024
+    LAST_WORDS = 1.0
 
     def __init__(self, wsgi_app):
         self.wsgi_app = wsgi_app
@@ -121,6 +122,33 @@ class ServerGuard:
             headers.append(("Retry-After", retry_after))
         start_response(status, headers)
         return [body]
+
+    @staticmethod
+    def reply_then_wait(reply, sock):
+        """Send the reply to a visitor who is still sending. A connection that is closed while bytes arrive is reset,
+        and the visitor can lose a reply that was not read yet. So say that the reply is complete, then throw away
+        what arrives until the visitor closes the connection too, for at most LAST_WORDS seconds."""
+        if sock is not None:
+            try:
+                sock.settimeout(ServerGuard.LAST_WORDS)
+            except OSError:
+                pass
+        yield from reply
+        if sock is None:
+            return
+        deadline = time.monotonic() + ServerGuard.LAST_WORDS
+        try:
+            sock.shutdown(socket.SHUT_WR)
+            while (left := deadline - time.monotonic()) > 0:
+                sock.settimeout(left)
+                if not sock.recv(65536):
+                    break
+        except OSError:
+            pass  # closed by the visitor, or nothing came for LAST_WORDS seconds
+        try:
+            sock.shutdown(socket.SHUT_RD)  # gunicorn would go on reading what this visitor sends
+        except OSError:
+            pass
 
     def __call__(self, environ, start_response):
         if not app.config['SAFE_MODE']:
@@ -179,16 +207,16 @@ class ServerGuard:
         deadline = time.monotonic() + limit
         stream, parts, got = environ['wsgi.input'], [], 0
         # A socket timeout only bounds each wait for more bytes, and one read() can keep waiting for as long as
-        # the visitor keeps sending a byte now and then. So at the deadline the read side of the connection is
-        # shut: the read ends at once, and the 408 can still be sent. (Windows would drop the connection at the next
-        # byte that arrives, before the 408. There the next wait for a byte ends at once instead.)
-        cut = threading.Event()
+        # the visitor keeps sending a byte now and then. So at the deadline the next wait for a byte is made to end
+        # at once. A wait that began just before the deadline may still go on: a little later the read side of the
+        # connection is shut, which ends that too. (Not at the deadline itself: Windows and macOS drop a connection
+        # when a byte arrives after that, before the 408 is sent.)
+        cut, finished = threading.Event(), threading.Event()
         def stop_reading():
             cut.set()
             try:
-                if os.name == 'nt':
-                    sock.settimeout(0.001)
-                else:
+                sock.settimeout(0.001)
+                if not finished.wait(0.5):
                     sock.shutdown(socket.SHUT_RD)
             except OSError:
                 pass
@@ -211,10 +239,13 @@ class ServerGuard:
         except (TimeoutError, OSError, ValueError):
             got = -1
         finally:
+            finished.set()
             if timer is not None:
                 timer.cancel()
+                timer.join(1)  # so that it does not change the socket's timeout after this
         if got < length and (got < 0 or cut.is_set() or time.monotonic() >= deadline):
-            return self.json_reply(start_response, "408 REQUEST TIMEOUT", "The request took too long to arrive.")
+            reply = self.json_reply(start_response, "408 REQUEST TIMEOUT", "The request took too long to arrive.")
+            return self.reply_then_wait(reply, sock)
         body = b"".join(parts)
         environ['wsgi.input'] = io.BytesIO(body)
         environ['CONTENT_LENGTH'] = str(len(body))

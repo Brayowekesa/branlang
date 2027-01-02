@@ -1,0 +1,26 @@
+// Fitting a parabola
+// Measurements that lie on a curve: find the parabola a x^2 + b x + c with the smallest squared errors.
+import "matrix"
+import "solve"
+import "plot"
+
+mem x = [0, 1, 2, 3, 4, 5]
+mem y = [2.1, 7.7, 13.6, 27.2, 40.9, 61.1]
+
+// One row per measurement: [x^2, x, 1]. For a cubic, add x ** 3 in front.
+mem A = map(x, fn(v) => [v ** 2, v, 1])
+mem At = matrix.transpose(A)
+mem c = solve.system(matrix.times(At, A), matrix.times(At, y))
+show("y = {round(c[0], 3)} x^2 + {round(c[1], 3)} x + {round(c[2], 3)}")
+
+fn model(v):
+    return c[0] * v ** 2 + c[1] * v + c[2]
+for i in range(len(x)):
+    show("x = {x[i]}: measured {y[i]}, fitted {round(model(x[i]), 1)}")
+
+plot.points(x, y, "measured")
+plot.graph(model, 0, 5, "fitted")
+plot.name("The best parabola")
+plot.xlabel("x")
+plot.ylabel("y")
+plot.show()

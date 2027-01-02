@@ -628,7 +628,7 @@ for i from 1 to 3:
 show(square)
 ```
 ```output
-BranLang Error (line 3): Undefined variable 'square'.
+BranLang Error (line 3): Undefined variable 'square'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
 ```
 
 Put `mem square = 0` before the loop, and write `square = i * i` inside it.
@@ -1023,7 +1023,8 @@ Middle:  10.0
 Spread:  0.19
 ```
 
-A small spread means that the values are close together.
+A small spread means that the values are close together. For a few measurements in a lab, teachers usually want the
+version that divides by n - 1 (on a calculator: s or σn-1): write `stats.spread(lengths, true)`.
 
 `stats.best_fit` finds the straight line that comes closest to your points. It returns an object with the `slope`
 and the `intercept` (where the line starts, at x = 0):
@@ -1390,6 +1391,8 @@ you programmed it yourself.
 
 ## Where to go next
 
+- The [cookbook](COOKBOOK.md) has fifteen complete programs for real engineering problems, each with its output and a
+  short explanation. Find one close to your own problem and change the numbers.
 - The web IDE has an **Examples** menu with bigger programs: a bending beam, a baseball with air drag, an electric
   circuit, heat loss through a wall and more. The same files are in the [examples](../examples) folder.
 - The [language reference](LANGUAGE.md) explains every part of the language. Classes, which this tutorial left out,

@@ -44,8 +44,8 @@ Undefined variable 'sin'. It is in the math module: write import "math" first, t
 Undefined variable 'pi'. It is in the math module: write import "math" first, then math.pi
 Undefined variable 'math'. To use the math module, first write: import "math"
 Undefined variable 'daq'. To use the daq module, first write: import "daq"
-Undefined variable 'something_else'.
-Undefined variable 'qq'.
+Undefined variable 'something_else'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
+Undefined variable 'qq'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
 Undefined variable 'sin'. It is in the math module: math.sin
 --- arrays, text and numbers ---
 Array index out of bounds: 3. The array has 3 items: numbers 0 to 2.
@@ -99,3 +99,38 @@ Expected the end of the line, but found ','. To return several values, put them 
 Text and arrays can only be repeated a whole number of times. To turn text into a number, use int(...) or float(...). To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)
 Text and arrays can only be repeated a whole number of times. To turn text into a number, use int(...) or float(...). To multiply every item of an array, use map, like: map(a, fn(x) => x * 2.5)
 Undefined variable 'sin'. It is in the math module: write import "math" first, then math.sin
+--- classes, and functions used too early ---
+Expected ':', but found the name 'extends'. To build a class on another one, write that one in brackets, like: class B(Parent):
+Expected ':', but found '<'. To build a class on another one, write that one in brackets, like: class B(Parent):
+Expected ':', but found the end of the line.
+Undefined variable 'area'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
+--- errors say the name that was typed ---
+solve.zero(): f(a) and f(b) have the same sign (f(2) = 2 and f(3) = 3), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.zero(f, guess).
+solve.root(): f(a) and f(b) have the same sign (f(2) = 2 and f(3) = 3), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.root(f, guess).
+stats.average(): data is empty; it needs at least 1 number.
+matrix.times() takes two arguments: matrix.times(A, B) or matrix.times(A, vector), but got 1 argument.
+solve.root(): f(a) and f(b) have the same sign (f(2) = 2 and f(3) = 3), so there may be no root between them. Choose a and b where f changes sign, or give a single starting guess: solve.root(f, guess).
+--- reading from a value that has no members ---
+Can only access members of arrays, objects, strings and class instances, not of null. An object gives null for a name it doesn't have.
+Can only access members of arrays, objects, strings and class instances, not of a function.
+Can only access members of arrays, objects, strings and class instances, not of an int.
+Can only assign to members of arrays, objects and class instances, not of null. An object gives null for a name it doesn't have.
+Can only assign to members of arrays, objects and class instances, not of a string.
+--- matrices, steps and module names ---
+Can't multiply by an array with '*'. For matrices and vectors, use the matrix module: matrix.times(a, b) or matrix.dot(u, v).
+Can't use '-' between array and array. For matrices and vectors, use the matrix module: matrix.sub(a, b).
+range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step). For steps like 0.5, use math.linspace(start, stop, n), or a loop: for t from 0 to 10 step 0.5:
+range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step).
+Module not found: 'maths'. There is no built-in module or extension called 'maths'. Did you mean 'math'? Available: math, solve, stats, matrix, plot, genz, eng, control, daq, modbus, monitor, mqtt, plc, sensor, serial. To import a BranLang file, write its name with .bl, like: import "maths.bl"
+Module not found: 'numpy'. There is no built-in module or extension called 'numpy'. Available: math, solve, stats, matrix, plot, genz, eng, control, daq, modbus, monitor, mqtt, plc, sensor, serial. To import a BranLang file, write its name with .bl, like: import "numpy.bl"
+--- slips of the keyboard ---
+Expected the end of the line, but found the name 'x'. Did you mean 'when' at the start of the line?
+Expected ']', but found ','. Did you mean 'return' at the start of the line?
+Expected the end of the line, but found the number 5. Did you mean 'return' at the start of the line?
+Expected the end of the line, but found the text "math". Did you mean 'import' at the start of the line?
+Expected the end of the line, but found the name 'x'. Did you mean 'mem' at the start of the line?
+Expected the end of the line, but found the name 'i'. Did you mean 'for' at the start of the line?
+Expected the end of the line, but found ':'. Did you mean 'otherwise' at the start of the line?
+Expected the end of the line, but found the number 6.
+Expected ']', but found ','.
+Unexpected character '^' at line 3:15. Maybe a '"' is missing on line 1: the text that starts there goes over several lines. For powers, use '**', like: x ** 2

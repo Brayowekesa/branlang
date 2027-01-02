@@ -31,6 +31,9 @@ calls = 0
 show(solve.integrate(fn(x) => count(x * x), 0, 3), calls < 100)
 calls = 0
 show(solve.diff(fn(x) => count(x ** 3), 2), calls)
+// The length of a curve: the slope has only 10 digits, and the area asked for more (46301 calls before v0.8.0).
+calls = 0
+show(round(solve.integrate(fn(x) => count(sqrt(1 + solve.diff(fn(u) => u ** 2 / 10, x) ** 2)), 0, 10), 8), calls < 2000)
 
 // Staircases: the exact areas are 50, 4950 and 2475 (each jump must be found).
 show(solve.integrate(fn(x) => round(x, 1), 0, 10))

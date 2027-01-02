@@ -89,8 +89,20 @@ def string_index_message(key):
     return f"A string can't be indexed with {type_name(key)}: use a method name, like text.upper()."
 
 
-MEMBER_ACCESS_MESSAGE = "Can only access members of arrays, objects, strings and class instances."
-MEMBER_ASSIGN_MESSAGE = "Can only assign to members of arrays, objects and class instances."
+def _null_hint(value):
+    return " An object gives null for a name it doesn't have." if value is None else ""
+
+
+def member_access_message(value):
+    """Error for value.name or value[key] when value has no members, e.g. null.name."""
+    return ("Can only access members of arrays, objects, strings and class instances, "
+            f"not of {a_type(value)}.{_null_hint(value)}")
+
+
+def member_assign_message(value):
+    """Error for value.name = ... or value[key] = ... when value has no members that can be set."""
+    return ("Can only assign to members of arrays, objects and class instances, "
+            f"not of {a_type(value)}.{_null_hint(value)}")
 
 
 def is_untouched_builtin(name, value):
@@ -215,7 +227,9 @@ def make_builtins(Error, call, is_callable):
     # ---- arrays --------------------------------------------------------
     def _range(args):
         if not 1 <= len(args) <= 3 or not all(isinstance(a, int) and not isinstance(a, bool) for a in args):
-            raise Error("range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step).")
+            hint = (" For steps like 0.5, use math.linspace(start, stop, n), or a loop: for t from 0 to 10 step 0.5:"
+                    if any(isinstance(a, float) for a in args) else "")
+            raise Error("range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step)." + hint)
         if len(args) == 3 and args[2] == 0: raise Error("range() step cannot be 0.")
         return list(range(*args))
 

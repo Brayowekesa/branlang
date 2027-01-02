@@ -132,3 +132,59 @@ attempt("fn f(x, y):\n    return x, y")
 fails(fn() => "3" * "4")
 fails(fn() => "3" * 2.5)
 attempt("mem math = 3\nsin(1)")
+
+show("--- classes, and functions used too early ---")
+attempt("class A:\n    fn f():\n        return 1\nclass B extends A:\n    fn g():\n        return 2")
+attempt("class B < A:\n    fn g():\n        return 2")
+attempt("class B\n    fn g():\n        return 2")
+attempt("show(area(3))\nfn area(r):\n    return r * r")
+
+show("--- errors say the name that was typed ---")
+import "solve"
+import "stats"
+import "matrix"
+fails(fn() => solve.zero(fn(x) => x, 2, 3))
+fails(fn() => solve.root(fn(x) => x, 2, 3))
+fails(fn() => stats.average([]))
+fails(fn() => matrix.times([1]))
+// The error comes from inside f, which uses the other name.
+fn f(x):
+    return solve.root(fn(y) => y, 2, 3)
+fails(fn() => solve.zero(f, 2, 3))
+
+show("--- reading from a value that has no members ---")
+mem person = {"name": "Ann"}
+fails(fn() => person.address.city)
+fails(fn() => person.name.first[0])
+mem age = 5
+fails(fn() => age.years)
+fn set_member(value):
+    value.x = 1
+fails(fn() => set_member(null))
+fails(fn() => set_member("text"))
+
+show("--- matrices, steps and module names ---")
+fails(fn() => [[1, 2], [3, 4]] * [5, 6])
+fails(fn() => [1, 2] - [3, 4])
+fails(fn() => range(0, 10, 0.5))
+fails(fn() => range("3"))
+fn wrong_module(code):
+    write_file("output.txt", code)
+    import "output.txt"
+for code in ["import \"maths\"", "import \"numpy\""]:
+    try:
+        wrong_module(code)
+    catch e:
+        show(e)
+
+show("--- slips of the keyboard ---")
+attempt("mem x = 9\nwehn x > 5:\n    show(x)")
+attempt("fn f():\n    retunr [(1 + 2), 3]")
+attempt("fn f():\n    retrun 5")
+attempt("improt \"math\"")
+attempt("mme x = 5")
+attempt("fro i from 1 to 3:\n    show(i)")
+attempt("when 1 > 2:\n    show(1)\notherwize:\n    show(2)")
+attempt("mem total = 5\ntotal 6")
+attempt("mem forces = [1]\nforces[0, 1]")
+attempt("import \"plot\nmem a = 1\nplot.title(\"x ^ 2\")\nshow(\"b\")")

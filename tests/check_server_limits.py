@@ -7,6 +7,7 @@
 # Run: python tests/check_server_limits.py   (exit code 0 = all passed)
 import json
 import os
+import select
 import socket
 import subprocess
 import tempfile
@@ -219,29 +220,46 @@ finally:
 # A slow upload: the request must arrive within BRANLANG_UPLOAD_TIME_LIMIT, or it gets 408.
 # A reply the visitor reads too slowly is cut off as broken (not ended as if it were whole).
 server, port = start_server(BRANLANG_SAFE_MODE="1", BRANLANG_UPLOAD_TIME_LIMIT="2", BRANLANG_TIME_LIMIT="3",
-                            BRANLANG_SEND_TIME_LIMIT="1", BRANLANG_PLOT_LIMIT="20000000")
+                            BRANLANG_SEND_TIME_LIMIT="1", BRANLANG_PLOT_LIMIT="20000000",
+                            BRANLANG_OPEN_PER_VISITOR="40", BRANLANG_MAX_OPEN="40")
 try:
-    s = socket.create_connection(("127.0.0.1", port), timeout=10)
-    s.sendall(b"POST /run HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
-              b"Content-Length: 100\r\n\r\n")
-    started, answer = time.monotonic(), b""
-    try:
-        for _ in range(40):  # one byte every 0.25 s: 10 s for the whole body
-            s.sendall(b" ")
-            time.sleep(0.25)
-            s.setblocking(False)
-            try:
-                answer = s.recv(4096)
-            except BlockingIOError:
-                answer = b""
-            s.setblocking(True)
-            if answer:
-                break
-    except OSError:
-        pass
-    s.close()
-    check("slow upload: 408 within the upload time limit", answer.startswith(b"HTTP/1.1 408")
-          and time.monotonic() - started < 5, (answer[:40], round(time.monotonic() - started, 1)))
+    def slow_upload(every, late=0.0, keep_sending=False):
+        """Send a byte `every` seconds (the first one `late` seconds later). Returns (what came back, seconds):
+        the seconds until the answer, or with keep_sending until the server no longer takes the bytes."""
+        s = socket.create_connection(("127.0.0.1", port), timeout=10)
+        s.sendall(b"POST /run HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
+                  b"Content-Length: 100000\r\n\r\n")
+        started, sent = time.monotonic(), 0
+        try:
+            while time.monotonic() - started < 10:
+                # The bytes go out on a fixed clock, so that they hit the time limit as closely as planned.
+                wait = started + late + sent * every - time.monotonic()
+                if select.select([s], [], [], max(0, wait))[0]:
+                    answer = s.recv(4096)[:12].decode() or "closed without an answer"
+                    break
+                s.sendall(b" ")
+                sent += 1
+            else:
+                answer = "no answer"
+        except OSError as e:
+            answer = type(e).__name__
+        try:
+            while keep_sending and time.monotonic() - started < 10:
+                s.sendall(b" ")
+                time.sleep(0.02)
+        except OSError:
+            pass
+        s.close()
+        return answer, round(time.monotonic() - started, 1)
+    # A byte every 0.25 s comes at the 2 s limit too: from 5 ms before it to 18 ms after it. And some visitors
+    # send all the time.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(30) as pool:
+        uploads = list(pool.map(lambda job: slow_upload(*job),
+                                [(0.25, 0.245 + n / 1000) for n in range(24)] + [(0.004, 0)] * 4
+                                + [(0.25, 0.25, True), (0.01, 0, True)]))  # these do not stop after the answer
+    wrong = [(n, *upload) for n, upload in enumerate(uploads) if upload[0] != "HTTP/1.1 408" or upload[1] >= 5]
+    check("slow upload: 408 within the upload time limit", not wrong, (len(wrong), wrong))
 
     import http.client
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=30)

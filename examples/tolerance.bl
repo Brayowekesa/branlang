@@ -1,0 +1,38 @@
+// Tolerances by random trials
+// Build 2000 voltage dividers from random 5 % resistors on the computer, and see how far off their outputs are.
+import "math"
+import "stats"
+import "plot"
+
+// Random-looking numbers from 0 to 1. Another seed gives another series.
+mem seed = 12345
+fn random():
+    seed = (1103515245 * seed + 12345) % 2147483648
+    return seed / 2147483648
+
+// A part that may be up to `percent` off, both ways
+fn part(value, percent):
+    return value * (1 + (2 * random() - 1) * percent / 100)
+
+mem outputs = []
+for i from 1 to 2000:
+    mem r1 = part(1000, 5)
+    mem r2 = part(2000, 5)
+    push(outputs, 9 * r2 / (r1 + r2))
+
+show("Average: {round(stats.average(outputs), 2)} V")
+show("95 % are between {round(stats.percentile(outputs, 2.5), 2)} and {round(stats.percentile(outputs, 97.5), 2)} V")
+show("The worst possible: {round(9 * 1900 / (1050 + 1900), 2)} to {round(9 * 2100 / (950 + 2100), 2)} V")
+
+// Count how many outputs fall in each step of 0.05 V
+mem labels = []
+mem counts = []
+for i from 0 to 7:
+    mem low = 5.8 + 0.05 * i
+    push(labels, str(round(low, 2)))
+    push(counts, len(filter(outputs, fn(v) => v >= low && v < low + 0.05)))
+plot.bars(labels, counts)
+plot.name("2000 voltage dividers with 5 % resistors")
+plot.xlabel("output from ... (V)")
+plot.ylabel("how many")
+plot.show()

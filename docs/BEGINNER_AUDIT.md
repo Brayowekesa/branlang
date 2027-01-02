@@ -89,5 +89,5 @@ Each of these changes what a program means, so it needs a decision-log entry (RO
 - **Characters of a text**: there is no way to get one. `"abc"[0]`, `for c in "abc":` and `split("")` are all errors.
 - **`return` without a value** could mean `return null`.
 
-Smaller things left as they are: an error in a function with two names uses the original one (`stats.average(...)` says
-`stats.mean()`), and calling a function above the line that defines it only says `Undefined variable`.
+Two smaller things that were left then are **fixed later**: an error in a built-in function with two names uses the one you typed
+(`stats.average(...)` said `stats.mean()`), and `Undefined variable` says to create the name before that line.

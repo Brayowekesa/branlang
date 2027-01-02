@@ -244,7 +244,10 @@ class Lexer:
                 elif self.current_char in ']}' and open_brackets: open_brackets.pop()
                 tokens.append(Token(TokenType(self.current_char), self.current_char, self.line, self.col)); self.advance()
             else:
-                hint = CHARACTER_HINTS.get(self.current_char)
+                hint = CHARACTER_HINTS.get(self.current_char, "")
+                if self.long_text_line is not None:  # a missing quote turns the text after it into code
+                    hint = (f"Maybe a '\"' is missing on line {self.long_text_line}: the text that starts there "
+                            f"goes over several lines. {hint}").rstrip()
                 raise LexerError(f"Unexpected character '{self.current_char}' at line {self.line}:{self.col}" + (f". {hint}" if hint else ""))
         for token in tokens:
             if token.line in tab_lines: token.after_tab = True

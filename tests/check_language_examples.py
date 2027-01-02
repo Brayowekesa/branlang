@@ -1,4 +1,4 @@
-# tests/check_language_examples.py - every example in docs/LANGUAGE.md and docs/TUTORIAL.md must work.
+# tests/check_language_examples.py - every example in docs/LANGUAGE.md, docs/TUTORIAL.md and docs/COOKBOOK.md must work.
 # run_tests.py runs it as one extra test; run it alone with: python tests/check_language_examples.py
 #
 # Each ```branlang block is run on both engines (in its own temporary folder) and must finish without an error.
@@ -10,8 +10,10 @@
 #   <!-- check: file NAME -->    not run: saved as NAME in the folders the other blocks run in
 #   <!-- check: skip -->         not run
 #   <!-- check: chart FILE -->   the first chart it draws must be FILE (an SVG, relative to docs/)
+#   <!-- check: example FILE --> examples/FILE must be the same program
 #
-# The tutorial is for beginners, who compare every line with their own screen, so it is checked strictly:
+# The tutorial and the cookbook are for beginners, who compare every line with their own screen, so they are checked
+# strictly:
 # every example runs on both engines and has an ```output block with all it prints, errors included, and
 # anything else that looks like code, a check marker or a chart but would not be checked is refused
 # (check_strict), and so are broken links. SHOWN_FOLDER stands for the folder the program runs in.
@@ -25,10 +27,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
-STRICT = {"LANGUAGE.md": False, "TUTORIAL.md": True}  # the documents to check
+STRICT = {"LANGUAGE.md": False, "TUTORIAL.md": True, "COOKBOOK.md": True}  # the documents to check
 SHOWN_FOLDER = "/home/you/branlang/"
 ENGINES = ("vm", "ast")
-MARKER = re.compile(r"^<!-- check: (vm-only|error|skip|stdin|file|chart)(?: (.*?))? -->$")
+MARKER = re.compile(r"^<!-- check: (vm-only|error|skip|stdin|file|chart|example)(?: (.*?))? -->$")
 # In a strict document: a fence that is indented, quoted, in a list or not one of the three kinds, or indented code
 CODE_LIKE = re.compile(r"[\s>*+\-\d.)]*(```|~~~)|>?\s*(\t|    )\s*\S")
 SHELL_COMMANDS = {"python", "python3", "source", "pip", "cd", "git", "branlang", "branlang-ide"}
@@ -94,8 +96,12 @@ def check_strict(doc, text, blocks):
     require(blocks, 1, "there are no ```branlang examples")
     for block in blocks:
         require(block.expected is not None, block.line, "the example needs an ```output block")
-        require(block.checks.keys() <= {"error", "stdin", "chart"}, block.line,
+        require(block.checks.keys() <= {"error", "stdin", "chart", "example"}, block.line,
                 "every example here must run on both engines")
+        if "example" in block.checks:
+            example = ROOT / "examples" / block.checks["example"]
+            require(example.exists() and example.read_text(encoding="utf-8") == block.code, block.line,
+                    f"the program and examples/{example.name} must be the same; copy the right one over the other")
     by_line = {block.line: block for block in blocks}
     lines, last, i = text.replace("\r\n", "\n").split("\n"), None, 0
     while i < len(lines):

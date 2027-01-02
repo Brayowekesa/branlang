@@ -1,0 +1,30 @@
+// Pressure drop in a pipe
+// Water through a long steel pipe: is the flow smooth or turbulent, how much pressure is lost, and how much power does that take?
+import "math"
+import "solve"
+import "eng"
+
+mem D = 0.05           // inside diameter (m)
+mem L = 120            // length (m)
+mem rough = 0.000045   // roughness of steel (m)
+mem density = 998      // water at 20 C (kg/m3)
+mem viscosity = 0.001  // (Pa s)
+
+// The friction factor. In turbulent flow it is on both sides of Colebrook's equation, so look for the zero.
+fn friction(Re):
+    when Re < 2300:
+        return 64 / Re
+    fn colebrook(f):
+        return 1 / sqrt(f) + 2 * math.log10(rough / (3.7 * D) + 2.51 / (Re * sqrt(f)))
+    return solve.zero(colebrook, 0.005, 0.1)
+
+for litres in [0.05, 1, 2, 4]:
+    mem flow = litres / 1000                  // m3/s
+    mem speed = flow / (math.pi * D ** 2 / 4)
+    mem Re = density * speed * D / viscosity  // the Reynolds number
+    mem kind = "turbulent"
+    when Re < 2300:
+        kind = "smooth"
+    mem drop = friction(Re) * L / D * density * speed ** 2 / 2
+    show("{litres} litres per second: {round(speed, 2)} m/s, {kind} (Re = {round(Re)})")
+    show("    loses {round(eng.convert(drop, "Pa", "bar"), 4)} bar, which takes {round(drop * flow, 1)} W")

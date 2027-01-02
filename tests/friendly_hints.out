@@ -1,5 +1,5 @@
 Undefined variable 'total'. Declare it first with: mem total = ...
 Undefined variable 'print'. To print something, use show(...), like: show("hi")
-Undefined variable 'nope'.
+Undefined variable 'nope'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
 3 8
 2

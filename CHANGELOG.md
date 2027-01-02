@@ -75,6 +75,29 @@ scientific libraries, and the installed package was used like a new user would. 
   engines.
 - Error texts: "Expected 1 argument" (not "1 arguments"), and a huge number is shortened (`1e400`, not all its digits).
 
+**A cookbook of real engineering programs.** [docs/COOKBOOK.md](docs/COOKBOOK.md) has fifteen worked problems (circuits,
+a truss, a column, pipes and pumps, a heating rod, cruise control, finding frequencies, lab data, fitting a parabola),
+each with its output, its chart and why it works. Six of them are new in `examples/` and in the web IDE's Examples menu.
+Their answers were checked against scientific libraries. Writing them showed two things to fix:
+
+- `solve.area` of a function that uses `solve.slope`, such as the length of a curve, is about 20 times faster. It tried to
+  get more digits than the slope has.
+- The legend of a chart no longer hides a line that is drawn from a few points. When there is something in every corner,
+  it goes to the middle of a side.
+
+Error messages that students met on the way say more:
+
+- `class B extends A:` and `class B < A:` say to write `class B(A):`.
+- "Undefined variable" says where the name should have been made.
+- An error in a built-in module names the function you typed: `solve.zero()`, not its other name `solve.root()`.
+- Reading a member of something that has none says what it is: "..., not of null. An object gives null for a name it
+  doesn't have."
+- `a * b` and `a - b` with two arrays point to the `matrix` module, and `range(0, 10, 0.5)` to `math.linspace`.
+- `import "maths"` asks "Did you mean 'math'?", and `wehn x > 5:` asks "Did you mean 'when' at the start of the line?".
+- After a missing `"`, an error about a strange character further down names the line where the text starts.
+
+The cheat sheet and the tutorial now say when to use `stats.spread(data, true)` (divides by n - 1, for lab measurements).
+
 **Classes on the AST interpreter.** `--ast` now runs classes too: constructors, inheritance, `super`, static methods,
 private properties and all special methods. Both engines share the code for instances (`branlang/objects.py`), and the
 rules checked before a program starts (`return` in `init`, `self` outside a method, ...) moved from the compiler to the
@@ -83,7 +106,8 @@ parser. The random programs use classes as well, and no feature is VM-only any m
 Tests: `tests/early_stop.bl`, `tests/syntax_errors.bl`, `tests/not_operator.bl`, `tests/line_layout.bl`,
 `tests/class_*.bl`, `tests/parity_fuzz_finds.bl`, `tests/beginner_hints.bl`, `tests/check_parity_fuzz.py`,
 `tests/check_readme.py` (runs the programs in the READMEs), `tests/check_command_line.py`, `tests/check_cli.py`,
-`tests/check_ide_editor.py`, `tests/exact_decimals.bl`.
+`tests/check_ide_editor.py`, `tests/exact_decimals.bl`,
+`tests/check_language_examples.py` (the cookbook).
 
 ## v0.7.0 (2026-12-22), a tutorial, clearer errors, better numbers, and ready for PyPI
 
