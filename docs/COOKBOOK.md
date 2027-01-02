@@ -216,7 +216,6 @@ carry 2 + 8 = 10 kN together, the same as the load, which is a quick check.
 // Two masses on three springs: wall - k1 - m1 - k2 - m2 - k3 - wall
 import "math"
 import "matrix"
-import "solve"
 
 mem m1 = 2       // kg
 mem m2 = 1
@@ -224,30 +223,27 @@ mem k1 = 100     // N/m
 mem k2 = 50
 mem k3 = 100
 
-// The masses can only keep vibrating at w (rad/s) where this determinant is 0
-fn f(w):
-    return matrix.det([
-        [k1 + k2 - w ** 2 * m1, -k2],
-        [-k2, k2 + k3 - w ** 2 * m2],
-    ])
+// Newton's second law for each mass, divided by that mass: acceleration = -A * position
+mem A = [
+    [(k1 + k2) / m1, -k2 / m1],
+    [-k2 / m2, (k2 + k3) / m2],
+]
 
-// Walk along w. Where the sign changes, there is a zero in between.
-for w from 1 to 20:
-    when f(w) * f(w + 1) < 0:
-        mem found = solve.zero(f, w, w + 1)
-        mem ratio = (k1 + k2 - found ** 2 * m1) / k2
-        mem way = "the same way"
-        when ratio < 0:
-            way = "opposite ways"
-        show("{round(found / (2 * math.pi), 3)} Hz: the masses move {way}")
+mem squares = matrix.eigenvalues(A)
+mem shapes = matrix.eigenvectors(A)
+for i in range(len(squares)):
+    mem way = "the same way"
+    when shapes[i][0] * shapes[i][1] < 0:
+        way = "opposite ways"
+    show("{round(sqrt(squares[i]) / (2 * math.pi), 3)} Hz: the masses move {way}")
 ```
 ```output
 1.243 Hz: the masses move the same way
 2.038 Hz: the masses move opposite ways
 ```
 
-**Why it works:** `solve.zero(f, a, b)` finds one zero between `a` and `b`, so the loop first looks for the places where
-`f` changes sign. Two masses have two natural frequencies.
+**Why it works:** when every mass swings as `sin(w t)`, its acceleration is `-w ** 2` times its position. So `w ** 2` is an
+eigenvalue of `A`, and its eigenvector says how far each mass moves. For three masses, make `A` a 3 by 3 matrix.
 
 ## 6. Choosing a column
 

@@ -85,6 +85,11 @@ decimal. `a[1.5]` is still one, and says to use `round(...)`.
 of a formula of your own. Both give the uncertainty of each constant and `r2`. `stats.predict(fit, x)` gives a fitted line
 or polynomial at any x.
 
+**Eigenvalues and eigenvectors**: `matrix.eigenvalues(A)` and `matrix.eigenvectors(A)`, also complex ones.
+
+**Interpolation** in a table of values: `math.interpolate(xs, ys, x)`, and `math.interpolate_grid(...)` for a table with two
+inputs.
+
 **Random numbers**, in the `math` module: `math.random()` (from 0 to 1) and `math.random(low, high)`,
 `math.random_int(1, 6)` (whole numbers, both ends included), `math.random_normal(mean, spread)` for noise and tolerances,
 and `math.random_seed(n)` to get the same numbers every time, on every computer. `import "random"` says where they are.

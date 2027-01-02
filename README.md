@@ -444,6 +444,17 @@ import "math"
 show(math.deg(math.atan(1)), math.linspace(0, 1, 5))  # 45.0 [0.0, 0.25, 0.5, 0.75, 1.0]
 ```
 
+**Values between the lines of a table**, such as a steam table or a data sheet. `math.interpolate_grid` does the same for
+a table with two inputs. An x outside the table is an error, not a guess.
+
+```branlang
+import "math"
+mem temperature = [100, 110, 120, 130]               # C
+mem pressure = [101.42, 143.38, 198.67, 270.28]      # kPa, saturated water
+show(math.interpolate(temperature, pressure, 115))   # 171.025
+show(round(math.interpolate(pressure, temperature, 150), 1))   # 111.2
+```
+
 **Random numbers** are in `math` too. With `math.random_seed` the program gets the same numbers every time; without it,
 new ones. They are good for simulations and games, not for passwords or other secrets.
 
@@ -528,11 +539,11 @@ show("I =", round(math.mag(I), 3), "A at", round(math.phase_deg(I), 2), "deg")  
 
 | Module | Functions |
 | --- | --- |
-| `math` | `pi`, `e`, `tau`, `inf`, `sqrt`, `cbrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `exp`, `log(x)` (natural) / `log(x, base)`, `log10`, `log2`, `floor`, `ceil`, `deg(rad)`, `rad(deg)`, `hypot(a, b, ...)`, `factorial(n)`, `gcd(a, b, ...)`, `lcm(a, b, ...)`, `linspace(start, stop, n)` (includes both ends), `clamp(x, low, high)`, `random()` (0 to 1) / `random(low, high)`, `random_int(low, high)` (both ends included), `random_normal(mean, spread)`, `random_seed(n)` |
+| `math` | `pi`, `e`, `tau`, `inf`, `sqrt`, `cbrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `exp`, `log(x)` (natural) / `log(x, base)`, `log10`, `log2`, `floor`, `ceil`, `deg(rad)`, `rad(deg)`, `hypot(a, b, ...)`, `factorial(n)`, `gcd(a, b, ...)`, `lcm(a, b, ...)`, `linspace(start, stop, n)` (includes both ends), `clamp(x, low, high)`, `interpolate(xs, ys, x)`, `interpolate_grid(rows, columns, table, row, column)`, `random()` (0 to 1) / `random(low, high)`, `random_int(low, high)` (both ends included), `random_normal(mean, spread)`, `random_seed(n)` |
 | complex (in `math`) | `j`, `complex(re, im)`, `re(z)`, `im(z)`, `mag(z)`, `phase(z)` (radians), `phase_deg(z)`, `polar(mag, angle_deg)`, `conj(z)`, `csqrt(x)` (square root that allows negatives); `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh` also accept complex numbers |
 | `solve` | `quadratic(a, b, c)` (array of real or complex roots), `root(f, a, b)` (root between a and b, where f changes sign) / `root(f, guess)`, `linear(A, b)` (solves A x = b), `diff(f, x)` (derivative), `integrate(f, a, b)`, `ode(f, y0, t0, t1, steps)` or `ode(f, y0, [t0, t1], steps)` (steps optional, default 100; dy/dt = f(t, y); returns `{"t": [...], "y": [...]}`; y0 may be an array for a system of equations) |
 | `stats` | `sum`, `mean`, `median`, `mode` (smallest value on a tie), `variance(data)` / `variance(data, true)`, `std(data)` / `std(data, true)`, `min`, `max`, `range`, `percentile(data, p)` (p from 0 to 100), `correlation(x, y)`, `fit_line(x, y)` (least squares: `{"slope", "intercept", "r2"}`), `fit_polynomial(x, y, degree)`, `fit_formula(f, x, y, start)`, `predict(fit, x)` |
-| `matrix` | `identity(n)`, `zeros(rows, cols)`, `add(a, b)`, `sub(a, b)`, `scale(m, k)`, `mul(a, b)` (matrix x matrix, matrix x vector, vector x matrix), `transpose(m)`, `det(m)`, `inverse(m)`, `dot(u, v)`, `cross(u, v)` (3-vectors), `norm(v)` (length), `shape(m)` |
+| `matrix` | `identity(n)`, `zeros(rows, cols)`, `add(a, b)`, `sub(a, b)`, `scale(m, k)`, `mul(a, b)` (matrix x matrix, matrix x vector, vector x matrix), `transpose(m)`, `det(m)`, `inverse(m)`, `dot(u, v)`, `cross(u, v)` (3-vectors), `norm(v)` (length), `shape(m)`, `eigenvalues(m)`, `eigenvectors(m)` (one vector for each value, in the same order) |
 
 *   **Rounding:** results of approximate methods (`root`, `diff`, `integrate`, `ode`, `linear`, `inverse`, stats,
     `sin`/`cos`/`tan`, `deg`, `polar`, ...) are rounded to 12 significant digits (`diff` to 10), which hides

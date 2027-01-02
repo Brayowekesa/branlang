@@ -1008,6 +1008,8 @@ show(math.log10(1000), math.round_up(2.1))
 3.0 3
 ```
 
+`math.interpolate(xs, ys, x)` reads a value between two lines of a table, such as a steam table.
+
 It also has **random numbers**: `math.random_int(1, 6)` rolls a die, `math.random()` gives a number from 0 to 1, and
 `math.random(18, 25)` one from 18 to 25:
 

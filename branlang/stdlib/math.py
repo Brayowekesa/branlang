@@ -189,6 +189,72 @@ def build(ctx):
         stdlib.random_numbers().seed(check.integer(E, "math.random_seed", args[0], "the seed"))
         return None
 
+    # ---- tables of values ----
+    def axis(name, values, what):
+        """The x values of a table, which must go up (or down) all the way."""
+        numbers = check.real_list(E, name, values, what, 2)
+        if not all(math.isfinite(v) for v in numbers):
+            raise E(f"{name}(): {what} must contain ordinary numbers, not infinity or nan.")
+        up = numbers[0] < numbers[1]
+        for i, (a, b) in enumerate(zip(numbers, numbers[1:])):
+            if a == b or (a < b) != up:
+                raise E(f"{name}(): {what} must go up (or down) all the way, but after {check.fmt(a)} comes {check.fmt(b)} "
+                        f"(item {i + 1}).")
+        return numbers
+
+    def find(name, numbers, v, what):
+        """(i, part): v lies between items i and i + 1, `part` of the way."""
+        low, high = sorted((numbers[0], numbers[-1]))
+        if not low <= v <= high:  # also nan
+            raise E(f"{name}(): {check.fmt(v)} is outside the table: {what} goes from {check.fmt(low)} to {check.fmt(high)}.")
+        first, last = 0, len(numbers) - 1
+        while last - first > 1:
+            middle = (first + last) // 2
+            if (numbers[middle] <= v) == (numbers[0] < numbers[-1]) or numbers[middle] == v:
+                first = middle
+            else:
+                last = middle
+        return first, (v - numbers[first]) / (numbers[last] - numbers[first])
+
+    def between(a, b, part):
+        if part == 0 or a == b:
+            return a
+        return b if part == 1 else a * (1 - part) + b * part
+
+    def _interpolate(args):
+        name = "math.interpolate"
+        check.count(E, name, args, 3, "the x values and y values of a table and an x: math.interpolate(xs, ys, x)")
+        xs, ys = axis(name, args[0], "xs"), check.real_list(E, name, args[1], "ys")
+        if len(xs) != len(ys):
+            raise E(f"{name}(): xs and ys must have the same length, but xs has {len(xs)} values and ys has {len(ys)}.")
+        def at(x):
+            i, part = find(name, xs, check.real(E, name, x, "x"), "xs")
+            return clean(between(ys[i], ys[i + 1], part))
+        return [at(x) for x in args[2]] if isinstance(args[2], list) else at(args[2])
+
+    def _interpolate_grid(args):
+        name = "math.interpolate_grid"
+        check.count(E, name, args, 5, "a table with two inputs: math.interpolate_grid(rows, columns, table, row, column)")
+        rows, columns, table = axis(name, args[0], "rows"), axis(name, args[1], "columns"), args[2]
+        if not isinstance(table, list) or len(table) != len(rows):
+            got = f"{len(table)}" if isinstance(table, list) else check.show_value(table)
+            raise E(f"{name}(): the table must be an array with one row for each of the {len(rows)} values of rows, not {got}.")
+        r, down = find(name, rows, check.real(E, name, args[3], "row"), "rows")
+        c, along = find(name, columns, check.real(E, name, args[4], "column"), "columns")
+        ends = []
+        for k in ((r,) if down == 0 else (r + 1,) if down == 1 else (r, r + 1)):
+            row = table[k]
+            if not isinstance(row, list) or len(row) != len(columns):
+                got = check.plural(len(row), "value") if isinstance(row, list) else check.show_value(row)
+                raise E(f"{name}(): every row of the table needs {len(columns)} values, one for each of columns, but row {k} "
+                        f"{'has' if isinstance(row, list) else 'is'} {got}.")
+            used = (c,) if along == 0 else (c + 1,) if along == 1 else (c, c + 1)
+            for j in used:
+                if not check.is_real(row[j]):
+                    raise E(f"{name}(): the table has no number at row {k}, column {j}, but {check.show_value(row[j])}.")
+            ends.append(between(row[used[0]], row[used[-1]], along))
+        return clean(between(ends[0], ends[-1], down))
+
     def _clamp(args):
         check.count(E, "math.clamp", args, 3, "three numbers: math.clamp(x, low, high)")
         x = check.real(E, "math.clamp", args[0], "x")
@@ -288,6 +354,7 @@ def build(ctx):
         "lcm": int_reducer("lcm", _lcm),
         "linspace": _linspace,
         "random": _random, "random_int": _random_int, "random_normal": _random_normal, "random_seed": _random_seed,
+        "interpolate": _interpolate, "interpolate_grid": _interpolate_grid,
         "clamp": _clamp,
         "complex": _complex,
         "re": _re, "im": _im, "mag": _mag, "phase": _phase, "phase_deg": _phase_deg,

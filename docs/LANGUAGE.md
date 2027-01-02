@@ -1404,6 +1404,8 @@ Load with `import "math"`.
 | `math.round_up(x)` | Round up to a whole number. | `math.ceil` |
 | `math.hypot(a, b, ...)` | Length of the hypotenuse: √(a² + b² + ...). |  |
 | `math.linspace(start, stop, n)` | n evenly spaced numbers, both ends included. |  |
+| `math.interpolate(xs, ys, x)` | The value at x between the lines of a table, such as a steam table. x may be an array. |  |
+| `math.interpolate_grid(rows, columns, table, row, column)` | The same for a table with two inputs, such as pressure down and temperature across. |  |
 | `math.random()` | A random number from 0 to 1; math.random(low, high) for one between low and high. |  |
 | `math.random_int(low, high)` | A random whole number, both ends included: math.random_int(1, 6) rolls a die. |  |
 | `math.random_normal(mean, spread)` | A random number from a normal (bell curve) distribution, such as a measurement with noise. |  |
@@ -1484,6 +1486,8 @@ Load with `import "matrix"`.
 | `matrix.times(a, b)` | Multiply matrices (or a matrix and a vector). | `matrix.mul` |
 | `matrix.inverse(m)` | The inverse of a square matrix. |  |
 | `matrix.det(m)` | Determinant of a square matrix. |  |
+| `matrix.eigenvalues(A)` | The eigenvalues of a square matrix, smallest first. |  |
+| `matrix.eigenvectors(A)` | An array with the eigenvector of each eigenvalue, in the same order, each of length 1. |  |
 | `matrix.flip(m)` | Swap rows and columns (transpose). | `matrix.transpose` |
 | `matrix.identity(n)` | The n×n identity matrix. |  |
 | `matrix.zeros(rows, cols)` | A matrix full of zeros. |  |

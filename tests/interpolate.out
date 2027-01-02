@@ -1,0 +1,22 @@
+171.025 111.197323205
+101.42 198.67 270.28
+[101.42, 122.4, 270.28] []
+going down: 25.0 10.0
+numbers as they are written: 0.2
+2897.05
+2828.3 2946.55
+--- errors ---
+math.interpolate(): 99 is outside the table: xs goes from 100 to 130.
+math.interpolate(): 131 is outside the table: xs goes from 100 to 130.
+math.interpolate(): xs and ys must have the same length, but xs has 4 values and ys has 2.
+math.interpolate(): xs must go up (or down) all the way, but after 3 comes 2 (item 2).
+math.interpolate(): xs must go up (or down) all the way, but after 1 comes 1 (item 1).
+math.interpolate(): xs needs at least 2 numbers, but it has 1.
+math.interpolate(): x must be a number, not a string ("105").
+math.interpolate() takes the x values and y values of a table and an x: math.interpolate(xs, ys, x), but got 2 arguments.
+math.interpolate(): nan is outside the table: xs goes from 100 to 130.
+math.interpolate_grid(): the table has no number at row 2, column 0, but null.
+math.interpolate_grid(): 310 is outside the table: columns goes from 200 to 300.
+math.interpolate_grid(): the table must be an array with one row for each of the 2 values of rows, not 3.
+math.interpolate_grid(): every row of the table needs 2 values, one for each of columns, but row 1 has 3 values.
+math.interpolate_grid() takes a table with two inputs: math.interpolate_grid(rows, columns, table, row, column), but got 4 arguments.
