@@ -14,6 +14,7 @@ import re
 from .. import stdlib
 from . import _check as check
 from . import _fit
+from . import _fourier
 from ._complex import clean
 
 
@@ -234,7 +235,26 @@ def build(ctx):
             return [clean(_fit.value(coefficients, x)) for x in check.real_list(E, full, args[1], "x", 0)]
         return clean(_fit.value(coefficients, check.real(E, full, args[1], "x")))
 
+    def _spectrum(args):
+        full = "stats.spectrum"
+        check.count(E, full, args, 2, "the readings and how many there are per second: stats.spectrum(readings, 1000)")
+        readings = check.real_list(E, full, args[0], "readings", 2)
+        for i, v in enumerate(readings):
+            if not (isinstance(v, int) or math.isfinite(v)) or abs(v) > 1e290:
+                raise E(f"{full}(): the readings must be ordinary numbers, but item {i} is not.")
+        rate = check.real(E, full, args[1], "the number of readings per second")
+        if not 0 < rate < math.inf:
+            raise E(f"{full}(): the number of readings per second must be more than 0, but it is {check.fmt(rate)}.")
+        n = len(readings)
+        sizes = [abs(v) for v in _fourier.fft(readings)[:n // 2 + 1]]
+        noise = 1e-14 * max(sizes)
+        # Every frequency between 0 and rate / 2 appears twice in the transform, so its strength counts double.
+        strengths = [clean(size / n * (1 if k == 0 or 2 * k == n else 2)) if size > noise else 0.0
+                     for k, size in enumerate(sizes)]
+        return {"frequencies": [clean(k * rate / n) for k in range(len(sizes))], "strengths": strengths}
+
     return {
+        "spectrum": _spectrum,
         "fit_polynomial": _fit_polynomial, "fit_formula": _fit_formula, "predict": _predict,
         "sum": _sum, "mean": _mean, "median": _median, "mode": _mode,
         "variance": _variance, "std": _std,

@@ -87,6 +87,9 @@ or polynomial at any x.
 
 **Eigenvalues and eigenvectors**: `matrix.eigenvalues(A)` and `matrix.eigenvectors(A)`, also complex ones.
 
+**Frequencies in a signal:** `stats.spectrum(readings, rate)`, a fast Fourier transform for any number of readings, and
+`math.fft` and `math.inverse_fft` for the transform itself.
+
 **Tables of results:** `show_table(["x", "y"], rows)` prints straight columns, and `show_table(names, rows, 2)` gives
 decimals 2 places. `round(-0.0004, 2)` is `0.0` now, not `-0.0`.
 

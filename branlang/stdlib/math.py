@@ -10,6 +10,7 @@ import math
 
 from .. import stdlib
 from . import _check as check
+from . import _fourier
 from ._complex import Complex, clean
 
 
@@ -208,6 +209,27 @@ def build(ctx):
         stdlib.random_numbers().seed(check.integer(E, "math.random_seed", args[0], "the seed"))
         return None
 
+    # ---- Fourier transforms ----
+    def signal(name, args):
+        check.count(E, name, args, 1, "one array of numbers")
+        if not isinstance(args[0], list) or not args[0]:
+            what = "an empty one" if args[0] == [] else check.show_value(args[0])
+            raise E(f"{name}(): the argument must be an array of numbers, not {what}.")
+        for i, v in enumerate(args[0]):
+            if not check.is_scalar(v):
+                raise E(f"{name}(): every item must be a number, but item {i} is {check.show_value(v)}.")
+            if not isinstance(v, int) and not cmath.isfinite(v) or abs(v) > 1e290:
+                raise E(f"{name}(): every item must be an ordinary number, but item {i} is not.")
+        return args[0]
+
+    def _fft(args):
+        return _fourier.tidy(_fourier.fft(signal("math.fft", args)))
+
+    def _inverse_fft(args):
+        values = signal("math.inverse_fft", args)
+        result = _fourier.tidy([v / len(values) for v in _fourier.fft(values, 1)])
+        return [v.real for v in result] if all(v.imag == 0 for v in result) else result
+
     # ---- tables of values ----
     def axis(name, values, what):
         """The x values of a table, which must go up (or down) all the way."""
@@ -374,6 +396,7 @@ def build(ctx):
         "linspace": _linspace,
         "random": _random, "random_int": _random_int, "random_normal": _random_normal, "random_seed": _random_seed,
         "random_pick": _random_pick, "random_shuffle": _random_shuffle,
+        "fft": _fft, "inverse_fft": _inverse_fft,
         "interpolate": _interpolate, "interpolate_grid": _interpolate_grid,
         "clamp": _clamp,
         "complex": _complex,

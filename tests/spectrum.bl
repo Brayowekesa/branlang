@@ -1,0 +1,48 @@
+// stats.spectrum, math.fft and math.inverse_fft, compared with numpy.fft while they were written
+import "math"
+import "stats"
+fn attempt(f):
+    try:
+        show("no error:", f())
+    catch e:
+        show(e)
+fn wave(count, rate):
+    return map(range(count), fn(i) => 0.5 + 2 * math.sin(2 * math.pi * 12 * i / rate) + 0.8 * math.cos(2 * math.pi * 45 * i / rate))
+mem found = stats.spectrum(wave(200, 200), 200)
+show(len(found.frequencies), found.frequencies[100])
+for i in range(len(found.strengths)):
+    when found.strengths[i] > 0.001:
+        show("{found.frequencies[i]} Hz: {round(found.strengths[i], 6)}")
+// 256 readings in two seconds (a power of two), and an odd number of readings
+mem other = stats.spectrum(wave(256, 128), 128)
+show(round(other.strengths[24], 6), other.frequencies[24], round(other.strengths[90 - 1], 6))
+show(len(stats.spectrum([1, 2, 3, 4, 5], 10).frequencies), stats.spectrum([1, 2, 3, 4, 5], 10).frequencies)
+show(stats.spectrum([1, -1, 1, -1], 4), stats.spectrum([3, 3, 3], 1))
+
+show("--- the transform itself ---")
+show(math.fft([1, 2, 3, 4]))
+show(math.fft([1, 0, 0]), math.fft([7]))
+show(math.inverse_fft(math.fft([1, 2, 3, 4])), math.inverse_fft([0, 1, 0, 0]))
+math.random_seed(3)
+mem data = map(range(77), fn(i) => math.random(-5, 5))
+mem back = math.inverse_fft(math.fft(data))
+show(max(map(range(77), fn(i) => abs(back[i] - data[i]))) < 1e-9, type(back[0]))
+// Written out, for a length that is not a power of two
+fn slow(values, k):
+    mem total = 0
+    for i in range(len(values)):
+        total += values[i] * math.exp(-2 * math.pi * math.j * k * i / len(values))
+    return total
+show(math.mag(slow(data, 10) - math.fft(data)[10]) < 1e-9)
+
+show("--- errors ---")
+attempt(fn() => stats.spectrum([1, 2]))
+attempt(fn() => stats.spectrum([1], 10))
+attempt(fn() => stats.spectrum([1, "2"], 10))
+attempt(fn() => stats.spectrum([1, 2, 3], 0))
+attempt(fn() => stats.spectrum([1, 2, math.inf], 10))
+attempt(fn() => math.fft([]))
+attempt(fn() => math.fft(5))
+attempt(fn() => math.fft([1, null]))
+attempt(fn() => math.inverse_fft([1, math.inf]))
+attempt(fn() => math.inverse_fft([1], 2))

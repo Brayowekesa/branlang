@@ -500,57 +500,50 @@ integral part the car stays 9 % too slow. Too much of it overshoots.
 
 ## 11. Finding the frequencies in a signal
 
-**Problem:** a vibration sensor gives 200 readings in one second. Which frequencies are in the signal, and how strong
-are they? *In the web IDE: "Finding the frequencies in a signal".*
+**Problem:** a vibration sensor gives 1000 readings per second for half a second. Which frequencies are in the signal, and
+how strong are they? *In the web IDE: "Finding the frequencies in a signal".*
 
 <!-- check: example find_frequencies.bl -->
 <!-- check: chart images/cookbook-frequencies.svg -->
 ```branlang
 // Finding the frequencies in a signal
-// 200 readings from a vibrating machine: a Fourier transform finds which frequencies are hidden in them, and how strong they are.
+// 500 noisy readings from a vibrating machine: a Fourier transform finds which frequencies are hidden in them, and how strong they are.
 import "math"
+import "stats"
 import "plot"
 
-mem rate = 200     // readings per second
-mem count = 200    // number of readings
+mem rate = 1000    // readings per second
+mem count = 500    // number of readings
 
-// Made-up readings: two vibrations on top of a constant 0.5. Put your own measurements here.
+// Made-up readings: two vibrations, and noise as large as the weaker one. Put your own measurements here.
+math.random_seed(1)
 fn reading(i):
     mem t = i / rate
-    return 0.5 + 2 * math.sin(2 * math.pi * 12 * t) + 0.8 * math.cos(2 * math.pi * 45 * t)
+    return 2 * math.sin(2 * math.pi * 12 * t) + 0.8 * math.cos(2 * math.pi * 46 * t) + math.random_normal(0, 0.8)
 mem signal = map(range(count), reading)
 
-// How much of the signal swings k times during the measurement
-fn strength(k):
-    mem total = 0
-    for i in range(count):
-        total += signal[i] * math.exp(-2 * math.pi * math.j * k * i / count)
-    return 2 * math.mag(total) / count
+mem found = stats.spectrum(signal, rate)
+for i in range(len(found.strengths)):
+    when found.strengths[i] > 0.4:
+        show("{found.frequencies[i]} Hz with strength {round(found.strengths[i], 2)}")
 
-mem frequencies = []
-mem strengths = []
-for k from 1 to count / 2 - 1:
-    push(frequencies, k * rate / count)
-    push(strengths, strength(k))
-    when strength(k) > 0.1:
-        show("{round(k * rate / count, 1)} Hz with strength {round(strength(k), 2)}")
-
-plot.line(frequencies, strengths)
+plot.line(found.frequencies, found.strengths)
 plot.name("The frequencies in the signal")
 plot.xlabel("frequency (Hz)")
 plot.ylabel("strength")
 plot.show()
 ```
 ```output
-12.0 Hz with strength 2.0
-45.0 Hz with strength 0.8
+12.0 Hz with strength 2.03
+46.0 Hz with strength 0.84
 Plot saved to /home/you/branlang/plot1.svg
 ```
 
-![Two peaks, at 12 Hz and 45 Hz](images/cookbook-frequencies.svg)
+![Two peaks, at 12 Hz and 46 Hz, high above the noise](images/cookbook-frequencies.svg)
 
-**Why it works:** multiplying by a turning complex number and adding up cancels everything except the part that turns
-at the same speed. This is the discrete Fourier transform, written out.
+**Why it works:** `stats.spectrum` is a fast Fourier transform. Noise has a little of every frequency, but a vibration has all
+its strength at one. Two limits to know: half a second of readings tells frequencies 2 Hz apart (1 / 0.5 s), and nothing above
+half the rate, here 500 Hz, can be seen.
 
 ## 12. A result with its uncertainty
 

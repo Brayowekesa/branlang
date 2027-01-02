@@ -1405,6 +1405,8 @@ Load with `import "math"`.
 | `math.round_up(x)` | Round up to a whole number. | `math.ceil` |
 | `math.hypot(a, b, ...)` | Length of the hypotenuse: √(a² + b² + ...). |  |
 | `math.linspace(start, stop, n)` | n evenly spaced numbers, both ends included. |  |
+| `math.fft(values)` | The discrete Fourier transform, as complex numbers. For a measured signal, see stats.spectrum. |  |
+| `math.inverse_fft(values)` | The values that math.fft was made from. |  |
 | `math.interpolate(xs, ys, x)` | The value at x between the lines of a table, such as a steam table. x may be an array. |  |
 | `math.interpolate_grid(rows, columns, table, row, column)` | The same for a table with two inputs, such as pressure down and temperature across. |  |
 | `math.random()` | A random number from 0 to 1; math.random(low, high) for one between low and high. |  |
@@ -1473,6 +1475,7 @@ Load with `import "stats"`.
 | `stats.max(data)` | The largest number. |  |
 | `stats.range(data)` | Largest minus smallest. |  |
 | `stats.best_fit(x, y)` | Straight line through points: {slope, intercept, r2}. | `stats.fit_line` |
+| `stats.spectrum(readings, rate)` | Which frequencies are in a signal measured `rate` times per second: {frequencies, strengths}. |  |
 | `stats.fit_polynomial(x, y, degree)` | The best parabola (degree 2), cubic (3), ...: {coefficients, uncertainty, r2, typical_error}, highest power first. |  |
 | `stats.fit_formula(f, x, y, start)` | The best constants for your own formula, such as fn(x, a, b) => a * x ** b, from start values like [1, 1]: {constants, uncertainty, r2, typical_error}. |  |
 | `stats.predict(fit, x)` | The y of a fitted line or polynomial at x (a number or an array). |  |
