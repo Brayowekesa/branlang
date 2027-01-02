@@ -436,6 +436,10 @@ def build(ctx):
         else:
             check.real(E, name, y0, "y0 (the starting value)")
 
+        def too_big(error, yes=True):
+            error.blew_up = yes  # a smaller step may help
+            return error
+
         def rate(t, y):
             result = ctx.call(f, [t, list(y) if system else y])
             where = f"f({fmt(t)}, y)"
@@ -446,14 +450,15 @@ def build(ctx):
                             + (f" with {check.plural(len(result), 'item')}." if isinstance(result, list) else "."))
                 for v in result:
                     if not check.is_real(v) or not math.isfinite(v):
-                        raise E(f"{name}(): f(t, y) must return finite numbers, but {where} returned {to_text(result)}.")
+                        raise too_big(E(f"{name}(): f(t, y) must return finite numbers, but {where} returned "
+                                        f"{to_text(result)}."), check.is_real(v))
                 return result
             if not check.is_real(result):
                 raise E(f"{name}(): f(t, y) must return a number (dy/dt), but {where} returned "
                         f"{check.show_value(result)}.")
             if not math.isfinite(result):
-                raise E(f"{name}(): {where} is {fmt(result)}; the solution blew up. Try a shorter time "
-                        "span or more steps.")
+                raise too_big(E(f"{name}(): {where} is {fmt(result)}; the solution blew up. Try a shorter time "
+                                "span or more steps."))
             return result
 
         def add(y, k, factor):
@@ -461,19 +466,99 @@ def build(ctx):
                 return [yi + factor * ki for yi, ki in zip(y, k)]
             return y + factor * k
 
-        h = (t1 - t0) / steps
-        ts, ys = [t0], [y0]
-        y = y0
-        for i in range(steps):
-            t = t0 + (t1 - t0) * i / steps
+        def items(y):
+            return y if system else [y]
+
+        def runge_kutta(t, y, h):
+            """(y at t + h, whether h looks too large for this f)."""
             k1 = rate(t, y)
             k2 = rate(t + h / 2, add(y, k1, h / 2))
             k3 = rate(t + h / 2, add(y, k2, h / 2))
             k4 = rate(t + h, add(y, k3, h))
             if system:
-                y = [yi + h / 6 * (a + 2 * b + 2 * c + d) for yi, a, b, c, d in zip(y, k1, k2, k3, k4)]
+                after = [yi + h / 6 * (a + 2 * b + 2 * c + d) for yi, a, b, c, d in zip(y, k1, k2, k3, k4)]
             else:
-                y = y + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+                after = y + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+            too_large = False
+            for yi, zi, a, b, c, d in zip(items(y), items(after), items(k1), items(k2), items(k3), items(k4)):
+                # k2 and k3 are both the rate in the middle of the step, so they should be nearly the same. The
+                # rates at the start and the end should not be far off, or at least their mean should not.
+                size = max(abs(yi), abs(zi))
+                middle, start, bend = abs(h * (c - b)), abs(h * (b - a)), abs(h * (a + d - b - c))
+                if (middle > 0.015 * size or start > 0.5 * size or bend > 0.05 * size
+                        or (middle > start and middle > 1e-6 * max(abs(yi), abs(h * b)))):
+                    too_large = True
+            return after, too_large
+
+        def in_parts(t, y, h, parts):
+            """y at t + h in this many smaller steps, or None when the numbers get too large."""
+            try:
+                for i in range(parts):
+                    y, _ = runge_kutta(t + h * i / parts, y, h / parts)
+            except LimitError:
+                raise
+            except Exception as e:
+                if not blew_up(e):
+                    raise
+                return None
+            return y if all(math.isfinite(v) for v in items(y)) else None
+
+        def blew_up(e):
+            return isinstance(e, OverflowError) or getattr(e, "blew_up", False)
+
+        def careful_step(t, y, h, after, problem):
+            """A step that looks too large (a fast f: y would swing ever wider, to 1e246): split it into 2, 4,
+            8, ... parts until that no longer changes y. `after` is y after the whole step, or None when
+            the numbers got too large (problem)."""
+            nonlocal parts_used, parts_before
+            parts = max(1, parts_before // 4)
+            if parts > 1:
+                after = in_parts(t, y, h, parts)
+            change = rough = math.inf
+            while parts < 8192 and parts_used < 100_000:
+                parts *= 2
+                parts_used += parts
+                before, after = after, in_parts(t, y, h, parts)
+                if before is None or after is None:
+                    continue
+                last, change = change, max(abs(p - q) / (max(abs(s), abs(q), 1e-3 * top) or 1)
+                                           for s, p, q, top in zip(items(y), items(before), items(after), largest))
+                rough = max(abs(p - q) / (max(abs(q), top) or 1)
+                            for p, q, top in zip(items(before), items(after), largest))
+                # Near a jump in f (a heater that switches on and off) smaller parts help only slowly (for a
+                # smooth f the change falls 16 times when they are halved), so a rough answer is enough.
+                jumps = parts >= 8 and change > last / 4 and rough <= 0.01
+                if change <= 1e-5 or jumps:
+                    parts_before = 1 if jumps else parts
+                    return before if parts == 2 else after
+            if problem is not None and not isinstance(problem, OverflowError):
+                raise problem
+            if rough <= 0.1:
+                return after
+            if after is None:
+                raise E(f"{name}(): the numbers got too large after t = {fmt(t)}: the solution blew up there, or it "
+                        f"changes too fast for steps of {fmt(h)}. Try a shorter time span or more steps.")
+            raise E(f"{name}(): y changes too fast near t = {fmt(t)} to follow it in steps of {fmt(h)}. "
+                    "Try more steps or a shorter time span.")
+
+        h = (t1 - t0) / steps
+        ts, ys = [t0], [y0]
+        y = y0
+        parts_used, parts_before = 0, 1
+        largest = [abs(v) for v in items(y)]  # of each value so far
+        for i in range(steps):
+            t = t0 + (t1 - t0) * i / steps
+            after, problem = None, None
+            try:
+                after, too_large = runge_kutta(t, y, h)
+            except LimitError:
+                raise
+            except Exception as e:
+                if not blew_up(e):
+                    raise
+                problem, too_large = e, True
+            y = careful_step(t, y, h, after, problem) if too_large else after
+            largest = [max(top, abs(v)) for top, v in zip(largest, items(y))]
             ts.append(t0 + (t1 - t0) * (i + 1) / steps)
             ys.append(y)
         clean_ys = [[clean(v) for v in state] for state in ys] if system else [clean(v) for v in ys]
