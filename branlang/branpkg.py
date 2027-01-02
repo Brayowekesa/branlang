@@ -57,7 +57,11 @@ class Failure(Exception):
 
 
 def say(text=""):
-    print(text)
+    try:
+        print(text)
+    except UnicodeEncodeError:  # a character this terminal can't show: print its code, like \u2713
+        encoding = sys.stdout.encoding or "ascii"
+        print(text.encode(encoding, "backslashreplace").decode(encoding))
 
 
 # ---- install -----------------------------------------------------------------
@@ -362,6 +366,17 @@ COMMANDS = {"install": cmd_install, "list": cmd_list, "info": cmd_info, "remove"
 
 def main(argv=None):
     """`python branpkg.py ...` and the `branpkg` command."""
+    try:
+        code = _main(argv)
+        if sys.stdout is not None: sys.stdout.flush()  # so a closed pipe or a full disk is noticed here
+        return code
+    except OSError as error:
+        from .cli import output_failed
+        output_failed(error)
+        return 1
+
+
+def _main(argv):
     if argv is None:
         argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help", "help"):
@@ -379,6 +394,8 @@ def main(argv=None):
     except Failure as e:
         say(f"branpkg: {e}")
         return 1
+    except BrokenPipeError:
+        raise  # main() ends quietly
     except OSError as e:
         say(f"branpkg: could not read or write {e.filename or 'a file'} ({type(e).__name__}).")
         return 1

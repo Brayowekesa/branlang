@@ -154,6 +154,9 @@ def read_manifest(folder, check_folder_name=True):
                              f"(line {e.lineno}, column {e.colno}).") from None
     except (OSError, UnicodeDecodeError):
         raise ExtensionError(f"{MANIFEST} of the '{label}' extension could not be read as UTF-8 text.") from None
+    except (ValueError, RecursionError):  # valid JSON that Python can't hold
+        raise ExtensionError(f"{MANIFEST} of the '{label}' extension can't be used: a number in it has too many "
+                             "digits, or its lists and objects are nested too deeply.") from None
     if not isinstance(data, dict):
         raise ExtensionError(f"{MANIFEST} of the '{label}' extension must be a JSON object {{...}}.")
 
