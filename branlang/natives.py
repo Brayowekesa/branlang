@@ -146,7 +146,7 @@ def call_string_method(Error, text, name, args):
     hint = ""
     if name in ("length", "len", "size"): hint = " For the length of a text, use len(text)."
     elif name in ("ljust", "rjust", "center", "padEnd", "padStart"):
-        hint = " To line up columns, put a tab between the values, like: \"{name}\\t{value}\""
+        hint = " To line up columns, use: show_table([\"x\", \"y\"], rows)"
     elif name == "format": hint = " To put values into a text, write them in { }, like: \"x = {round(x, 2)} m\""
     elif name == "strip": hint = " Did you mean 'trim'?"
     raise Error(f"String has no method named '{name}'.{hint}")

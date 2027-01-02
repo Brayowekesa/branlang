@@ -36,7 +36,7 @@ Undefined variable 'mean'. It is in the stats module: write import "stats" first
 Undefined variable 'Re'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
 Undefined variable 'T_hot'. Create it with mem (or fn) before this line. A name made inside a block ends with that block.
 Undefined variable 'Hello'. If it is text, put it in double quotes: "Hello". A class or function must be defined first.
-String has no method named 'ljust'. To line up columns, put a tab between the values, like: "{name}\t{value}"
+String has no method named 'ljust'. To line up columns, use: show_table(["x", "y"], rows)
 String has no method named 'strip'. Did you mean 'trim'?
 String has no method named 'format'. To put values into a text, write them in { }, like: "x = {round(x, 2)} m"
 Module 'math' has no member 'ln'. The natural logarithm is math.log(x).
