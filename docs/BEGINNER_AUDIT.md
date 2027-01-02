@@ -77,6 +77,7 @@ decided on 32 and 35.
 | 33 | `mem total = total + i` inside a loop makes a new variable each time, so the outer `total` stays 0. |
 | 34 | `for i from 5 to 1:` and `step 0` do nothing. |
 | 35 | `i < len(a) && a[i] > 0` still read `a[i]` when `i` was too large, because `&&` always worked out both sides. **Fixed later:** `&&` and `\|\|` stop early. |
+| 36 | `-x ** 2` was `(-x) ** 2`, so 9 for `x = 3` where school books give -9. Found on 2027-01-02. **Fixed later:** the power comes first. |
 
 ## Not fixed: decisions for the project owner
 
@@ -86,9 +87,6 @@ Each of these changes what a program means, so it needs a decision-log entry (RO
 - **`x =+ 1`** stores 1, because it reads as `x = (+1)`. Could be an error.
 - **`sort(a)` on its own line** does nothing visible, because it returns a sorted copy. Could be an error, like `1 + 2`
   on its own line.
-- **`-x ** 2`** is `(-x) ** 2`, so 9 for `x = 3`, where school books, Python and MATLAB give -9. Formulas such as the bell curve
-  `math.exp(-(t ** 2))` come out wrong without an error when the brackets are forgotten. Could follow the school rule. (Found
-  2027-01-02; the tutorial and the reference warn about it.)
 - **Characters of a text**: there is no way to get one. `"abc"[0]`, `for c in "abc":` and `split("")` are all errors.
 - **`return` without a value** could mean `return null`.
 

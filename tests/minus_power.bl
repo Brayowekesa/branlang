@@ -1,0 +1,41 @@
+// A power comes before the sign in front of it, as in school: -x ** 2 is -(x ** 2).
+import "math"
+mem x = 3
+show(-x ** 2, (-x) ** 2, -(x ** 2), +x ** 2)
+show(-2 ** 2, - -2 ** 2, 0 - 2 ** 2, 5 - -2 ** 2)
+
+// The exponent may have a sign of its own, and powers still group from the right.
+show(2 ** -1, -2 ** -1, 2 ** -2 ** 2, -2 ** 3 ** 2, 2 ** - -3)
+
+// Next to the other operators
+show(2 * -x ** 2, -x ** 2 * 2, -x ** 2 + 10, -x ** 2 / 2, -x ** 2 % 7)
+show(-x ** 2 < 0, -x ** 2 == -9 && !(-x ** 2 > 0))
+
+// Calls, items and members belong to the number that is raised
+mem a = [1, 4]
+mem o = {"side": 5}
+fn two():
+    return 2
+show(-a[1] ** 2, -o.side ** 2, -two() ** 2, -len(a) ** 2)
+
+mem y = 10
+y += -x ** 2
+show(y, "{-x ** 2}", [-x ** 2, -1 ** 2])
+
+// The bell curve: the same with and without brackets
+fn bell(t):
+    return math.exp(-t ** 2 / 2)
+show(round(bell(1), 4), bell(1) == math.exp(-(1 ** 2) / 2), bell(-1) == bell(1))
+
+// Objects with their own ** and a minus
+class Length:
+    fn init(size):
+        self.size = size
+    fn __pow__(other):
+        return self.size ** other
+show(-Length(4) ** 2)
+
+try:
+    show(-"a" ** 2)
+catch e:
+    show(e)

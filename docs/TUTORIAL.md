@@ -291,17 +291,17 @@ show(Speed)
 BranLang Error (line 2): Undefined variable 'Speed'. Did you mean 'speed'? Capital letters matter.
 ```
 
-**A minus in front of a power.** This one gives no error. In school, -3² is -9, but BranLang takes the minus first, so
-`-x ** 2` is (-3) times (-3). Put the power in brackets:
+**The square of a negative number.** This one gives no error. As in school, -3² is -9: the power comes first, then the
+minus. To square the negative number itself, put it in brackets:
 
 ```branlang
 mem x = 3
 show(-x ** 2)
-show(-(x ** 2))
+show((-x) ** 2)
 ```
 ```output
-9
 -9
+9
 ```
 
 ### Exercises

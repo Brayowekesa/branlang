@@ -106,6 +106,9 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2027-01-02.** A power comes before a minus sign in v0.8.0: `-x ** 2` is `-(x ** 2)`, so -9 for `x = 3` (it was 9). School
+  maths, Python and MATLAB do the same, and formulas such as the bell curve came out wrong without an error. `(-x) ** 2`
+  squares the negative number. No new keywords or opcodes. Approved by the project owner.
 - **2027-01-02.** An array takes a decimal that is a whole number as an index in v0.8.0: `a[4 / 2]` is `a[2]` (it was an
   error, because `/` always gives a decimal). `a[1.5]` stays an error. No new keywords or opcodes. Approved by the project
   owner.

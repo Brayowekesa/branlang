@@ -613,8 +613,8 @@ From the tightest-binding (worked out first) to the loosest:
 | Level | Operators | Groups |
 | --- | --- | --- |
 | 1 | `f(x)` call, `a[i]` index, `a.b` member | left to right |
-| 2 | `-x`, `+x` | |
-| 3 | `**` | right to left: `2 ** 3 ** 2` is `2 ** 9` |
+| 2 | `**` | right to left: `2 ** 3 ** 2` is `2 ** 9` |
+| 3 | `-x`, `+x` | |
 | 4 | `*`, `/`, `%` | left to right |
 | 5 | `+`, `-` | left to right |
 | 6 | `==`, `!=`, `<`, `>`, `<=`, `>=` | only one, without brackets |
@@ -626,18 +626,19 @@ From the tightest-binding (worked out first) to the loosest:
 
 Two things to watch for:
 
-- A minus sign binds tighter than `**`, so `-2 ** 2` is `(-2) ** 2 = 4`. Write `-(2 ** 2)` for `-4`.
+- A power comes before a minus sign, as in school: `-2 ** 2` is `-(2 ** 2) = -4`. Write `(-2) ** 2` for `4`. A minus
+  in the exponent needs no brackets: `2 ** -1` is `0.5`.
 - `??` is looser than `=`, so put it in brackets when you assign: `x = (a ?? b)`. (In a declaration,
   `mem x = a ?? b` works as expected.)
 
 ```branlang
-show(1 + 2 * 3, (1 + 2) * 3, 2 ** 3 ** 2, -2 ** 2, -(2 ** 2))
+show(1 + 2 * 3, (1 + 2) * 3, 2 ** 3 ** 2, -2 ** 2, (-2) ** 2, 2 ** -1)
 mem name = "Ada"
 name = (null ?? "Bran")
 show(name)
 ```
 ```output
-7 9 512 4 -4
+7 9 512 -4 4 0.5
 Bran
 ```
 

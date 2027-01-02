@@ -6,8 +6,10 @@ Version rules are in [ROADMAP.md](ROADMAP.md) ("Milestones").
 
 ## v0.8.0 (2027-01-01), fewer traps for beginners
 
-**Eight changes to the language and the web IDE. The first five can change a program that ran before.**
+**Nine changes to the language and the web IDE. The first six can change a program that ran before.**
 
+- **`-x ** 2` is `-(x ** 2)`**, as in school, Python and MATLAB. For `x = 3` it was 9 and is now -9, so a formula such as
+  `math.exp(-x ** 2)` gives the right answer. Write `(-x) ** 2` to square the negative number. `2 ** -1` is still `0.5`.
 - **Comparisons can't be chained.** `2 < x < 5` compared the answer of `2 < x` with 5, so it was always true. Now it is an
   error that says to write `2 < x && x < 5`. This counts for all of `<`, `>`, `<=`, `>=`, `==` and `!=`, so
   `a == b == c` is an error too. Comparing the answer of a comparison still works with brackets: `(a < b) == c`.

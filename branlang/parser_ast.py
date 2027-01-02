@@ -608,16 +608,17 @@ class Parser:
         while self.current_token.type in (TokenType.PLUS, TokenType.MINUS): op = self.current_token; self.eat(op.type); node = BinOp(node, op, self.factor())
         return node
     def factor(self):
-        node = self.power()
-        while self.current_token.type in (TokenType.MUL, TokenType.DIV, TokenType.MOD): op = self.current_token; self.eat(op.type); node = BinOp(node, op, self.power())
-        return node
-    def power(self):
         node = self.unary()
-        if self.current_token.type == TokenType.POW: op = self.current_token; self.eat(op.type); node = BinOp(node, op, self.power())
+        while self.current_token.type in (TokenType.MUL, TokenType.DIV, TokenType.MOD): op = self.current_token; self.eat(op.type); node = BinOp(node, op, self.unary())
         return node
     def unary(self):
+        """A sign in front is worked out after a power, as in school: -x ** 2 is -(x ** 2)."""
         if self.current_token.type in (TokenType.PLUS, TokenType.MINUS): op = self.current_token; self.eat(op.type); return UnaryOp(op, self.unary())
-        return self.call()
+        return self.power()
+    def power(self):
+        node = self.call()
+        if self.current_token.type == TokenType.POW: op = self.current_token; self.eat(op.type); node = BinOp(node, op, self.unary())  # 2 ** -1
+        return node
     def call(self):
         node = self.primary()
         while True:
