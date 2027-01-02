@@ -267,7 +267,10 @@ def build(ctx):
         label = text_arg("histogram", args[2], "label") if len(args) == 3 and args[2] is not None else None
         if not math.isfinite(max(values) - min(values)):
             raise Error("plot.histogram(): the values are too large to draw.")
-        edges = _edges(values, None if bars is None else int(bars))
+        try:
+            edges = _edges(values, None if bars is None else int(bars))
+        except (OverflowError, ValueError, ZeroDivisionError):  # steps smaller than the smallest number there is
+            raise Error("plot.histogram(): the values are too close together to draw.") from None
         counts = [0] * (len(edges) - 1)
         for v in values:  # a value on the border of two bars counts for the right one, except at the very end
             counts[min(max(bisect_right(edges, v) - 1, 0), len(counts) - 1)] += 1

@@ -31,6 +31,7 @@ plot.histogram(): the number of bars must be a whole number from 1 to 200, not 2
 plot.histogram(): the number of bars must be a whole number from 1 to 200, not 1000.
 plot.histogram(): the number of bars must be a whole number from 1 to 200, not string.
 plot.histogram(): the values are too large to draw.
+plot.histogram(): the values are too close together to draw.
 plot.histogram(): a figure can hold only one histogram. Call plot.show() (or plot.clear()) first to start a new figure.
 plot.bars(): a bar chart can't share a figure with lines, points or a histogram. Call plot.show() (or plot.clear()) first to start a new figure.
 plot.show(): a histogram can't have a logarithmic axis, because its bars start at 0 and that axis has no 0.
