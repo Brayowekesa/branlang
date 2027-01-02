@@ -436,11 +436,11 @@ plot.show()
 
 *   On the command line, `plot.show()` saves the chart as `plot1.svg` (then `plot2.svg`, ...) and prints where it went. Open the file in any web browser.
     In the web IDE the chart appears below the output.
-*   Draw: `plot.line(x, y)`, `plot.scatter(x, y)`, `plot.bar(labels, values)`, `plot.func(f, xmin, xmax)`.
-    Each takes an optional last argument, a label for the legend. Several calls draw on the same chart in different colours.
+*   Draw: `plot.line(x, y)`, `plot.scatter(x, y)`, `plot.bar(labels, values)`, `plot.func(f, xmin, xmax)`,
+    and `plot.histogram(data)` for how often values occur (`plot.histogram(data, 20)` for 20 bars). Each takes an optional last argument, a label for the legend. Several calls draw on the same chart in different colours.
 *   Decorate: `plot.title(text)`, `plot.xlabel(text)`, `plot.ylabel(text)`, `plot.grid(false)` to hide the grid.
 *   Logarithmic axes: `plot.log_x()` and `plot.log_y()` space 1, 10, 100, ... evenly, for frequencies, decay and anything
-    else that covers a wide range. They show only numbers above 0, and not bar charts. Call `plot.log_x()` before `plot.func`.
+    else that covers a wide range. They show only numbers above 0, and not bar charts or histograms. Call `plot.log_x()` before `plot.func`.
 *   Finish: `plot.show()`, or `plot.save("chart.svg")` to choose the file name. Both start a new, empty chart.
     `plot.clear()` throws away the current chart.
 *   `plot.func` skips points where the function fails or gives no number (like `1 / x` at 0), leaving a gap.

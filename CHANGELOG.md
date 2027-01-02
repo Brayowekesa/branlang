@@ -85,6 +85,12 @@ decimal. `a[1.5]` is still one, and says to use `round(...)`.
 of a formula of your own. Both give the uncertainty of each constant and `r2`. `stats.predict(fit, x)` gives a fitted line
 or polynomial at any x.
 
+**Histograms:** `plot.histogram(data)` draws how often values occur, with steps of round numbers or, for a few different
+whole numbers such as marks or dice, one bar for each. `plot.histogram(data, 20)` makes 20 bars, and a curve can go on top.
+
+**Hints for names from Python and MATLAB:** `plot.hist`, `plot.legend`, `plot.xlim`, `plot.subplot`, `math.pow` and others
+say what to write here, and a name that lives in another module says so: `math.mean` is `stats.mean`.
+
 **Measurements from a spreadsheet.** The `daq` extension (now 0.2.0) reads CSV files the way spreadsheets and instruments
 write them: with commas, semicolons or tabs, `20,5` for 20.5, text in quotes, and files saved by Excel or older Windows
 programs. The new `daq.load_table(file)` (also `daq.read_table`) gives one array per column, with text and empty cells

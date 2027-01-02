@@ -20,15 +20,9 @@ show("Average: {round(stats.average(outputs), 2)} V")
 show("95 % are between {round(stats.percentile(outputs, 2.5), 2)} and {round(stats.percentile(outputs, 97.5), 2)} V")
 show("The worst possible: {round(9 * 1900 / (1050 + 1900), 2)} to {round(9 * 2100 / (950 + 2100), 2)} V")
 
-// Count how many outputs fall in each step of 0.05 V
-mem labels = []
-mem counts = []
-for i from 0 to 7:
-    mem low = 5.8 + 0.05 * i
-    push(labels, str(round(low, 2)))
-    push(counts, len(filter(outputs, fn(v) => v >= low && v < low + 0.05)))
-plot.bars(labels, counts)
+// How often did each output occur?
+plot.histogram(outputs)
 plot.name("2000 voltage dividers with 5 % resistors")
-plot.xlabel("output from ... (V)")
+plot.xlabel("output (V)")
 plot.ylabel("how many")
 plot.show()

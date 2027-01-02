@@ -1,0 +1,47 @@
+--- a few whole numbers: one bar for each ---
+Plot saved to tests/_plot_test.svg
+["0.5 to 1.5: 1", "1.5 to 2.5: 2", "2.5 to 3.5: 1", "5.5 to 6.5: 3"]
+Plot saved to tests/_plot_test.svg
+["4.5 to 5.5: 1"]
+--- round steps ---
+Plot saved to tests/_plot_test.svg
+["0 to 0.2: 1", "0.2 to 0.4: 3", "0.6 to 0.8: 1", "0.8 to 1: 1"]
+Plot saved to tests/_plot_test.svg
+["50 to 60: 1", "60 to 70: 2", "70 to 80: 3", "80 to 90: 2", "90 to 100: 2"]
+Plot saved to tests/_plot_test.svg
+["-3 to -2: 1", "-1 to 0: 1", "0 to 1: 2", "2 to 3: 1"]
+Plot saved to tests/_plot_test.svg
+["0.24 to 0.26: 2"]
+--- as many bars as asked for; the last one has its right end too ---
+Plot saved to tests/_plot_test.svg
+["0 to 2: 2", "2 to 4: 2", "4 to 6: 2", "6 to 8: 2", "8 to 10: 3"]
+Plot saved to tests/_plot_test.svg
+["1 to 4: 3"]
+--- with a curve ---
+Plot saved to tests/_plot_test.svg
+true true true
+--- mistakes ---
+plot.histogram(): the array is empty, so there is nothing to draw.
+plot.histogram() takes an array of numbers, and optionally how many bars and a label: plot.histogram(data) or plot.histogram(data, 10, "label").
+plot.histogram(): data must be an array of numbers, not string.
+plot.histogram(): data[1] is null, but every item must be a number.
+plot.histogram(): data[1] is string '2', but every item must be a number.
+plot.histogram(): the number of bars must be a whole number from 1 to 200, not 0.
+plot.histogram(): the number of bars must be a whole number from 1 to 200, not 2.5.
+plot.histogram(): the number of bars must be a whole number from 1 to 200, not 1000.
+plot.histogram(): the number of bars must be a whole number from 1 to 200, not string.
+plot.histogram(): the values are too large to draw.
+plot.histogram(): a figure can hold only one histogram. Call plot.show() (or plot.clear()) first to start a new figure.
+plot.bars(): a bar chart can't share a figure with lines, points or a histogram. Call plot.show() (or plot.clear()) first to start a new figure.
+plot.show(): a histogram can't have a logarithmic axis, because its bars start at 0 and that axis has no 0.
+--- names from other languages ---
+Module 'plot' has no member 'hist'. Did you mean 'histogram'?
+Module 'plot' has no member 'legend'. Give a label as the last argument, and the legend appears, like: plot.line(x, y, "speed")
+Module 'plot' has no member 'xlim'. The axes fit what is drawn. To look at a part, draw only that part.
+Module 'plot' has no member 'subplot'. Every chart is a picture of its own: call plot.show() after each one.
+Module 'plot' has no member 'plot'. To draw a line, use plot.line(x, y). To draw a function, use plot.graph(f, xmin, xmax).
+Module 'stats' has no member 'histogram'. To draw how often values occur, use plot.histogram(data).
+Module 'math' has no member 'mean'. It is in the stats module: stats.mean
+Module 'math' has no member 'transpose'. It is in the matrix module: matrix.transpose
+Module 'math' has no member 'pow'. For a power, use '**', like: x ** 2
+Module 'math' has no member 'nan'. For a missing value, use null.

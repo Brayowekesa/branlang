@@ -1516,6 +1516,7 @@ Load with `import "plot"`.
 | `plot.line(x, y)` | Draw a line through points. |  |
 | `plot.points(x, y)` | Draw points (a scatter plot). | `plot.scatter` |
 | `plot.bars(labels, values)` | Draw a bar chart. | `plot.bar` |
+| `plot.histogram(data, bars)` | Draw how often values occur: each bar counts the values in one step. Without bars (how many), the steps are round numbers. |  |
 | `plot.show()` | Show the chart (saves plot1.svg on the command line). |  |
 | `plot.name(text)` | Give the chart a title. | `plot.title` |
 | `plot.xlabel(text)` | Label the x axis. |  |

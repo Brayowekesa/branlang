@@ -1,0 +1,75 @@
+// plot.histogram: how many values are in each bar, read back from the saved chart
+import "plot"
+import "math"
+import "stats"
+fn attempt(f):
+    try:
+        f()
+        show("no error")
+    catch e:
+        show(e)
+fn bars():
+    plot.save("tests/_plot_test.svg")
+    mem found = []
+    for part in read_file("tests/_plot_test.svg").split("</title></rect>"):
+        mem pieces = part.split("<title>")
+        push(found, pieces[len(pieces) - 1])
+    pop(found)
+    plot.clear()
+    return found
+
+show("--- a few whole numbers: one bar for each ---")
+plot.histogram([1, 2, 2, 3, 6, 6, 6])
+show(bars())
+plot.histogram([5])
+show(bars())
+show("--- round steps ---")
+plot.histogram([0.1, 0.2, 0.3, 0.3, 0.7, 1.0])
+show(bars())
+plot.histogram([55, 60, 61, 72, 75, 78, 80, 84, 91, 100])
+show(bars())
+plot.histogram([-2.5, -0.5, 0, 0.5, 2.5])
+show(bars())
+plot.histogram([0.25, 0.25])
+show(bars())
+show("--- as many bars as asked for; the last one has its right end too ---")
+plot.histogram([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 5)
+show(bars())
+plot.histogram([1, 2, 4], 1, "one bar")
+show(bars())
+show("--- with a curve ---")
+math.random_seed(4)
+plot.histogram(map(range(2000), fn(i) => math.random_normal(6, 0.08)), null, "measured")
+plot.graph(fn(x) => 400 * math.exp(0 - ((x - 6) / 0.08) ** 2 / 2), 5.7, 6.3, "normal")
+plot.save("tests/_plot_test.svg")
+mem svg = read_file("tests/_plot_test.svg")
+show(svg.contains(">count</text>"), svg.contains(">measured</text>"), svg.contains("<polyline"))
+
+show("--- mistakes ---")
+attempt(fn() => plot.histogram([]))
+attempt(fn() => plot.histogram())
+attempt(fn() => plot.histogram("abc"))
+attempt(fn() => plot.histogram([1, null, 2]))
+attempt(fn() => plot.histogram([1, "2"]))
+attempt(fn() => plot.histogram([1, 2], 0))
+attempt(fn() => plot.histogram([1, 2], 2.5))
+attempt(fn() => plot.histogram([1, 2], 1000))
+attempt(fn() => plot.histogram([1, 2], "many"))
+attempt(fn() => plot.histogram([-1.7e308, 1.7e308]))
+plot.histogram([1, 2])
+attempt(fn() => plot.histogram([1, 2]))
+attempt(fn() => plot.bars(["a"], [1]))
+plot.log_y()
+attempt(fn() => plot.show())
+
+show("--- names from other languages ---")
+attempt(fn() => plot.hist([1]))
+attempt(fn() => plot.legend("x"))
+attempt(fn() => plot.xlim(0, 5))
+attempt(fn() => plot.subplot(1, 2))
+attempt(fn() => plot.plot([1], [2]))
+attempt(fn() => stats.histogram([1]))
+attempt(fn() => math.mean([1]))
+attempt(fn() => math.transpose([[1]]))
+attempt(fn() => math.pow(2, 3))
+attempt(fn() => math.nan)

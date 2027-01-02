@@ -1278,6 +1278,10 @@ Plot saved to /home/you/branlang/plot1.svg
 `plot.bars` compares things that have names. This line draws a bar for each room:
 `plot.bars(["Kitchen", "Hall", "Office"], [320, 90, 210])`.
 
+`plot.histogram` shows how often values occur, for example when you measure the same thing many times. This line gives one
+bar for each mark from 1 to 5: `plot.histogram([3, 4, 4, 5, 2, 4, 3, 5, 4, 1])`. For numbers with decimals, each bar
+counts the values in one step, such as 5.8 to 5.85. `plot.histogram(data, 20)` makes 20 bars.
+
 When the numbers cover a wide range, such as 10 to 100000, `plot.log_x()` or `plot.log_y()` gives every factor of 10 the
 same space on that axis. The [low-pass filter in the cookbook](COOKBOOK.md#3-a-low-pass-filter) uses it.
 
