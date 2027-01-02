@@ -15,6 +15,11 @@ round trip: true
 exact numbers survive: true
 --- a file made by hand ---
 ["flow"] [0, 2] [1.5, 3] 0.5
+--- files from other programs ---
+["temp (C)"] [0, 0.5] [20.5, 21.25] 2
+{"mass (kg)": [0.1, 0.2, 0.3], "length (m)": [0.25, null, 0.37], "note": ["first", "long, \"bent\"", null]}
+[0.1, 0.2, 0.3] long, "bent"
+text in a recording !! daq.load_csv(): line 2 of '_daq_hand.csv' has 'first', which is not a number. daq.load_table(file) also reads text and empty cells.
 --- logger ---
 {"path": "_daq_log.csv", "names": ["temp", "pressure"], "count": 0}
 1
@@ -29,9 +34,13 @@ t,temp,pressure
 [7]
 --- mistakes ---
 missing file !! daq.load_csv(): there is no file '_daq_no_such_file.csv'.
-bad header !! daq.load_csv(): the first line of '_daq_hand.csv' must be a header like t,temp,pressure.
-short row !! daq.load_csv(): line 3 of '_daq_hand.csv' has 1 value; the header has 2 columns.
-not a number !! daq.load_csv(): line 2 of '_daq_hand.csv' has 'high', which is not a number.
+no header !! daq.load_csv(): the file '_daq_hand.csv' has no names above its columns. Its first line must name them, like: time,temp,pressure.
+two columns with one name !! daq.load_table(): the file '_daq_hand.csv' has two columns called 'flow'. Every column needs a name of its own.
+a column without a name !! daq.load_table(): the file '_daq_hand.csv' has no name above column 2. Its first line must name every column, like: time,temp,pressure.
+only one column !! daq.load_csv(): the file '_daq_hand.csv' has only one column. A recording needs the time and at least one channel. For other data, use daq.load_table(file).
+an empty cell !! daq.load_csv(): line 3 of '_daq_hand.csv' has no value for 'flow'. daq.load_table(file) also reads text and empty cells.
+short row !! daq.load_csv(): the file '_daq_hand.csv' has 1 value on line 3, but 2 columns.
+not a number !! daq.load_csv(): line 2 of '_daq_hand.csv' has 'high', which is not a number. daq.load_table(file) also reads text and empty cells.
 empty file !! daq.load_csv(): the file '_daq_hand.csv' is empty.
 file name not text !! daq.save_csv(): the file name must be text, like "data.csv".
 save a non-recording !! daq.save_csv() needs a recording from daq.record(...) or daq.load_csv(...).

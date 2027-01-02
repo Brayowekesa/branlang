@@ -85,6 +85,12 @@ decimal. `a[1.5]` is still one, and says to use `round(...)`.
 of a formula of your own. Both give the uncertainty of each constant and `r2`. `stats.predict(fit, x)` gives a fitted line
 or polynomial at any x.
 
+**Measurements from a spreadsheet.** The `daq` extension (now 0.2.0) reads CSV files the way spreadsheets and instruments
+write them: with commas, semicolons or tabs, `20,5` for 20.5, text in quotes, and files saved by Excel or older Windows
+programs. The new `daq.load_table(file)` (also `daq.read_table`) gives one array per column, with text and empty cells
+too, and `daq.load_csv` no longer insists that the first column is called `t`. The example `spring_from_file.bl` finds the
+stiffness of a spring from such a file.
+
 **Stop and the time limit** also work while a value is written as text. `a = [a, a]`, 40 times, has a text of a million
 million characters, and the Stop button could not end a program that was showing it. The same goes for one long
 calculation: `matrix.times`, `matrix.inverse`, `solve.system`, eigenvalues, Fourier transforms and polynomial fits. In the

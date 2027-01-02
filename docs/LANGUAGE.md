@@ -1312,6 +1312,7 @@ examples use the plain-English one.
 | `daq` | `daq.threshold` | `daq.crossings` |
 | `daq` | `daq.write_csv` | `daq.save_csv` |
 | `daq` | `daq.read_csv` | `daq.load_csv` |
+| `daq` | `daq.read_table` | `daq.load_table` |
 | `modbus` | `modbus.disconnect` | `modbus.close` |
 | `modbus` | `modbus.read_holding` | `modbus.read_registers` |
 | `modbus` | `modbus.read_input_registers` | `modbus.read_inputs` |
@@ -1616,7 +1617,8 @@ A bundled extension; load with `import "daq"`. Data acquisition: sample simulate
 | `daq.resample(recording, rate)` | The recording at a new rate (samples per second), by straight-line interpolation between samples. |  |
 | `daq.crossings(data, level, name)` | Where a channel crosses level: an array of {t, direction} with direction "up" or "down" (t is interpolated). For an array, t is the position. | `daq.threshold(data, level, name)` |
 | `daq.save_csv(recording, file)` | Write the recording to a CSV file with the header t,<channel names>; gives the number of rows. Off in the web playground. | `daq.write_csv(recording, file)` |
-| `daq.load_csv(file)` | Read a CSV file (header t,<channel names>, then numbers) back as a recording. Off in the web playground. | `daq.read_csv(file)` |
+| `daq.load_csv(file)` | Read a CSV file as a recording: the first column is the time, the others are the channels, with their names on the first line. Commas, semicolons or tabs. Off in the web playground. | `daq.read_csv` |
+| `daq.load_table(file)` | Read any CSV file as an object with one array per column: table.mass, table["length (m)"]. Numbers, text, and null for an empty cell. Off in the web playground. | `daq.read_table` |
 | `daq.logger(file, names)` | Start a CSV log file with the header t,<names> (overwrites the file) and give a logger for daq.log. |  |
 | `daq.log(logger, t, values)` | Append one row (time t and one value per channel) to a logger's file; gives the number of rows logged so far. |  |
 

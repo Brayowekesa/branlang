@@ -20,13 +20,15 @@
 # on every computer and Python version (random.Random with a whole-number seed, and our own Box-Muller).
 # Recording uses virtual time by default (no waiting); {"real_time": true} waits between samples.
 #
-# Capabilities: "files", because save_csv, load_csv, logger and log use files. Safe mode refuses to load
+# Capabilities: "files", because save_csv, load_csv, load_table, logger and log use files. Safe mode refuses to load
 # an extension with that capability, and the file functions also refuse in safe mode (defence in depth).
 import math
 import random
 import time
 
 from branlang import stdlib
+
+from . import _table_file
 
 KINDS = ["sine", "square", "ramp", "step", "noise", "temperature"]
 OPTIONS = ["amplitude", "frequency", "offset", "noise", "seed", "delay"]
@@ -365,18 +367,6 @@ def build(ctx):
     def number_text(v):
         return repr(v) if isinstance(v, float) else str(v)
 
-    def parse_number(text, path, line):
-        text = text.strip()
-        try:
-            return int(text)
-        except ValueError:
-            pass
-        try:
-            v = float(text)
-        except ValueError:
-            raise Error(f"daq.load_csv(): line {line} of '{path}' has '{text}', which is not a number.") from None
-        return v
-
     def save_csv(args):
         count("save_csv", args, 2, 2, "(recording, file) takes a recording and a file name")
         no_files(True)
@@ -398,31 +388,36 @@ def build(ctx):
             raise Error(f"daq.save_csv(): cannot write the file '{path}'.") from None
         return len(columns[0])
 
-    def load_csv(args):
-        count("load_csv", args, 1, 1, "(file) takes a file name")
+    def read_columns(function, args):
+        """(file name, column names, rows, decimal comma?) of a CSV file; see _table_file.py."""
+        count(function, args, 1, 1, "(file) takes a file name")
         no_files(False)
-        path = path_arg("load_csv", args[0])
+        path = path_arg(function, args[0])
         try:
-            with open(path, "r", encoding="utf-8") as f:
-                text = f.read()
+            return (path, *_table_file.read(path))
         except FileNotFoundError:
-            raise Error(f"daq.load_csv(): there is no file '{path}'.") from None
-        except (OSError, UnicodeDecodeError):
-            raise Error(f"daq.load_csv(): cannot read the file '{path}'.") from None
-        rows = [(i + 1, line) for i, line in enumerate(text.splitlines()) if line.strip()]
-        if not rows:
-            raise Error(f"daq.load_csv(): the file '{path}' is empty.")
-        header = [h.strip() for h in rows[0][1].split(",")]
-        if header[0] != "t" or len(header) < 2 or not all(header[1:]) or len(set(header)) != len(header):
-            raise Error(f"daq.load_csv(): the first line of '{path}' must be a header like t,temp,pressure.")
+            raise Error(f"daq.{function}(): there is no file '{path}'.") from None
+        except (OSError, ValueError):  # ValueError: a name that no file can have
+            raise Error(f"daq.{function}(): cannot read the file '{path}'.") from None
+        except _table_file.Problem as problem:
+            raise Error(f"daq.{function}(): the file '{path}' {problem}.") from None
+
+    def load_csv(args):
+        path, header, rows, decimal_comma = read_columns("load_csv", args)
+        if len(header) < 2:
+            raise Error(f"daq.load_csv(): the file '{path}' has only one column. A recording needs the time and at least "
+                        "one channel. For other data, use daq.load_table(file).")
         names = header[1:]
         times, chans = [], {n: [] for n in names}
-        for line_no, line in rows[1:]:
-            cells = line.split(",")
-            if len(cells) != len(header):
-                raise Error(f"daq.load_csv(): line {line_no} of '{path}' has {plural(len(cells), 'value')}; "
-                            f"the header has {len(header)} columns.")
-            values = [parse_number(c, path, line_no) for c in cells]
+        for line, cells in rows:
+            values = []
+            for name, cell in zip(header, cells):
+                value = _table_file.as_number(cell, decimal_comma)
+                if value is None:
+                    what = f"has '{cell}', which is not a number" if cell else f"has no value for '{name}'"
+                    raise Error(f"daq.load_csv(): line {line} of '{path}' {what}. daq.load_table(file) also reads "
+                                "text and empty cells.")
+                values.append(value)
             times.append(values[0])
             for name, v in zip(names, values[1:]):
                 chans[name].append(v)
@@ -432,6 +427,17 @@ def build(ctx):
             if rate == int(rate):
                 rate = int(rate)
         return make_recording(times, names, chans, rate)
+
+    def load_table(args):
+        _, names, rows, decimal_comma = read_columns("load_table", args)
+        table = {}
+        for i, name in enumerate(names):
+            cells = [row[i] for _, row in rows]
+            numbers = [_table_file.as_number(cell, decimal_comma) for cell in cells]
+            # A column is numbers or text, never both; an empty cell is null.
+            is_text = any(number is None and cell for number, cell in zip(numbers, cells))
+            table[name] = [cell or None for cell in cells] if is_text else numbers
+        return table
 
     def logger(args):
         count("logger", args, 2, 2, "(file, names) takes a file name and an array of channel names")
@@ -489,6 +495,7 @@ def build(ctx):
         "crossings": crossings,    # also daq.threshold
         "save_csv": save_csv,      # also daq.write_csv
         "load_csv": load_csv,      # also daq.read_csv
+        "load_table": load_table,  # also daq.read_table
         "logger": logger,
         "log": log,
     }
