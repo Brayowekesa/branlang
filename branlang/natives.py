@@ -5,6 +5,7 @@
 #   is_callable(value) says whether call() can run value
 import math
 import os
+import unicodedata
 
 from . import stdlib
 from .common import to_text, quote_text
@@ -67,6 +68,14 @@ _ARRAY_MEMBER_HINTS = {
     "map": "Use: map(array, fn(x) => x * 2)", "filter": "Use: filter(array, fn(x) => x > 0)",
     "reduce": "Use: reduce(array, fn(a, b) => a + b, 0)",
 }
+
+
+def text_width(text):
+    """How many columns a text takes in a terminal: 2 for a Chinese or Japanese character or an emoji, 0 for an accent
+    that is a character of its own."""
+    if text.isascii(): return len(text)
+    return sum(0 if unicodedata.category(c) in ("Mn", "Me", "Cf") else 2 if unicodedata.east_asian_width(c) in "WF" else 1
+               for c in text)
 
 
 def array_index(array, key, error):
@@ -360,7 +369,8 @@ def make_builtins(Error, call, is_callable):
             if places is not None and isinstance(value, float) and math.isfinite(value):
                 value = round(value, places) + 0.0
                 return f"{value:.{places}f}" if abs(value) < 1e15 else to_text(value)
-            return " ".join(to_text(value).split("\n"))
+            if places is not None and isinstance(value, complex): value = round(value, places)
+            return " ".join(to_text(value).replace("\t", " ").splitlines())
 
         lines = [[cell(v) for v in row] for row in rows]
         names = [cell(name) for name in headers]
@@ -368,9 +378,11 @@ def make_builtins(Error, call, is_callable):
         for k, name in enumerate(names):
             values = [row[k] for row in rows if row[k] is not None]
             right = bool(values) and all(is_number(v) or isinstance(v, complex) for v in values)
-            width = max([len(name), *(len(line[k]) for line in lines)])
-            columns.append([text.rjust(width) if right else text.ljust(width)
-                            for text in [name, "-" * width, *(line[k] for line in lines)]])
+            texts = [name, *(line[k] for line in lines)]
+            width = max(map(text_width, texts))
+            texts.insert(1, "-" * width)
+            spaces = [" " * (width - text_width(text)) for text in texts]
+            columns.append([space + text if right else text + space for text, space in zip(texts, spaces)])
         for line in zip(*columns):
             print("  ".join(line).rstrip())
 

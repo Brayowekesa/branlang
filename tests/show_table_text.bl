@@ -1,0 +1,8 @@
+// show_table with text that is wider or narrower than its number of characters, tabs, and complex numbers
+import "math"
+show_table(["温度", "n"], [["é", 1], ["東京", 20], ["café", 3], ["👍", 4]])
+show("")
+show_table(["a", "b"], [["x\ty", 1], ["two\r\nlines", 22], ["end\n", 3]])
+show("")
+// The number of decimals counts for both parts of a complex number
+show_table(["Z (ohm)", "I (A)"], [[100 + 62.83185 * math.j, 0.07169], [-1.23456 * math.j, 2]], 2)
