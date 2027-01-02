@@ -82,36 +82,44 @@ def _merge(items):
     return merged
 
 
-def stream_in_process(source, stdin_text=None, engine=None):
+def run_in_process(source, stdin_text=None, engine=None, output=None):
+    """Run a program in this thread and return {"ok", "output", "error", "plots"}, for /run and the live run.
+    The output of programs that run in other threads at the same time stays apart."""
     from . import stdlib
     from .cli import run
     from .common import MEMORY_MESSAGE, BranError, describe
+
+    output = io.StringIO() if output is None else output
+    error = None
+    with stdlib.capture_figures() as plots:
+        # The program's output goes to the page; branlang.run also prints uncaught errors to
+        # stderr, which the result carries instead, so the server's console stays quiet.
+        stdout, stderr = _thread_streams()
+        stdout.local.target, stderr.local.target = output, io.StringIO()
+        try:
+            run(source, stdin_text=stdin_text, engine=engine)
+        except BranError as e:
+            error = describe(e)
+        except RecursionError:
+            error = RECURSION_MESSAGE
+        except MemoryError:
+            error = MEMORY_MESSAGE
+        except Exception:
+            error = INTERNAL_MESSAGE  # never show raw Python exception text
+        finally:
+            stdout.local.target = stderr.local.target = None
+    return {"ok": error is None, "output": output.getvalue(), "error": error, "plots": list(plots)}
+
+
+def stream_in_process(source, stdin_text=None, engine=None):
+    from . import stdlib
 
     events = queue.Queue()
     stop = threading.Event()
 
     def worker():
-        output = _QueueOutput(events)
-        error = None
-        with stdlib.capture_figures() as plots:
-            with stdlib.capture_live(lambda event: events.put({"kind": "live", "event": event}), stop):
-                # The program's output goes to the page; branlang.run also prints uncaught errors to
-                # stderr, which the result carries instead, so the server's console stays quiet.
-                stdout, stderr = _thread_streams()
-                stdout.local.target, stderr.local.target = output, io.StringIO()
-                try:
-                    run(source, stdin_text=stdin_text, engine=engine)
-                except BranError as e:
-                    error = describe(e)
-                except RecursionError:
-                    error = RECURSION_MESSAGE
-                except MemoryError:
-                    error = MEMORY_MESSAGE
-                except Exception:
-                    error = INTERNAL_MESSAGE  # never show raw Python exception text
-                finally:
-                    stdout.local.target = stderr.local.target = None
-            result = {"ok": error is None, "output": output.getvalue(), "error": error, "plots": list(plots)}
+        with stdlib.capture_live(lambda event: events.put({"kind": "live", "event": event}), stop):
+            result = run_in_process(source, stdin_text, engine, _QueueOutput(events))
         events.put({"kind": "done", "result": result})
 
     thread = threading.Thread(target=worker, name="branlang-live-run", daemon=True)

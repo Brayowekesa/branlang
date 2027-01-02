@@ -58,6 +58,7 @@
         #output { margin: 0; min-height: 160px; white-space: pre-wrap; word-wrap: break-word; }
         #output.placeholder { color: var(--muted-color); font-family: -apple-system, sans-serif; font-style: italic; }
         #output.error, #output .error-line { color: #ff5555; }
+        #output .output-note { color: var(--muted-color); font-style: italic; }
         #plots { display: flex; flex-direction: column; gap: 14px; }
         #plots:not(:empty) { margin-top: 15px; }
         .plot-card { margin: 0; }
@@ -620,11 +621,40 @@ plot.show()
         const stopButton = document.getElementById('stop-button');
         let running = false;
         let runController = null;
+        // output:start (tests/check_ide_editor.py runs this part)
         let outputStarted = false;
+        // A program that prints without end would make the page slower and slower, until Stop does nothing. So only
+        // the last part of a very long output is on the page, and it is drawn a few times a second.
+        const MAX_SHOWN = 150000;  // characters (more than safe mode's own limit)
+        let printed = 0, kept = '', drawTimer = null;
+        const lastPart = (text) => {
+            if (text.length <= MAX_SHOWN) return text;
+            const part = text.slice(-MAX_SHOWN);
+            return part.slice(part.indexOf('\n') + 1);  // whole lines
+        };
+        const drawOutput = () => {
+            clearTimeout(drawTimer);
+            drawTimer = null;
+            kept = lastPart(kept);
+            outputElement.className = '';
+            outputElement.textContent = kept;
+            if (printed > kept.length) {
+                const note = document.createElement('span');
+                note.className = 'output-note';
+                note.textContent = `The program printed ${printed.toLocaleString('en-US')} characters. Only the last part is shown:\n`;
+                outputElement.prepend(note);
+            }
+        };
+        const startOutput = (text) => { clearTimeout(drawTimer); drawTimer = null; kept = text; printed = text.length; };
         const appendOutput = (text) => {
             if (!outputStarted) { outputElement.className = ''; outputElement.textContent = ''; outputStarted = true; }
-            outputElement.append(text);
+            kept += text;
+            printed += text.length;
+            if (printed <= MAX_SHOWN) { outputElement.append(text); return; }
+            if (kept.length > 2 * MAX_SHOWN) kept = lastPart(kept);
+            if (drawTimer === null) drawTimer = setTimeout(drawOutput, 250);
         };
+        // output:end
         const showError = (text) => {
             const errorLine = document.createElement('span');
             errorLine.className = 'error-line';
@@ -633,8 +663,8 @@ plot.show()
             outputElement.appendChild(errorLine);
         };
         const showResult = (result) => {
-            outputElement.className = '';
-            outputElement.textContent = result.output || '';
+            startOutput(result.output || '');
+            drawOutput();
             // Live charts the program also turned into a picture (monitor.show) give way to the picture.
             liveCharts.forEach((chart, id) => { if (chart.shown) { chart.card.remove(); liveCharts.delete(id); } });
             if (result.error) {
@@ -672,7 +702,7 @@ plot.show()
                     if (result) return result;
                 }
             }
-            return handle(buffer) || { ok: false, output: outputElement.textContent, plots: [],
+            return handle(buffer) || { ok: false, output: kept, plots: [],
                 error: 'BranLang Error: The connection to the server ended before the program finished.' };
         };
         const runCode = async () => {
@@ -686,6 +716,7 @@ plot.show()
             const stdin = document.getElementById('stdin-area').value;
             showMessage('Running your code…');
             outputStarted = false;
+            startOutput('');
             plotsElement.replaceChildren();
             liveElement.replaceChildren();
             liveCharts.clear();
@@ -698,7 +729,7 @@ plot.show()
                 showResult(result);
             } catch (err) {
                 if (err.name === 'AbortError') {
-                    if (!outputStarted) { outputElement.className = ''; outputElement.textContent = ''; }
+                    drawOutput();
                     showError('■ Stopped.');
                 } else {
                     outputElement.className = 'error';

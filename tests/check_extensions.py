@@ -711,10 +711,57 @@ def main():
     code, out = pkg("install", str(new_dir), "--force")
     check("install: --force replaces", code == 0 and installed.is_dir(), out)
 
+    # Installing never costs the copy that is already there.
+    code, out = pkg("install", str(installed), "--force")
+    check("install: the installed folder itself", code == 1 and "nothing to install" in out
+          and (installed / "extension.py").is_file(), out)
+    (new_dir / "extra.txt").write_text("new", encoding="utf-8")
+    real_copytree = shutil.copytree
+
+    def full_disk(source, target, *args, **options):
+        real_copytree(source, target, *args, **options)
+        raise OSError(28, "No space left on device", str(target))
+
+    branpkg.copy_package, real_copy = lambda source, target: full_disk(source, target), branpkg.copy_package
+    try:
+        code, out = pkg("install", str(new_dir), "--force")
+    finally:
+        branpkg.copy_package = real_copy
+    check("install: a copy that fails leaves the old one", code == 1 and "could not read or write" in out
+          and (installed / "extension.py").is_file() and not (installed / "extra.txt").exists()
+          and os.listdir(installed.parent) == ["thermo"], out + repr(os.listdir(installed.parent)))
+    (new_dir / "extra.txt").unlink()
+    os.environ["BRANLANG_HOME"] = str(new_dir / "home")
+    try:
+        code, out = pkg("install", str(new_dir))
+    finally:
+        os.environ["BRANLANG_HOME"] = str(HOME)
+    check("install: BranLang's folder inside the package", code == 1 and "is inside the package" in out
+          and not (new_dir / "home").exists(), out)
+    if hasattr(os, "symlink"):
+        link = installed.parent / "linked_dev"
+        try:
+            os.symlink(new_dir, link, target_is_directory=True)
+        except OSError:
+            pass  # no permission to make links here (Windows)
+        else:
+            code, out = pkg("remove", "linked_dev")
+            check("remove: a link goes, the folder it points to stays", code == 0 and not os.path.lexists(link)
+                  and (new_dir / "extension.py").is_file(), out)
+
     renamed_source = TMP / "work" / "thermo-repo"
     shutil.copytree(new_dir, renamed_source)
     code, out = pkg("install", str(renamed_source), "--force")
     check("install: a folder with another name installs under the manifest name", code == 0 and installed.is_dir(), out)
+
+    marked = make_extension(TMP / "work" / "marked", {"name": "marked", "version": "1.0"}, SIMPLE_CODE)
+    (marked / "extension.json").write_text('{"name": "marked", "version": "1.0"}', encoding="utf-8-sig")
+    code, out = pkg("install", str(marked))
+    check("install: a manifest saved by Notepad (with a byte order mark)", code == 0, out)
+    pkg("remove", "marked")
+    (marked / "extension.json").write_text('{"name": "marked\\n", "version": "1.0"}', encoding="utf-8")
+    code, out = pkg("install", str(marked))
+    check("install: a name that ends in a new line", code == 1 and "not a valid extension name" in out, out)
 
     stdlib_named = make_extension(TMP / "work" / "stats", {"name": "stats", "version": "1.0"}, SIMPLE_CODE)
     code, out = pkg("install", str(stdlib_named))
@@ -750,6 +797,9 @@ def main():
     same_on_both("install: the library imports", 'import "shapes_lib.bl"\nshow(square(5))', "25\n")
     code, out = pkg("install", str(lib))
     check("install: refuses to overwrite a library", code == 1 and "--force" in out, out)
+    code, out = pkg("install", str(HOME / "libs" / "shapes_lib.bl"), "--force")
+    check("install: the installed library itself", code == 1 and "nothing to install" in out
+          and "x * x" in (HOME / "libs" / "shapes_lib.bl").read_text(encoding="utf-8"), out)
 
     code, out = pkg("list")
     check("list", code == 0 and "sensor" in out and "thermo" in out and "needs_pkg" in out

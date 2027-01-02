@@ -182,6 +182,32 @@ for safe in (True, False):
     check(reply.status_code == 400 and reply.is_json and "must be text" in reply.get_json()["error"],
           f"/run_live (safe={safe}) with bad code: {reply.status_code}")
 
+# /run in full mode: two runs at once keep their output apart, and nobody sees Python's own words.
+ide.app.config["SAFE_MODE"] = False
+ide.configure_safety()
+replies = {}
+
+
+def post_run(key):
+    replies[key] = ide.app.test_client().post("/run", json={"code": f"for i from 1 to 3000:\n    show('{key}')".replace("'", '"')}).get_json()
+
+
+sys.setswitchinterval(1e-5)
+try:
+    threads = [threading.Thread(target=post_run, args=(key,)) for key in "AB"]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+finally:
+    sys.setswitchinterval(switch_interval)
+check({key: reply["output"] for key, reply in replies.items()} == {"A": "A\n" * 3000, "B": "B\n" * 3000},
+      "[full] two /run requests at once mixed their output")
+for body in ({"code": 5}, {"code": None}, {"code": "show(1)", "stdin": 5}):
+    reply = client.post("/run", json=body)
+    check(reply.status_code == 400 and reply.get_json()["error"] == "BranLang Error: The code and the input must be text.",
+          f"[full] /run with {body}: {reply.status_code} {reply.get_json()}")
+
 ide.app.config["SAFE_MODE"] = True
 ide.configure_safety()
 slots = ide.guard()["slots"]

@@ -82,6 +82,33 @@ def copy_package(source, target):
     shutil.copytree(source, target, ignore=shutil.ignore_patterns(*SKIP_NAMES, "*.pyc"))
 
 
+def is_same(path, other):
+    try:
+        return os.path.samefile(path, other)
+    except OSError:  # one of them does not exist
+        return False
+
+
+def put_in_place(target, make):
+    """make(new) writes a file or folder, which then becomes `target`. What was there before is only removed when
+    the new one is complete, so a full disk or a file that can't be read never costs the installed copy."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=".branpkg-", dir=target.parent))  # (names that start with . are not listed)
+    new, old = work / "new", work / "old"
+    try:
+        make(new)
+        if os.path.lexists(target):
+            os.rename(target, old)
+        try:
+            os.rename(new, target)
+        except OSError:
+            if os.path.lexists(old):
+                os.rename(old, target)
+            raise
+    finally:
+        shutil.rmtree(work, ignore_errors=True)  # (a link in it is removed, not what it points to)
+
+
 def report_requirements(manifest):
     missing = extensions.missing_requirements(manifest)
     if missing:
@@ -99,15 +126,17 @@ def install_folder(source, force, origin=None):
     name = manifest["name"]
     if (extensions.BUNDLED_DIR / name).is_dir():
         raise Failure(f"Cannot install '{name}': an extension with that name comes with BranLang.")
-    check_no_links(source)
     target = extensions.user_extensions_dir() / name
-    if target.exists():
-        if not force:
-            raise Failure(f"The '{name}' extension is already installed in {target}. "
-                          "Use --force to replace it.")
-        shutil.rmtree(target)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    copy_package(source, target)
+    if is_same(source, target):
+        raise Failure(f"'{source}' is the installed '{name}' extension itself, so there is nothing to install.")
+    if target.resolve().is_relative_to(source.resolve()):
+        raise Failure(f"Cannot install '{name}': BranLang's own folder ({extensions.user_home()}) is inside the package. "
+                      "Move the package somewhere else, or set BRANLANG_HOME to another folder.")
+    check_no_links(source)
+    if os.path.lexists(target) and not force:
+        raise Failure(f"The '{name}' extension is already installed in {target}. "
+                      "Use --force to replace it.")
+    put_in_place(target, lambda new: copy_package(source, new))
     say(f"Installed the '{name}' extension {manifest['version']} from {origin or source}")
     say(f"  into {target}")
     if manifest["capabilities"]:
@@ -135,10 +164,11 @@ def install_library(path, force):
     if not path.is_file():
         raise Failure(f"There is no file called '{path}'.")
     target = extensions.user_libs_dir() / path.name
-    if target.exists() and not force:
+    if is_same(path, target):
+        raise Failure(f"'{path}' is the installed library itself, so there is nothing to install.")
+    if os.path.lexists(target) and not force:
         raise Failure(f"The library '{path.name}' is already installed in {target}. Use --force to replace it.")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(path, target)
+    put_in_place(target, lambda new: shutil.copyfile(path, new))
     say(f"Installed the library '{path.name}' into {target}")
     say(f'Use it with: import "{path.name}"')
 
@@ -226,7 +256,10 @@ def cmd_remove(args):
         if (extensions.BUNDLED_DIR / name).is_dir():
             raise Failure(f"The '{name}' extension comes with BranLang and cannot be removed.")
         raise Failure(f"No extension called '{name}' is installed.")
-    shutil.rmtree(target)
+    if target.is_symlink():
+        target.unlink()  # a link to a folder somewhere else: that folder stays
+    else:
+        shutil.rmtree(target)
     say(f"Removed the '{name}' extension.")
 
 
@@ -397,7 +430,10 @@ def _main(argv):
     except BrokenPipeError:
         raise  # main() ends quietly
     except OSError as e:
-        say(f"branpkg: could not read or write {e.filename or 'a file'} ({type(e).__name__}).")
+        name, kind = e.filename, type(e).__name__
+        if isinstance(e, shutil.Error) and isinstance(e.args[0], list):  # from copytree: [(from, to, why), ...]
+            name, kind = e.args[0][0][0], "copying failed"
+        say(f"branpkg: could not read or write {name or 'a file'} ({kind}).")
         return 1
 
 

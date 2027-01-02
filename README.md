@@ -314,8 +314,8 @@ bran> square(7)
 
 *   Variables, functions and classes persist between inputs.
 *   An expression on its own (or a function call) prints its value, unless it is `null`.
-*   A line ending in `:` starts a block; finish it with an empty line. Open brackets also continue the input.
-*   Errors are reported and the session carries on. Type `exit` (or press Ctrl-D) to quit.
+*   A line ending in `:` starts a block; finish it with an empty line. An open `[` or `{` also continues the input.
+*   Errors are reported and the session carries on. Type `exit` or `exit()` (or press Ctrl-D) to quit.
 
 ## Editor support
 

@@ -228,7 +228,35 @@ if script and words:
     check(set(listed["builtins"]) == set(make_builtins(Exception, lambda f, a: None, lambda v: False)),
           "built-in functions differ from natives.py")
 
+# A program that prints without end: the page keeps the last part of the output, in whole lines, and says so.
+OUTPUT_HARNESS = """
+const shown = () => outputElement.textContent, result = {};
+const document = { createElement: () => ({}) };
+const outputElement = { textContent: '', append(text) { this.textContent += text; },
+                        prepend(note) { this.textContent = note.textContent + this.textContent; } };
+%s
+appendOutput('one\\n'); appendOutput('two\\n');
+result.short = shown();
+for (let i = 0; i < 100000; i++) appendOutput('line ' + i + '\\n');
+drawOutput();
+result.size = shown().length;
+result.start = shown().split('\\n').slice(0, 2);
+result.end = shown().slice(-12);
+startOutput('again\\n'); drawOutput();
+result.again = shown();
+console.log(JSON.stringify(result));
+"""
+output_part = re.search(r"// output:start[^\n]*\n(.*?)// output:end", page, re.S)
+check(output_part, "the page has no output:start ... output:end part")
 node = shutil.which("node")
+if node and output_part:
+    result = subprocess.run([node, "-e", OUTPUT_HARNESS % output_part.group(1)], capture_output=True, text=True,
+                            encoding="utf-8", timeout=60)
+    got = json.loads(result.stdout) if result.returncode == 0 else result.stderr
+    check(isinstance(got, dict) and got["short"] == "one\ntwo\n" and got["size"] < 151_000
+          and got["start"][0] == "The program printed 1,088,898 characters. Only the last part is shown:"
+          and re.fullmatch(r"line \d+", got["start"][1]) and got["end"] == "\nline 99999\n" and got["again"] == "again\n",
+          f"a very long output on the page: {got}")
 if node is None and os.environ.get("CI"):
     failures.append("Node.js is needed on CI to check the colours")
 programs = []

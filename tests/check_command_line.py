@@ -161,6 +161,12 @@ with tempfile.TemporaryDirectory() as tmp:
         repl("goes on after 'self' in a class body", "class A:\n    self.x = 1\n\n1 + 1\n", "2\n",
              "BranLang Error (line 2): Only methods (fn ...) are allowed in the body of class 'A'.\n")
         repl("a variable called help", "mem help = 5\nhelp\n", "5\n")
+        repl("exit() leaves it too", "1 + 1\nexit()\nshow(3)\n", "2\n")
+        repl("a function called exit", 'fn exit():\n    show("mine")\n\nexit()\nquit()\nshow(3)\n', "mine\n")
+        repl("a forgotten ) doesn't swallow the next lines", "show((1 + 2)\n1 + 1\nmax(1,\n1 + 2\n", "2\n3\n",
+             "BranLang Error (line 1): Expected ')', but found the end of the line.\n"
+             "BranLang Error (line 1): Expected ')', but found the end of the line.\n")
+        repl("an array over several lines", "mem a = [1,\n\n  max(2, 3),\n]\na\nlen([4,\n5])\n", "[1, 3]\n2\n")
         repl("the REPL goes on after a mistake", "2²\n" + "9" * 5000 + "\n1 + 1\n", "2\n",
              "BranLang Error: Unexpected character '²' at line 1:2. For powers, use '**', like: x ** 2\n"
              "BranLang Error: This whole number has too many digits (the most is 4300) at line 1:1\n")

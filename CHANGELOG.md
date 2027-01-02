@@ -88,6 +88,17 @@ or polynomial at any x.
 **Stop and the time limit** also work while a value is written as text. `a = [a, a]`, 40 times, has a text of a million
 million characters, and the Stop button could not end a program that was showing it.
 
+**Web IDE:** a program that prints without end no longer makes the page slower until Stop does nothing. The page keeps
+the last 150,000 characters and says how many were printed. `/run` on your own computer keeps the output of two runs at
+once apart and never shows Python's own error text. A wrong `BRANLANG_PORT` or `BRANLANG_HOST` gets a plain message.
+
+**Installing with `branpkg`** never costs the copy that is already there. `install --force` deleted it first, so a full
+disk, or installing an extension from its own installed folder, lost it. `remove` on a link only removes the link, and
+an `extension.json` that Notepad saved with a byte order mark works.
+
+**REPL:** `exit()` and `quit()` leave it, like `exit`. A forgotten `)` gives its error at once, where every next line
+disappeared into the open bracket before. An empty line inside an open `[` or `"` says what is still missing.
+
 **Eigenvalues and eigenvectors**: `matrix.eigenvalues(A)` and `matrix.eigenvectors(A)`, also complex ones.
 
 **Frequencies in a signal:** `stats.spectrum(readings, rate)`, a fast Fourier transform for any number of readings, and

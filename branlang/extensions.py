@@ -123,7 +123,7 @@ def reserved_names():
 
 def name_problem(name):
     """Why `name` cannot be an extension name, or None if it can."""
-    if not isinstance(name, str) or not NAME_PATTERN.match(name):
+    if not isinstance(name, str) or not NAME_PATTERN.fullmatch(name):
         return (f"'{name}' is not a valid extension name. Use small letters, digits and _, "
                 "starting with a letter, like: my_sensor")
     modules, words = reserved_names()
@@ -148,7 +148,7 @@ def read_manifest(folder, check_folder_name=True):
     if not path.is_file():
         raise ExtensionError(f"The '{label}' extension has no {MANIFEST} file.")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))  # (-sig: Notepad may start a file with a mark)
     except json.JSONDecodeError as e:
         raise ExtensionError(f"{MANIFEST} of the '{label}' extension is not valid JSON "
                              f"(line {e.lineno}, column {e.colno}).") from None
@@ -175,7 +175,7 @@ def read_manifest(folder, check_folder_name=True):
     label = name
 
     version = data.get("version")
-    if not isinstance(version, str) or not re.match(r"^\d+(\.\d+)*([.\-+][0-9A-Za-z.\-+]*)?$", version):
+    if not isinstance(version, str) or not re.fullmatch(r"\d+(\.\d+)*([.\-+][0-9A-Za-z.\-+]*)?", version):
         raise problem('"version" must be a version number in quotes, like: "version": "0.1.0"')
 
     description = data.get("description", "")
@@ -194,7 +194,7 @@ def read_manifest(folder, check_folder_name=True):
     if not isinstance(requires, list) or not all(isinstance(r, str) for r in requires):
         raise problem('"requires" must be a list of Python package names, like: "requires": ["pyserial:serial"]')
     for requirement in requires:
-        if not REQUIREMENT_PATTERN.match(requirement):
+        if not REQUIREMENT_PATTERN.fullmatch(requirement):
             raise problem(f"'{requirement}' in \"requires\" is not a package name. Use the pip name, "
                           "or pip name:import name, like: \"pyserial:serial\"")
 
@@ -202,7 +202,7 @@ def read_manifest(folder, check_folder_name=True):
     if not isinstance(aliases, dict):
         raise problem('"aliases" must be an object, like: "aliases": {"plain_name": "member"}')
     for alias, member in aliases.items():
-        if not MEMBER_PATTERN.match(alias) or not isinstance(member, str) or not MEMBER_PATTERN.match(member):
+        if not MEMBER_PATTERN.fullmatch(alias) or not isinstance(member, str) or not MEMBER_PATTERN.fullmatch(member):
             raise problem(f"the alias '{alias}' must map a name to a member name, like: \"measure\": \"read\"")
 
     reference = data.get("reference", [])
@@ -257,7 +257,7 @@ def list_extensions(include_user=True):
 def find_extension(name, include_user=None):
     """The first extension called `name` in search order (a dict as described in _info, which may
     carry an "error"), or None. include_user defaults to: not in safe mode."""
-    if not isinstance(name, str) or not NAME_PATTERN.match(name):
+    if not isinstance(name, str) or not NAME_PATTERN.fullmatch(name):
         return None
     from . import stdlib
     if name in stdlib.MODULE_NAMES:

@@ -1,5 +1,5 @@
 from flask import Flask, Response, abort, render_template, request, jsonify
-import errno, io, contextlib, ipaddress, json, os, re, socket, sys, threading, time
+import errno, io, ipaddress, json, os, re, socket, sys, threading, time
 from urllib.parse import urlsplit
 import requests
 from dotenv import load_dotenv
@@ -9,9 +9,6 @@ from .extensions import INSTALLED
 # folder above site-packages; a checkout keeps python-dotenv's own search.
 load_dotenv(os.path.join(os.getcwd(), '.env') if INSTALLED else None)
 
-# The same runner as the command line (branlang/cli.py)
-from .cli import run
-from .common import BranError, describe
 from . import extensions
 from . import stdlib
 from . import liverun
@@ -440,24 +437,28 @@ def run_code():
         finally:
             slots.release()
 
-    buf = io.StringIO()
-    # Plots made with plot.show() are captured as SVG text instead of being saved to files.
-    with stdlib.capture_figures() as plots:
-        try:
-            with contextlib.redirect_stdout(buf):
-                # pass stdin_text exactly as provided; branlang.run interprets None vs ""
-                run(source, stdin_text=stdin_text)
-            return jsonify({"ok": True, "output": buf.getvalue(), "plots": plots})
-        except Exception as e:
-            message = describe(e) if isinstance(e, BranError) else str(e)
-            # Plots shown before the error are still returned.
-            return jsonify({"ok": False, "error": message, "output": buf.getvalue(), "plots": plots}), 400
+    bad = not_text(source, stdin_text)
+    if bad:
+        return bad
+    # Plots made with plot.show() are captured as SVG text instead of being saved to files, and plots shown before
+    # an error are still returned. (stdin_text exactly as provided: branlang.run interprets None vs "".)
+    result = liverun.run_in_process(source, stdin_text)
+    return jsonify(result), (200 if result["ok"] else 400)
+
+
+def not_text(source, stdin_text):
+    """A 400 reply when the code or the input is not text, else None."""
+    if isinstance(source, str) and (stdin_text is None or isinstance(stdin_text, str)):
+        return None
+    return jsonify({"ok": False, "output": "", "plots": [],
+                    "error": "BranLang Error: The code and the input must be text."}), 400
+
 
 def bad_safe_request(source, stdin_text):
     """A 400 reply when a safe-mode run request is not acceptable, else None."""
-    if not isinstance(source, str) or not (stdin_text is None or isinstance(stdin_text, str)):
-        return jsonify({"ok": False, "output": "", "plots": [],
-                        "error": "BranLang Error: The code and the input must be text."}), 400
+    bad = not_text(source, stdin_text)
+    if bad:
+        return bad
     if len(source) > app.config['SAFE_MAX_CODE']:
         return jsonify({"ok": False, "output": "", "plots": [],
                         "error": "BranLang Error: The program is too long for the web playground "
@@ -521,9 +522,9 @@ def run_live():
     source = data.get('code', '')
     stdin_text = data.get('stdin', None)
     if not app.config['SAFE_MODE']:
-        if not isinstance(source, str) or not (stdin_text is None or isinstance(stdin_text, str)):
-            return jsonify({"ok": False, "output": "", "plots": [],
-                            "error": "BranLang Error: The code and the input must be text."}), 400
+        bad = not_text(source, stdin_text)
+        if bad:
+            return bad
         return live_reply(liverun.stream_in_process(source, stdin_text))
     bad = bad_safe_request(source, stdin_text)
     if bad:
@@ -662,19 +663,37 @@ def complete():
         # Fixed text: a network error's own message can include request details.
         return jsonify({"error": "AI Error: could not reach the completion service."}), 500
 
-def port_in_use(host, port):
-    """Whether another program already listens on the port."""
+def address_problem(host, port):
+    """Why the IDE can't use this address, or None."""
     with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM) as s:
         if os.name == "posix": s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # as the server does
         try: s.bind((host, port))
-        except OSError as e: return e.errno == errno.EADDRINUSE
-    return False
+        except OSError as e:
+            if e.errno == errno.EADDRINUSE:
+                other = port + 1 if port < 65535 else 5000
+                return (f"Port {port} is already in use, maybe by another copy of the IDE. Close that program, or choose "
+                        f"another port by setting BRANLANG_PORT, for example to {other}.")
+            if e.errno in (errno.EACCES, errno.EPERM):
+                return (f"This computer doesn't let you use port {port}. Choose another port by setting BRANLANG_PORT, "
+                        "for example to 5000.")
+            return (f"The IDE can't use the address '{host}'. Leave BRANLANG_HOST out to use this computer only "
+                    "(127.0.0.1).")
+    return None
+
+
+def port_number(text):
+    """The port in BRANLANG_PORT (5000 when it is empty), or None when it is not a port."""
+    text = (text or "").strip() or "5000"
+    return int(text) if re.fullmatch(r"[0-9]{1,5}", text) and 1 <= int(text) <= 65535 else None
 
 
 def main():
     """`python app.py` and the `branlang-ide` command: the IDE on BRANLANG_HOST (default 127.0.0.1)."""
     host = os.getenv("BRANLANG_HOST", "127.0.0.1")
-    port = int(os.getenv("BRANLANG_PORT", "5000"))
+    port = port_number(os.getenv("BRANLANG_PORT"))
+    if port is None:
+        print("BRANLANG_PORT must be a whole number from 1 to 65535, like 5000.", file=sys.stderr)
+        sys.exit(1)
     forced = env_flag("BRANLANG_SAFE_MODE")
     app.config['SAFE_MODE'] = forced if forced is not None else not is_local_host(host)
     app.config['BIND_HOST'] = host
@@ -689,9 +708,9 @@ def main():
     if app.config['SAFE_MODE']:
         mode += f", up to {guard()['slots'].count} programs at once"
         mode += ", AI autocomplete on" if app.config['AUTOCOMPLETE'] else ", AI autocomplete off"
-    if not os.environ.get("WERKZEUG_RUN_MAIN") and port_in_use(host, port):  # (the debugger's reloader reuses its port)
-        print(f"Port {port} is already in use, maybe by another copy of the IDE. Close that program, or choose "
-              f"another port by setting BRANLANG_PORT, for example to {port + 1}.", file=sys.stderr)
+    problem = None if os.environ.get("WERKZEUG_RUN_MAIN") else address_problem(host, port)  # (the debugger's reloader reuses its port)
+    if problem:
+        print(problem, file=sys.stderr)
         sys.exit(1)
     print(f"BranLang web IDE on http://{host}:{port} ({mode})\n"
           "Open that address in your browser. To stop the IDE, press Ctrl+C here.", flush=True)
