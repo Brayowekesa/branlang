@@ -95,6 +95,21 @@ _LOGIC_HINT = "To check two conditions, use '&&' (and) or '||' (or), like: when 
 LOGIC_WORD_HINTS = {"and": _LOGIC_HINT, "or": _LOGIC_HINT,
                     "is": "To compare two values, use '==', like: when x == 5:",
                     "mod": "For the remainder of a division, use '%', like: 10 % 3"}
+# Functions of Python, JavaScript or MATLAB that have another name here, or are not needed.
+_OTHER_FUNCTIONS = {
+    **dict.fromkeys(("input", "prompt", "readline"), "To ask for something, use ask(...), like: mem name = ask(\"Name? \")"),
+    **dict.fromkeys(("keys", "values", "items"), "To go through the names in an object, use: for name in object:"),
+    **dict.fromkeys(("enumerate", "zip"), "To count along with an array, use: for i from 0 to len(array) - 1:"),
+    **dict.fromkeys(("isinstance", "typeof"), "To see what a value is, use type(...), like: type(x) == \"int\""),
+    **dict.fromkeys(("exit", "quit"), "A program ends after its last line. To stop earlier, use 'throw', like: throw \"No data\""),
+    **dict.fromkeys(("append", "add"), "To add an item to an array, use: push(array, item)"),
+    **dict.fromkeys(("length", "size", "count", "numel"), "For the number of items, use: len(array)"),
+    "number": "To turn text into a number, use float(...) or int(...).",
+    "string": "To turn a value into text, use str(...).",
+    "format": "To write a value in a text, use { }, like: \"x = {round(x, 2)} m\"",
+    "contains": "To look for a text in another, use: text.contains(\"abc\")",
+    "sorted": "Did you mean 'sort'?", "reversed": "Did you mean 'reverse'?",
+}
 _OTHER_NULLS = {"None", "nil", "undefined", "NULL"}
 _PRINT_WORDS = {"print", "println", "printf", "console", "echo", "puts", "disp", "fprintf"}
 
@@ -137,6 +152,13 @@ def undefined_variable_message(name, known=()):
         return message + f" It is in the {home} module: write import \"{home}\" first, then {home}.{name}"
     if len(name) > 2:
         close = difflib.get_close_matches(name, words, n=1, cutoff=0.75)
+        if name in _OTHER_FUNCTIONS:  # a name the program made itself is more likely: `count` for its `counts`
+            def made_here(word):
+                value = known[word] if word in known else None
+                value = value[0] if isinstance(value, tuple) else value
+                return word in known and getattr(value, "builtin_name", None) != word
+            close = difflib.get_close_matches(name, [word for word in words if made_here(word)], n=1, cutoff=0.85)
+            if not close: return message + " " + _OTHER_FUNCTIONS[name]
         if close: return message + f" Did you mean '{close[0]}'?"
     if name[0].isupper() and len(name) > 2 and name.isalpha():  # Re, R1 and T_hot are variables, not text
         return message + f" If it is text, put it in double quotes: \"{name}\". A class or function must be defined first."

@@ -90,6 +90,7 @@ whole numbers such as marks or dice, one bar for each. `plot.histogram(data, 20)
 
 **Hints for names from Python and MATLAB:** `plot.hist`, `plot.legend`, `plot.xlim`, `plot.subplot`, `math.pow` and others
 say what to write here, and a name that lives in another module says so: `math.mean` is `stats.mean`.
+The same for functions and methods: `input`, `enumerate`, `isinstance`, `append`, `text.toUpperCase()`, `array.contains(2)`.
 
 **Measurements from a spreadsheet.** The `daq` extension (now 0.2.0) reads CSV files the way spreadsheets and instruments
 write them: with commas, semicolons or tabs, `20,5` for 20.5, text in quotes, and files saved by Excel or older Windows

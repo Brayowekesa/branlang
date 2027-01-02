@@ -1,0 +1,28 @@
+Undefined variable 'input'. To ask for something, use ask(...), like: mem name = ask("Name? ")
+Undefined variable 'keys'. To go through the names in an object, use: for name in object:
+'o.keys' is null, so it can't be called. To go through the names in an object, use: for name in object:
+Undefined variable 'enumerate'. To count along with an array, use: for i from 0 to len(array) - 1:
+Undefined variable 'isinstance'. To see what a value is, use type(...), like: type(x) == "int"
+Undefined variable 'append'. To add an item to an array, use: push(array, item)
+Undefined variable 'size'. For the number of items, use: len(array)
+Undefined variable 'number'. To turn text into a number, use float(...) or int(...).
+Undefined variable 'format'. To write a value in a text, use { }, like: "x = {round(x, 2)} m"
+Undefined variable 'contains'. To look for a text in another, use: text.contains("abc")
+Undefined variable 'sorted'. Did you mean 'sort'?
+Undefined variable 'exit'. A program ends after its last line. To stop earlier, use 'throw', like: throw "No data"
+--- a name of the program itself comes first ---
+Undefined variable 'count'. Did you mean 'counts'?
+--- texts ---
+String has no method named 'toUpperCase'. Did you mean 'upper'?
+String has no method named 'slice'. A text has: upper, lower, trim, contains, split and replace.
+String has no method named 'startsWith'. To look for a text inside it, use: text.contains("abc")
+String has no method named 'join'. To join the items of an array, use: join(array, ", ")
+--- arrays ---
+Array index must be an integer, not the text "contains". To look for an item, use: len(filter(array, fn(x) => x == item)) > 0
+Array index must be an integer, not the text "slice". For a part of an array, use: map(range(start, end), fn(i) => array[i])
+Array index must be an integer, not the text "max". Use: max(array) or min(array)
+Array index must be an integer, not the text "sum". It is in the stats module, like: stats.sum(array)
+--- what the hints say works ---
+mass 2
+length 3
+true [3, 1] 3, 1, 2 true true
