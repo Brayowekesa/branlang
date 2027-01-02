@@ -774,7 +774,7 @@ plot.show()
                     .then(data => {
                         widgetMarker.clear();
                         if (data.completion) { cm.replaceSelection(data.completion); }
-                        if (data.error) { alert("AI Error: " + data.error); }
+                        if (data.error) { alert(data.error); }
                     })
                     .catch(err => { widgetMarker.clear(); console.error("Autocomplete error:", err); alert("Network error during AI completion."); });
             }

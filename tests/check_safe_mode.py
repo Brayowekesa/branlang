@@ -159,6 +159,7 @@ if flask is not None:
     # /complete never shows the API key, even when the request fails.
     secret = "test-secret-key-1234"
     os.environ["GOOGLE_API_KEY"] = secret
+    autocomplete, web.app.config["AUTOCOMPLETE"] = web.app.config["AUTOCOMPLETE"], True
     seen = {}
 
     def failing_post(url, **kwargs):
@@ -182,6 +183,8 @@ if flask is not None:
     finally:
         web.requests.post = real_post
         os.environ.pop("GOOGLE_API_KEY", None)
+        web.app.config["AUTOCOMPLETE"] = autocomplete
+    check("/complete asked the service", "generativelanguage" in seen.get("url", ""), seen)
     check("/complete hides the key", secret not in response.get_data(as_text=True), response.get_data(as_text=True))
     check("/complete keeps the key out of the URL", secret not in seen.get("url", ""), seen.get("url"))
 
