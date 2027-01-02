@@ -60,3 +60,23 @@ attempt(fn() => stats.fit_formula([1, 2], [1, 2], [1, 2], [1]))
 attempt(fn() => stats.predict(best, 3))
 attempt(fn() => stats.predict(fit, "3"))
 attempt(fn() => stats.predict(5, 3))
+
+show("--- hard ones ---")
+// Measurements far larger or smaller than the start values (the search stopped at the start and called it an answer)
+mem near = [1.1, 1.9, 3.2, 3.9]
+for size in [1e17, 1e30, 1, 1e-15, 1e-60]:
+    mem line = stats.fit_formula(fn(x, a, b) => a * x + b, [1, 2, 3, 4], map(near, fn(v) => v * size), [1, 1])
+    show(map(line.constants, fn(c) => round(c / size, 6)), round(line.r2, 6))
+// One useful step, one jump of k that hardly matters, and then the search goes on
+mem steep = stats.fit_formula(fn(x, a, k) => a * math.exp(k * x), [0, 40, 46, 46.9], [1, 2, 4, 9], [1, 10])
+show(round(steep.constants[0], 6))
+// The same value everywhere: r2 is 1 only when the formula gives it
+show(stats.fit_formula(fn(x, a) => a * x, [1, 2, 3], [5, 5, 5], [1]).r2, stats.fit_formula(fn(x, a) => a, [1, 2, 3], [0.1, 0.1, 0.1], [1]).r2)
+// Start constants that change nothing, or give numbers that are too large to work with
+attempt(fn() => stats.fit_formula(fn(x, a, w) => a * math.sin(w * x), [1, 2, 3], [1, 2, 1], [0, 0]))
+attempt(fn() => stats.fit_formula(fn(x, a, b) => a * math.exp(b * x), [0, 70, 70.5, 70.9], [1, 2, 4, 9], [1, 10]))
+attempt(fn() => stats.fit_formula(fn(x, a) => a * x, [1, 2], [10 ** 400, 2], [1]))
+attempt(fn() => stats.fit_formula(fn(x, a) => a * x, [1, 2], [1, 2], [10 ** 400]))
+// Large y values that hardly differ: nothing is wrong with the x values
+show(round(stats.fit_polynomial([1, 2, 3, 4, 5], [1e9 + 0.001, 1e9 + 0.002, 1e9 + 0.0035, 1e9 + 0.004, 1e9 + 0.0045], 1).coefficients[0], 9))
+show(stats.fit_formula(fn(x, a) => a * x, [1, 2, 3], [0, 0, 0], [1]).r2, stats.fit_formula(fn(x, a) => a * a + 1, [1, 2, 3], [0, 0, 0], [1]).r2)

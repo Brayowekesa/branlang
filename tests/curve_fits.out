@@ -33,3 +33,17 @@ stats.fit_formula(): the formula must be a function (e.g. fn(x) => x * x), not a
 stats.predict(): the first argument must be what stats.fit_polynomial or stats.best_fit gave. For your own formula, call it with fit.constants.
 stats.predict(): x must be a number, not a string ("3").
 stats.predict(): the first argument must be what stats.fit_polynomial or stats.best_fit gave.
+--- hard ones ---
+[0.97, 0.1] 0.986786
+[0.97, 0.1] 0.986786
+[0.97, 0.1] 0.986786
+[0.97, 0.1] 0.986786
+[0.97, 0.1] 0.986786
+1.0
+0.0 1.0
+stats.fit_formula(): close to the start constants [0, 0], changing them makes no difference to the formula. Start with other constants.
+stats.fit_formula(): the formula gives no numbers, or far too large ones, close to the constants [1, 10]. Start with other constants.
+stats.fit_formula(): the numbers are too large or too small to fit.
+stats.fit_formula(): the start values must be ordinary numbers.
+0.0009
+1.0 0.0

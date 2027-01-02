@@ -50,7 +50,8 @@ def polynomial(E, full, xs, ys, degree):
         # almost cancel, and what is left is nothing but rounding.
         look_at = {*range(0, len(xs), len(xs) // 50 + 1), xs.index(max(xs, key=abs))}
         worst = max(abs(value(coefficients, xs[i]) - float(exact_value(exact, X[i]) / y_scale)) for i in look_at)
-        if worst > 1e-6 * (root(Fraction(total, y_scale ** 2)) or root(Fraction(max(map(abs, Y)), y_scale) ** 2)):
+        largest = float(Fraction(max(map(abs, Y)), y_scale))  # its own rounding is no fault of the x values
+        if worst > max(1e-6 * (root(Fraction(total, y_scale ** 2)) or largest), 1e-15 * largest):
             raise E(f"{full}(): the x values are too far from 0 for this degree, and rounding would spoil the answer. "
                     "Subtract the first x from all of them, and fit that.")
     except (OverflowError, ValueError):
@@ -98,55 +99,62 @@ def value(coefficients, x):
 
 def formula(E, full, f, xs, ys, start):
     """Least squares for any formula f(x, constants) (the Levenberg-Marquardt method)."""
-    def misses(constants, strict=False):
+    def values(constants, strict=False):
+        """The formula's value for every x, or None if they are not all ordinary numbers."""
         try:
-            found = [f(x, constants, strict) for x in xs]
-            result = [y - v for y, v in zip(ys, found)]
+            found = [float(f(x, constants, strict)) for x in xs]
         except OverflowError:
             return None
-        return result if all(map(math.isfinite, result)) else None
+        return found if math.isfinite(size(misses(found))) else None
+
+    def misses(found):
+        return [y - v for y, v in zip(ys, found)]
 
     def size(values):
         return math.hypot(*values)
 
-    largest = max(map(abs, ys))
-
     def around(constants, i, step):
         up, down = ([*constants[:i], constants[i] + s, *constants[i + 1:]] for s in (step, -step))
-        return up, down, misses(up), misses(down)
+        return up, down, values(up), values(down)
 
-    def slopes(constants, missed):
-        """One column for each constant: how much every value changes with it."""
+    def slopes(constants, here):
+        """One column for each constant: how much every value changes with it. (From the values, not from what they miss:
+        next to measurements of 1e17, a small change would be lost in the rounding.)"""
         columns = []
         for i, c in enumerate(constants):
             step = 6e-6 * abs(c) or 6e-9
             up, down, high, low = around(constants, i, step)
-            while step < 1e-3 and high and low and max(abs(a - b) for a, b in zip(low, high)) <= 1e-9 * largest:
+            while step < 1e-3 and high and low and max(abs(a - b) for a, b in zip(low, high)) <= 1e-9 * max(map(abs, high)):
                 step *= 100  # a constant close to 0: this step is too short to see what it does
                 wider = around(constants, i, step)
                 if not (wider[2] and wider[3]):
                     break
                 up, down, high, low = wider
             if high is not None and low is not None:
-                columns.append([(a - b) / (up[i] - down[i]) for a, b in zip(low, high)])
+                columns.append([(b - a) / (up[i] - down[i]) for a, b in zip(low, high)])
             elif high is not None:
-                columns.append([(a - b) / (up[i] - c) for a, b in zip(missed, high)])
+                columns.append([(b - a) / (up[i] - c) for a, b in zip(here, high)])
             elif low is not None:
-                columns.append([(a - b) / (c - down[i]) for a, b in zip(low, missed)])
-            else:
-                raise E(f"{full}(): the formula gives no numbers close to the constants {shown(constants)}. "
+                columns.append([(b - a) / (c - down[i]) for a, b in zip(low, here)])
+            if high is None and low is None or not math.isfinite(size(columns[-1])):
+                raise E(f"{full}(): the formula gives no numbers, or far too large ones, close to the constants {shown(constants)}. "
                         "Start with other constants.")
         return columns
 
-    constants = [float(c) for c in start]
-    missed = misses(constants, strict=True)
-    if missed is None:
+    constants = start
+    here = values(constants, strict=True)
+    if here is None:
         raise E(f"{full}(): the formula gives infinitely large values for the start constants {shown(start)}. "
                 "Start with other constants.")
-    best, damping, settled = size(missed), 1e-3, False
-    for _ in range(MAX_ROUNDS):
-        columns = slopes(constants, missed)
+    missed = misses(here)
+    first = best = size(missed)
+    damping, idle, settled = 1e-3, 0, False
+    for round_number in range(MAX_ROUNDS):
+        columns = slopes(constants, here)
         lengths = [size(c) or 1.0 for c in columns]
+        if round_number == 0 and best and not any(map(any, columns)):
+            raise E(f"{full}(): close to the start constants {shown(start)}, changing them makes no difference to the formula. "
+                    "Start with other constants.")
         while True:
             # Each step solves the straight-line problem; the damping keeps it short where that is a bad picture.
             extra = math.sqrt(damping)
@@ -154,11 +162,14 @@ def formula(E, full, f, xs, ys, start):
                       for i, (c, n) in enumerate(zip(columns, lengths))]
             change = [d / n for d, n in zip(least_squares(scaled, missed + [0.0] * len(columns)), lengths)]
             trial = [c + d for c, d in zip(constants, change)]
-            small = all(abs(d) <= 1e-11 * (abs(c) + 1e-30) for c, d in zip(constants, change))
-            found = misses(trial)
-            if found is not None and size(found) <= best:
-                settled = small or best - size(found) <= 1e-14 * best and damping <= 1e-3
-                constants, missed, best = trial, found, size(found)
+            small = all(abs(d) <= 1e-11 * (abs(c) + 1e-300) for c, d in zip(constants, change))
+            found = values(trial) if all(map(math.isfinite, trial)) else None
+            length = math.inf if found is None else size(misses(found))
+            if length <= best:
+                # Steps without progress: one alone may be a jump of a constant that hardly matters, and damped ones are short.
+                idle = idle + 1 if best - length <= 1e-14 * best else 0
+                settled = small or idle >= (2 if damping <= 1e-3 else 50)
+                constants, here, missed, best = trial, found, misses(found), length
                 damping = max(damping / 10, 1e-12)
                 break
             if small or damping > 1e12:
@@ -171,12 +182,16 @@ def formula(E, full, f, xs, ys, start):
         raise E(f"{full}(): found no best constants in {MAX_ROUNDS} rounds. Start closer to the answer: draw the formula "
                 "with your start constants and the data in one chart.")
     spare = len(xs) - len(constants)
-    middle = math.fsum(ys) / len(ys)
-    total = size([y - middle for y in ys])
+    middle = math.fsum(y / len(ys) for y in ys)
     typical = best / math.sqrt(spare or 1)
+    if min(ys) == max(ys):  # nothing to explain: only a perfect fit is a good one
+        r2 = 1.0 if best <= 1e-9 * (abs(ys[0]) or first) else 0.0
+    else:
+        share = best / size([y - middle for y in ys])
+        r2 = clean(1 - share * share, 10)
     return {"constants": [clean(c, 10) for c in constants],
-            "uncertainty": uncertainties(slopes(constants, missed), typical) if spare else None,
-            "r2": clean(1 - (best / total) ** 2, 10) if total else 1.0, "typical_error": clean(typical, 10)}
+            "uncertainty": uncertainties(slopes(constants, here), typical) if spare else None,
+            "r2": r2, "typical_error": clean(typical, 10)}
 
 
 def shown(constants):

@@ -218,6 +218,14 @@ def build(ctx):
         given = check.function(E, ctx, full, args[0], "the formula")
         xs, ys = measurements(full, args[1], args[2], 1)
         start = check.real_list(E, full, args[3], "start")
+        try:
+            ys = [float(y) for y in ys]
+        except OverflowError:
+            raise E(f"{full}(): the numbers are too large or too small to fit.") from None
+        try:
+            start = [float(c) for c in start]
+        except OverflowError:
+            start = [math.inf]
         if not all(math.isfinite(c) for c in start):
             raise E(f"{full}(): the start values must be ordinary numbers.")
         if len(xs) < len(start):
