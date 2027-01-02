@@ -21,3 +21,6 @@ matrix.eigenvalues(): every entry must be an ordinary number, not infinity, nan 
 matrix.eigenvalues(): every entry must be an ordinary number, not infinity, nan or one larger than 1.8e308.
 matrix.eigenvalues(): the matrix is too large; it can have at most 100 rows, but it has 101.
 matrix.eigenvalues() takes one square matrix, but got 0 arguments.
+--- real matrices, real eigenvalues ---
+float ["float", "float", "float"] true [0.953815, 0.2995, 0.023175] true
+[0.0, 5.0, 1e+16] [0.0, 3.0, 1e+16]

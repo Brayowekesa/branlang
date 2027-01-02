@@ -27,36 +27,57 @@ def eigen(m):
         return None
     real = not any(isinstance(v, complex) for row in m for v in row)
     top = max(abs(value) for value, _ in pairs)
-    has_zero = is_singular(m) if real and n <= 12 else True
-    result = []
-    for value, vector in pairs:
-        value = complex(value)
+    tiny = [k for k in range(n) if abs(complex(pairs[k][0]).real) < 4 * n * EPS * top]
+    if real and n <= 12 and tiny:
         # Next to the largest eigenvalue, a tiny one of a singular matrix is rounding noise: it is exactly 0.
-        value = complex(0.0 if abs(value.real) < 4 * n * EPS * top and has_zero else value.real,
+        # The others are small, but real: 0, 5 and 1e16.
+        tiny = sorted(tiny, key=lambda k: abs(pairs[k][0]))[:zeros(m, len(tiny))]
+    result = []
+    for k, (value, vector) in enumerate(pairs):
+        value = complex(value)
+        value = complex(0.0 if k in tiny or value.imag and abs(value.real) < 4 * n * EPS * top else value.real,
                         0.0 if abs(value.imag) < 4 * n * EPS * top else value.imag)
         if value.imag == 0:
             value = value.real
-        result.append((clean(value * back), tidy(vector)))
+        result.append((clean(value * back), tidy(vector, real and isinstance(value, float))))
     return sorted(result, key=lambda pair: (complex(pair[0]).real, complex(pair[0]).imag))
 
 
-def is_singular(m):
-    """Exactly, with the numbers as they are written."""
-    rows = [[as_written(v) for v in row] for row in m]
-    while rows:
-        pivot = next((row for row in rows if row[0]), None)
-        if pivot is None:
-            return True
-        rows = [[v - row[0] / pivot[0] * p for v, p in zip(row[1:], pivot[1:])] for row in rows if row is not pivot]
-    return False
+def zeros(m, enough):
+    """How many eigenvalues are 0, exactly, with the numbers as they are written; counting stops at `enough`."""
+    m, n, power = [[as_written(v) for v in row] for row in m], len(m), 1
+    while True:
+        rows, lost = m, n
+        while rows and rows[0]:
+            pivot = next((row for row in rows if row[0]), None)
+            if pivot is not None:
+                lost -= 1
+                rows = [[v - row[0] / pivot[0] * p for v, p in zip(row, pivot)] for row in rows if row is not pivot]
+            rows = [row[1:] for row in rows]
+        if lost in (0, n) or lost >= enough or power >= n:
+            return lost
+        # A matrix such as [[0, 1], [0, 0]] has more of them than it loses directions; its powers lose them all.
+        m, power = [[sum(a * b for a, b in zip(row, column)) for column in zip(*m)] for row in m], power * 2
 
 
-def tidy(vector):
+def added(values):
+    """The sum, rounded after every step. (Python's sum() rounds complex numbers differently from version to version.)"""
+    total = 0
+    for v in values:
+        total += v
+    return total
+
+
+def tidy(vector, real):
     """The same direction with length 1 and its largest part positive (and real)."""
     largest = max(vector, key=lambda v: round(abs(v), 9))
     factor = abs(largest) / largest / math.hypot(*map(abs, vector))
     vector = [v * factor for v in vector]
-    vector = [clean(v) if abs(v) > 1e-15 else 0.0 for v in vector]
+    if real:  # the QR method works with complex numbers, and leaves parts such as 1e-17j
+        vector = [complex(v).real for v in vector]
+        length = math.hypot(*vector)
+        return [clean(v / length) if abs(v) > 1e-15 else 0.0 for v in vector]
+    vector = [complex(*(part if abs(part) > 1e-14 else 0.0 for part in (complex(v).real, complex(v).imag))) for v in vector]
     if all(complex(v).imag == 0 for v in vector):
         return [complex(v).real for v in vector]
     return [clean(complex(v)) for v in vector]
@@ -159,12 +180,12 @@ def hessenberg(t, q):
         norm = math.hypot(*map(abs, mirror))
         mirror = [v / norm for v in mirror]
         for j in range(n):
-            shared = 2 * sum(v.conjugate() * t[k + 1 + i][j] for i, v in enumerate(mirror))
+            shared = 2 * added(v.conjugate() * t[k + 1 + i][j] for i, v in enumerate(mirror))
             for i, v in enumerate(mirror):
                 t[k + 1 + i][j] -= shared * v
         for m in (t, q):
             for row in m:
-                shared = 2 * sum(row[k + 1 + i] * v for i, v in enumerate(mirror))
+                shared = 2 * added(row[k + 1 + i] * v for i, v in enumerate(mirror))
                 for i, v in enumerate(mirror):
                     row[k + 1 + i] -= shared * v.conjugate()
         for i in range(k + 2, n):
@@ -206,7 +227,7 @@ def column(t, q, k):
         gap = t[k][k] - t[i][i]
         if abs(gap) < small:  # equal eigenvalues
             gap = small
-        x[i] = sum(t[i][j] * x[j] for j in range(i + 1, k + 1)) / gap
+        x[i] = added(t[i][j] * x[j] for j in range(i + 1, k + 1)) / gap
         if abs(x[i]) > 1e100:
             x = [v / 1e100 for v in x]
-    return [sum(row[j] * x[j] for j in range(k + 1)) for row in q]
+    return [added(row[j] * x[j] for j in range(k + 1)) for row in q]

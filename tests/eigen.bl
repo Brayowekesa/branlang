@@ -52,3 +52,11 @@ attempt(fn() => matrix.eigenvalues([[1, math.inf], [3, 4]]))
 attempt(fn() => matrix.eigenvalues([[10 ** 400, 1], [3, 4]]))
 attempt(fn() => matrix.eigenvalues(matrix.identity(101)))
 attempt(fn() => matrix.eigenvalues())
+
+show("--- real matrices, real eigenvalues ---")
+// The vector of a real eigenvalue is real: it was [0.95+0j, 0.3+0j, 0.02+2.6e-16j], which can't be compared with 0
+mem B = [[3, 1, 3], [0, 3, 5], [1, -3, 1]]
+mem real_one = matrix.eigenvectors(B)[2]
+show(type(matrix.eigenvalues(B)[2]), map(real_one, type), real_one[0] > 0, rounded(real_one), check(B))
+// A zero eigenvalue next to a small one and a very large one
+show(matrix.eigenvalues([[0, 0, 0], [0, 5, 0], [0, 0, 1e16]]), matrix.eigenvalues([[1e16, 0, 0], [0, 3, 0], [0, 0, 0]]))
