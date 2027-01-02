@@ -82,3 +82,32 @@ try:
 catch e:
     show(e)
 show(stats.sum([1, 2]))
+
+show("--- choosing a value in one line, and 'in' ---")
+attempt("mem x = 3\nmem word = \"high\" if x > 2 else \"low\"")
+attempt("mem x = 3\nshow(\"high\" if x > 2 else \"low\")")
+attempt("mem x = 3\nmem word = x > 2 ? \"high\" : \"low\"")
+attempt("mem a = [1, 2]\nwhen 1 in a:\n    show(a)")
+attempt("mem a = [1, 2]\nshow(filter(a, fn(x) => x not in a))")
+attempt("when 1 < 2:\n    pass")
+attempt("assert(1 < 2)")
+
+show("--- classes ---")
+attempt("class Oven:\n    fn init(self, temp):\n        self.temp = temp")
+attempt("class Oven:\n    fn __init__(temp):\n        self.temp = temp\nmem oven = new Oven(20)")
+attempt("class Oven:\n    fn heat():\n        return 1\nmem oven = new Oven(20)")
+
+show("--- complex numbers and whole arrays ---")
+attempt("mem z = 3 + 4j")
+attempt("mem z = 2i * 3")
+attempt("import \"math\"\nmem z = 3 + 4 * math.j\nshow(z.real)")
+attempt("import \"math\"\nshow(math.sin([1, 2]), 1)")
+attempt("import \"math\"\nshow(math.log([1, 2]))")
+attempt("show(round([1.25, 2], 1))")
+attempt("show(sqrt([1, 4]))")
+attempt("show(sort([3, -1], fn(a, b) => a - b))")
+attempt("import \"math\"\nmath.seed(1)")
+// What the hints say works
+import "math"
+show(map([1, 4], sqrt), map([1, 0], math.exp), map([1.25, 2], fn(x) => round(x, 1)))
+show(sort(map([3, -1], fn(x) => [abs(x), x])), len(filter([5, 6], fn(x) => x == 5)) > 0)

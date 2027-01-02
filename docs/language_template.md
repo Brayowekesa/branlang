@@ -383,7 +383,7 @@ RED,GREEN,BLUE red,green,blue
 An array is an ordered list of values in square brackets. Items can be of any type,
 including other arrays. Positions (indexes) start at 0. Reading or writing past the end is an error.
 A division always gives a decimal, and one that is a whole number works as a position: `a[4 / 2]` is `a[2]`. `a[1.5]` is
-an error.
+an error. `mem b = a` gives the same array a second name; `mem b = a + []` makes a copy.
 
 ```branlang
 mem primes = [2, 3, 5, 7]

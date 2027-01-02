@@ -45,3 +45,27 @@ Can't use '-' between function and function. Make a new function that calls both
 Can't use '+' between function and int.
 Undefined variable 'sum'. It is in the stats module: stats.sum
 3
+--- choosing a value in one line, and 'in' ---
+There is no 'if ... else' inside a line. Store one value first, and change it in a 'when' block, like: when x > 2: and below it word = "high"
+Expected ')', but found the name 'if'. There is no 'if ... else' inside a line. Store one value first, and change it in a 'when' block, like: when x > 2: and below it word = "high"
+Unexpected character '?' at line 2:18. To choose between two values, use a 'when' block, like: when x > 0: and 'otherwise:' below it.
+Expected ':', but found 'in'. 'in' only belongs in a loop, like: for x in items: To find out whether an array has a value, count it, like: len(filter(items, fn(x) => x == 5)) > 0
+Expected ',' or ')', but found 'not'. 'in' only belongs in a loop, like: for x in items: To find out whether an array has a value, count it, like: len(filter(items, fn(x) => x == 5)) > 0
+'pass' is not a BranLang keyword. A block needs a line that does something. Leave the block out for now, or write: show("to do")
+Undefined variable 'assert'. To stop when something is wrong, use 'when' and 'throw', like: when x < 0: and below it throw "x is negative"
+--- classes ---
+Expected ')' or the name of an input, but found 'self'. Leave 'self' out of the brackets: a method knows it already, like: fn init(size):
+Expected 0 arguments but got 1. The method that makes an instance is called 'init', not '__init__'.
+Expected 0 arguments but got 1.
+--- complex numbers and whole arrays ---
+Expected the end of the line, but found the name 'j'. A complex number is written with math.j, like: 3 + 2 * math.j (after import "math")
+Expected the end of the line, but found the name 'i'. A complex number is written with math.j, like: 3 + 2 * math.j (after import "math")
+Can only access members of arrays, objects, strings and class instances, not of a complex. The parts of a complex number are math.re(z) and math.im(z).
+math.sin(): the argument must be a number, not an array. For every item of an array, use map, like: map(items, math.sin)
+math.log(): x must be a number, not an array. For every item of an array, use map, like: map(items, math.log)
+round() takes numbers, not array. For every item of an array, use map, like: map(items, fn(x) => round(x, 2))
+sqrt() takes numbers, not array. For every item of an array, use map, like: map(items, sqrt)
+sort() takes one array. To sort by something else, sort pairs that start with it, like: sort(map(items, fn(x) => [abs(x), x]))
+Module 'math' has no member 'seed'. Did you mean 'random_seed'?
+[1.0, 2.0] [2.718281828459045, 1.0] [1.2, 2]
+[[1, -1], [3, 3]] true

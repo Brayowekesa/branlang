@@ -115,8 +115,9 @@ def _null_hint(value):
 
 def member_access_message(value):
     """Error for value.name or value[key] when value has no members, e.g. null.name."""
+    hint = " The parts of a complex number are math.re(z) and math.im(z)." if isinstance(value, complex) else _null_hint(value)
     return ("Can only access members of arrays, objects, strings and class instances, "
-            f"not of {a_type(value)}.{_null_hint(value)}")
+            f"not of {a_type(value)}.{hint}")
 
 
 def member_assign_message(value):
@@ -259,7 +260,10 @@ def make_builtins(Error, call, is_callable):
         return list(range(*args))
 
     def _sort(args):
-        if len(args) != 1 or not isinstance(args[0], list): raise Error("sort() takes one array.")
+        if len(args) != 1 or not isinstance(args[0], list):
+            hint = (" To sort by something else, sort pairs that start with it, like: sort(map(items, fn(x) => [abs(x), x]))"
+                    if len(args) == 2 and isinstance(args[0], list) and is_callable(args[1]) else "")
+            raise Error(f"sort() takes one array.{hint}")
         try: return sorted(args[0])
         except TypeError: raise Error("sort() can only sort arrays whose items can be compared (e.g. all numbers or all strings).")
 
@@ -313,7 +317,10 @@ def make_builtins(Error, call, is_callable):
     # would raise a Python IndexError (a traceback), and an empty max() gives Python's
     # own message, which differs between Python versions.
     def need_number(name, value, allowed=(int, float)):
-        if not isinstance(value, allowed): raise Error(f"{name}() takes numbers, not {type_name(value)}.")
+        if not isinstance(value, allowed):
+            example = {"round": "fn(x) => round(x, 2)", "pow": "fn(x) => pow(x, 2)"}.get(name, name)
+            hint = f" For every item of an array, use map, like: map(items, {example})" if isinstance(value, list) else ""
+            raise Error(f"{name}() takes numbers, not {type_name(value)}.{hint}")
 
     def _sqrt(args):
         if len(args) != 1: raise Error("sqrt() takes exactly one argument.")

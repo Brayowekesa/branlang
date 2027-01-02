@@ -82,6 +82,7 @@ FOREIGN_KEYWORD_HINTS = {
     "def": "Functions start with 'fn', like: fn area(r):",
     "function": "Functions start with 'fn', like: fn area(r):",
     "func": "Functions start with 'fn', like: fn area(r):",
+    "pass": "A block needs a line that does something. Leave the block out for now, or write: show(\"to do\")",
     "raise": "To stop with an error, use 'throw', like: throw \"The load is too big\"",
 }
 # Functions that are easy to expect without a module: they are in stats.
@@ -114,6 +115,8 @@ def undefined_variable_message(name, known=()):
     message = f"Undefined variable '{name}'."
     if name in _PRINT_WORDS:
         return message + " To print something, use show(...), like: show(\"hi\")"
+    if name == "assert":
+        return message + " To stop when something is wrong, use 'when' and 'throw', like: when x < 0: and below it throw \"x is negative\""
     if name in LOGIC_WORD_HINTS:  # f(a and b): the names a, and, b
         return message + " " + LOGIC_WORD_HINTS[name]
     if name in _OTHER_NULLS: return message + " Did you mean 'null'?"

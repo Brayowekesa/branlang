@@ -812,6 +812,20 @@ show(max(readings), min(readings), sort([3, 1, 2]))
 24 19 [1, 2, 3]
 ```
 
+**One array with two names.** `mem b = a` doesn't copy the array: both names mean the same one, so a change to `b` is a
+change to `a`. For a copy, add an empty array:
+
+```branlang
+mem a = [1, 2]
+mem same = a
+mem copy = a + []
+push(same, 3)
+show(a, copy)
+```
+```output
+[1, 2, 3] [1, 2]
+```
+
 A `for` loop with `in` goes through an array, one value at a time:
 
 ```branlang

@@ -133,6 +133,8 @@ _COUNT_MESSAGE = "A 'for ... in' loop goes over an array or an object. To count,
 # For `mem a, b = f()`, as in Python.
 _PICK_HINT = "To take values out of an array, pick them by number, like:"
 _PART_HINT = "To take a part of an array, use map, like: map(range(0, 3), fn(i) => a[i])"
+_ONE_LINE_IF_HINT = ("There is no 'if ... else' inside a line. Store one value first, and change it in a 'when' block, like: "
+                     "when x > 2: and below it word = \"high\"")
 _COMPARISONS = (TokenType.EQ, TokenType.NE, TokenType.LT, TokenType.GT, TokenType.LTE, TokenType.GTE)
 
 
@@ -176,6 +178,13 @@ class Parser:
             return "A text needs no 'f' in front of it: \"x = {x}\" already fills in the value of x."
         if before == TokenType.ID and previous.value == "lambda":
             return "A function without a name starts with 'fn', like: fn(x) => x * 2"
+        if token.type == TokenType.IN or token.type == TokenType.NOT and kind(1) == TokenType.IN:
+            return "'in' only belongs in a loop, like: for x in items: To find out whether an array has a value, count it, " \
+                   "like: len(filter(items, fn(x) => x == 5)) > 0"
+        if token.type == TokenType.ID and token.value == "if" and before not in _LINE_STARTS:  # "a" if x > 2 else "b"
+            return _ONE_LINE_IF_HINT
+        if before == TokenType.NUMBER and token.type == TokenType.ID and token.value in ("i", "j"):
+            return "A complex number is written with math.j, like: 3 + 2 * math.j (after import \"math\")"
         if before == TokenType.NUMBER and token.type == TokenType.ID:
             return "A number can't be followed by a name. To multiply, use '*', like: 2 * x"
         if token.type == TokenType.COMMA and what == token_type_text(TokenType.NEWLINE):
@@ -367,6 +376,8 @@ class Parser:
         if token.type == TokenType.ID and token.value in FOREIGN_KEYWORD_HINTS:
             after = self.tokens[start + 1] if start + 1 < len(self.tokens) else None
             next_name = after.value if after is not None and after.type == TokenType.ID else None
+            if token.value == "if" and start > 0 and self.tokens[start - 1].type not in _LINE_STARTS:  # mem w = "a" if x > 2 else "b"
+                raise note_location(ParserError(_ONE_LINE_IF_HINT), token.line, self.file)
             raise note_location(ParserError(foreign_keyword_message(token.value, next_name)), token.line, self.file)
 
     def break_or_continue(self):
@@ -526,6 +537,8 @@ class Parser:
         return node
     def fn_params(self):
         self.eat(TokenType.LPAREN); params = []
+        if self.current_token.type == TokenType.SELF:
+            self.expected("')' or the name of an input", "Leave 'self' out of the brackets: a method knows it already, like: fn init(size):")
         if self.current_token.type == TokenType.ID:
             params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)
             while self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA); params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)

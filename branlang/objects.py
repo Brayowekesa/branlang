@@ -4,13 +4,19 @@
 import threading
 
 from .natives import type_name
-from .common import to_text, RECURSION_MESSAGE
+from .common import argument_count_message, to_text, RECURSION_MESSAGE
 
 BINARY_DUNDERS = {
     '__add__': ('+', '__radd__'), '__sub__': ('-', '__rsub__'), '__mul__': ('*', '__rmul__'),
     '__div__': ('/', '__rdiv__'), '__mod__': ('%', None), '__pow__': ('**', None),
     '__lt__': ('<', None), '__gt__': ('>', None), '__le__': ('<=', None), '__ge__': ('>=', None),
 }
+
+
+def no_constructor_message(cls, got):
+    """Error for new Oven(20, 30) when the class has no init method to take the values."""
+    hint = " The method that makes an instance is called 'init', not '__init__'." if "__init__" in cls.methods else ""
+    return argument_count_message(0, got) + hint
 
 
 # A __str__ method may return another instance, whose __str__ is used then, and so on. If that never ends (it returns
