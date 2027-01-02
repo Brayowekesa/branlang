@@ -6,7 +6,7 @@ from .parser_ast import Parser, VarAccess, MemberAccess
 from .common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
 from .common import allow_deep_recursion, argument_count_message, LimitError
-from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, not_iterable_message, array_index_message, string_index_message, member_access_message, member_assign_message
+from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, not_iterable_message, array_index, string_index_message, member_access_message, member_assign_message
 from .parser_ast import callee_label
 from . import objects, stdlib
 from .objects import ObjClass, ObjInstance
@@ -215,7 +215,7 @@ class Interpreter:
     def _get_member(self, callee, key, in_class):
         if isinstance(callee, (ObjInstance, ObjClass)): return objects.get_member(callee, key, in_class)
         if isinstance(callee, list):
-            if not isinstance(key, int) or not (0 <= key < len(callee)): raise InterpreterError(array_index_message(callee, key))
+            if not isinstance(key, int) or not (0 <= key < len(callee)): key = array_index(callee, key, InterpreterError)
             return callee[key]
         if isinstance(callee, dict):
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
@@ -239,7 +239,7 @@ class Interpreter:
             if not isinstance(key, str): raise InterpreterError("Object key must be a string.")
             callee[key] = value; return value
         if isinstance(callee, list):
-            if not isinstance(key, int) or not (0 <= key < len(callee)): raise InterpreterError(array_index_message(callee, key))
+            if not isinstance(key, int) or not (0 <= key < len(callee)): key = array_index(callee, key, InterpreterError)
             callee[key] = value; return value
         raise InterpreterError(member_assign_message(callee))
     def visit_ForEach(self, node):

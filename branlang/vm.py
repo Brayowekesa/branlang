@@ -2,7 +2,7 @@
 import copy
 import threading
 
-from .natives import (make_builtins, call_string_method, is_untouched_builtin, type_name, not_callable_message, not_iterable_message, array_index_message, string_index_message,
+from .natives import (make_builtins, call_string_method, is_untouched_builtin, type_name, not_callable_message, not_iterable_message, array_index, string_index_message,
                      member_access_message, member_assign_message)
 from . import stdlib
 from .stdlib._complex import Complex
@@ -647,7 +647,7 @@ class VM:
         # GET_INDEX in _execute has inline fast paths for the common cases; keep them in step.
         if isinstance(obj, (ObjInstance, ObjClass)): return objects.get_member(obj, key, in_class)
         if isinstance(obj, list):
-            if not isinstance(key, int) or not (0 <= key < len(obj)): raise VMError(array_index_message(obj, key))
+            if not isinstance(key, int) or not (0 <= key < len(obj)): key = array_index(obj, key, VMError)
             return obj[key]
         if isinstance(obj, dict):
             if not isinstance(key, str): raise VMError("Object key must be a string.")
@@ -667,7 +667,7 @@ class VM:
             if not isinstance(key, str): raise VMError("Object key must be a string.")
             obj[key] = value
         elif isinstance(obj, list):
-            if not isinstance(key, int) or not (0 <= key < len(obj)): raise VMError(array_index_message(obj, key))
+            if not isinstance(key, int) or not (0 <= key < len(obj)): key = array_index(obj, key, VMError)
             obj[key] = value
         else:
             raise VMError(member_assign_message(obj))

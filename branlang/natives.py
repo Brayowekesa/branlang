@@ -69,14 +69,25 @@ _ARRAY_MEMBER_HINTS = {
 }
 
 
+def array_index(array, key, error):
+    """The item number for array[key], when key is not simply the int of one of its items: a decimal that is a whole
+    number counts (a[4 / 2] is a[2]), anything else is an error."""
+    if isinstance(key, float) and key.is_integer():
+        key = int(key)
+        if 0 <= key < len(array): return key
+    raise error(array_index_message(array, key))
+
+
 def array_index_message(array, key):
     """Error for array[key] when key is not the number of one of its items."""
     if isinstance(key, str):
         hint = _ARRAY_MEMBER_HINTS.get(key, "The first item is array[0].")
         return f"Array index must be an integer, not the text {quote_text(key)}. {hint}"
+    if isinstance(key, float):
+        hint = " To round it, use round(...)." if math.isfinite(key) else ""
+        return f"Array index must be a whole number, not {to_text(key)}.{hint}"
     if not isinstance(key, int):
-        hint = " To turn it into one, use int(...)." if isinstance(key, float) else ""
-        return f"Array index must be an integer, not {a_type(key)}.{hint}"
+        return f"Array index must be an integer, not {a_type(key)}."
     count = len(array)
     if count == 0: return f"Array index out of bounds: {to_text(key)}. The array is empty."
     items = "1 item: number 0" if count == 1 else f"{count} items: numbers 0 to {count - 1}"

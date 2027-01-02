@@ -78,6 +78,9 @@ scientific libraries, and the installed package was used like a new user would. 
   engines.
 - Error texts: "Expected 1 argument" (not "1 arguments"), and a huge number is shortened (`1e400`, not all its digits).
 
+**Whole numbers from a division work as an array index**: `a[4 / 2]` is `a[2]`. It was an error, because `/` always gives a
+decimal. `a[1.5]` is still one, and says to use `round(...)`.
+
 **Random numbers**, in the `math` module: `math.random()` (from 0 to 1) and `math.random(low, high)`,
 `math.random_int(1, 6)` (whole numbers, both ends included), `math.random_normal(mean, spread)` for noise and tolerances,
 and `math.random_seed(n)` to get the same numbers every time, on every computer. `import "random"` says where they are.
