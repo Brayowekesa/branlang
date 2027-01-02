@@ -8,15 +8,11 @@ import "plot"
 write_file("example_spring.csv", "mass (kg);length (cm);note\n0,1;12,1;\n0,2;14,0;\n0,3;;forgot to measure\n0,4;18,2;\n0,5;20,1;\n")
 mem table = daq.load_table("example_spring.csv")
 
-// Keep the rows where the length was measured: an empty cell is null
-mem force = []
-mem length = []
-for i from 0 to len(table.note) - 1:
-    when table["length (cm)"][i] != null:
-        force = force + [table["mass (kg)"][i] * 9.81]
-        length = length + [table["length (cm)"][i] / 100]
-    otherwise:
-        show("Row {i + 1} has no length: {table.note[i]}")
+// One length was not measured: leave out the rows where one of these two columns is empty
+mem full = daq.full_rows(table, ["mass (kg)", "length (cm)"])
+show("{len(full.note)} of {len(table.note)} rows are complete")
+mem force = map(full["mass (kg)"], fn(m) => m * 9.81)
+mem length = map(full["length (cm)"], fn(cm) => cm / 100)
 
 // Hooke's law: force = stiffness * length - a constant, so the slope of the line is the stiffness
 mem line = stats.best_fit(length, force)

@@ -27,6 +27,7 @@ import random
 import time
 
 from branlang import stdlib
+from branlang.common import to_text
 
 from . import _table_file
 
@@ -439,6 +440,22 @@ def build(ctx):
             table[name] = [cell or None for cell in cells] if is_text else numbers
         return table
 
+    def full_rows(args):
+        count("full_rows", args, 1, 2, "(table, columns) takes a table from daq.load_table and optionally an array of column names")
+        table = args[0]
+        if (not isinstance(table, dict) or not table or not all(isinstance(column, list) for column in table.values())
+                or len({len(column) for column in table.values()}) != 1):
+            raise Error("daq.full_rows(): the first argument must be a table: an object with arrays of the same length, "
+                        "like daq.load_table gives.")
+        names = args[1] if len(args) == 2 and args[1] is not None else list(table)
+        names = names if isinstance(names, list) else [names]
+        for name in names:
+            if not isinstance(name, str) or name not in table:
+                raise Error(f"daq.full_rows(): the table has no column '{to_text(name)}'. "
+                            "Its columns are: " + ", ".join(table) + ".")
+        keep = [i for i in range(len(next(iter(table.values())))) if all(table[name][i] is not None for name in names)]
+        return {name: [column[i] for i in keep] for name, column in table.items()}
+
     def logger(args):
         count("logger", args, 2, 2, "(file, names) takes a file name and an array of channel names")
         no_files(True)
@@ -496,6 +513,7 @@ def build(ctx):
         "save_csv": save_csv,      # also daq.write_csv
         "load_csv": load_csv,      # also daq.read_csv
         "load_table": load_table,  # also daq.read_table
+        "full_rows": full_rows,
         "logger": logger,
         "log": log,
     }

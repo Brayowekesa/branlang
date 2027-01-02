@@ -104,6 +104,8 @@ show(table.note)                               // ["first", null, "bent"]
 ```
 
 A column is an array of numbers, with `null` for an empty cell. When one of its cells is text, the whole column is text.
+Charts and fits need numbers everywhere: `daq.full_rows(table, ["mass (kg)", "length (m)"])` leaves out each row where one of
+these columns is empty. Without the names it looks at all columns.
 
 ## Mistakes
 

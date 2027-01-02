@@ -19,6 +19,11 @@ exact numbers survive: true
 ["temp (C)"] [0, 0.5] [20.5, 21.25] 2
 {"mass (kg)": [0.1, 0.2, 0.3], "length (m)": [0.25, null, 0.37], "note": ["first", "long, \"bent\"", null]}
 [0.1, 0.2, 0.3] long, "bent"
+{"mass (kg)": [0.1, 0.3], "length (m)": [0.25, 0.37], "note": ["first", null]}
+["first"] ["first", "long, \"bent\""] 3
+a column that is not there !! daq.full_rows(): the table has no column 'mass'. Its columns are: mass (kg), length (m), note.
+not a table !! daq.full_rows(): the first argument must be a table: an object with arrays of the same length, like daq.load_table gives.
+columns of different lengths !! daq.full_rows(): the first argument must be a table: an object with arrays of the same length, like daq.load_table gives.
 text in a recording !! daq.load_csv(): line 2 of '_daq_hand.csv' has 'first', which is not a number. daq.load_table(file) also reads text and empty cells.
 --- logger ---
 {"path": "_daq_log.csv", "names": ["temp", "pressure"], "count": 0}

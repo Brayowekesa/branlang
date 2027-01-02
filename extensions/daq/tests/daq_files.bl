@@ -36,6 +36,11 @@ write_file("_daq_hand.csv", "mass (kg),length (m),note\n0.1,0.25,first\n0.2,,\"l
 mem springs = daq.load_table("_daq_hand.csv")
 show(springs)
 show(springs["mass (kg)"], daq.read_table("_daq_hand.csv").note[1])
+show(daq.full_rows(springs, ["mass (kg)", "length (m)"]))
+show(daq.full_rows(springs).note, daq.full_rows(springs, "note").note, len(springs.note))
+attempt("a column that is not there", fn() => daq.full_rows(springs, ["mass"]))
+attempt("not a table", fn() => daq.full_rows([1, null]))
+attempt("columns of different lengths", fn() => daq.full_rows({"a": [1], "b": []}))
 attempt("text in a recording", fn() => daq.load_csv("_daq_hand.csv"))
 
 show("--- logger ---")

@@ -1623,6 +1623,7 @@ A bundled extension; load with `import "daq"`. Data acquisition: sample simulate
 | `daq.save_csv(recording, file)` | Write the recording to a CSV file with the header t,<channel names>; gives the number of rows. Off in the web playground. | `daq.write_csv(recording, file)` |
 | `daq.load_csv(file)` | Read a CSV file as a recording: the first column is the time, the others are the channels, with their names on the first line. Commas, semicolons or tabs. Off in the web playground. | `daq.read_csv` |
 | `daq.load_table(file)` | Read any CSV file as an object with one array per column: table.mass, table["length (m)"]. Numbers, text, and null for an empty cell. Off in the web playground. | `daq.read_table` |
+| `daq.full_rows(table, columns)` | The table without the rows that have an empty cell (null) in one of these columns. Without columns: in any column. |  |
 | `daq.logger(file, names)` | Start a CSV log file with the header t,<names> (overwrites the file) and give a logger for daq.log. |  |
 | `daq.log(logger, t, values)` | Append one row (time t and one value per channel) to a logger's file; gives the number of rows logged so far. |  |
 
