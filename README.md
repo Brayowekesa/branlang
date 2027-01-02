@@ -182,8 +182,8 @@ The easiest way to get started with BranLang is through its web-based IDE.
       ```
       GOOGLE_API_KEY="YourGoogleApiKeyGoesHere"
 
-      # Optional: Specify a different Gemini model (the default is gemini-1.5-flash-latest)
-      # GEMINI_MODEL="gemini-1.5-pro-latest"
+      # Optional: Specify a different Gemini model (the default is gemini-flash-latest, the newest Flash model)
+      # GEMINI_MODEL="name-of-the-model"
       ```
 
 4.  **Run the Web Server:**

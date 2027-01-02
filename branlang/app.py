@@ -614,6 +614,26 @@ def example(example_id):
         return jsonify({**example_info(example_id), "code": f.read()})
 
 
+# Google's name for its newest Flash model. A model with a number is switched off after a year or so, and then every
+# completion fails.
+GEMINI_MODEL = "gemini-flash-latest"
+COMPLETION_PROMPT = """You complete programs in BranLang, a small language for math, engineering and plotting.
+It is not Python. The rules:
+- mem x = 5 makes a variable, x = 6 changes it, const g = 9.81 makes a constant.
+- Blocks start with a colon and are indented with 4 spaces. Comments start with //
+- fn area(r): starts a function, return gives its answer, fn(x) => x * 2 is a short one.
+- when x > 0: / otherwise when x < 0: / otherwise: are the conditions. Use && and || and not.
+- for i from 1 to 10: (10 included), for item in items: and loop (n < 10): are the loops.
+- show("x = {round(x, 2)}") prints. Text is always in double quotes. ** is a power.
+- len(a), push(a, item), map(a, fn(x) => x * 2), filter(a, fn(x) => x > 0), ask("Name? ")
+- import "math" first, then math.sqrt(x), math.sin(x), math.pi. Other modules: solve, stats, matrix, plot, eng.
+- plot.line(x, y, "label"), plot.graph(f, xmin, xmax), plot.name("title"), plot.show()
+Answer only with the code that comes next. Don't repeat the code, don't explain, and don't use ``` marks.
+
+The code:
+"""
+
+
 @app.route('/complete', methods=['POST'])
 def complete():
     if not app.config['AUTOCOMPLETE']:
@@ -629,39 +649,36 @@ def complete():
     data = request_data()
     user_code = data.get('code', '')
 
-    # Prepare the prompt for BranLang
-    prompt_text = f"""
-    You are an expert coder in a language called BranLang.
-    BranLang syntax uses 'mem' for variables, 'fn' for functions, 'show' for output.
-    Complete the following code snippet. Do not explain, just provide the code completion.
-    
-    Code:
-    {user_code}
-    """
-
-    model_name = os.getenv("GEMINI_MODEL", "gemini-1.5-flash-latest")
+    model_name = os.getenv("GEMINI_MODEL") or GEMINI_MODEL
     # The key goes in a header, never in the URL, so it cannot show up in error messages or logs.
     gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-    payload = {
-        "contents": [{
-            "parts": [{"text": prompt_text}]
-        }]
-    }
-
+    payload = {"contents": [{"parts": [{"text": COMPLETION_PROMPT + str(user_code)}]}]}
     try:
         response = requests.post(gemini_url, json=payload, timeout=30,
                                  headers={'Content-Type': 'application/json', 'x-goog-api-key': api_key})
         if response.status_code == 200:
-            result = response.json()
-            # Extract text from Gemini response structure
-            completion = result.get('candidates', [{}])[0].get('content', {}).get('parts', [{}])[0].get('text', '// AI returned no text')
-            return jsonify({"completion": completion})
-        else:
-            # Only the status code: the service's response body is not passed on to users.
-            return jsonify({"error": f"AI Error: the completion service answered with status {response.status_code}."}), 500
+            return jsonify({"completion": completion_text(response.json())})
+        # Only what the status code means: the service's response body is not passed on to users.
+        reasons = {400: "the completion service refused the request. Is GOOGLE_API_KEY a valid key?",
+                   403: "the completion service refused GOOGLE_API_KEY.",
+                   404: f"there is no AI model called '{model_name}' (any more). Set GEMINI_MODEL in .env to another one, "
+                        f"or leave it out to use {GEMINI_MODEL}.",
+                   429: "the completion service has had too many requests with this key. Try again later."}
+        reason = reasons.get(response.status_code, f"the completion service answered with status {response.status_code}.")
+        return jsonify({"error": f"AI Error: {reason}"}), 500
     except Exception:
         # Fixed text: a network error's own message can include request details.
         return jsonify({"error": "AI Error: could not reach the completion service."}), 500
+
+
+def completion_text(reply):
+    """The code in Gemini's reply, without the ``` lines that models like to put around code."""
+    candidates = reply.get('candidates') or [{}]
+    parts = (candidates[0].get('content') or {}).get('parts') or []
+    text = "".join(part.get('text', '') for part in parts if not part.get('thought'))
+    fenced = re.fullmatch(r"\s*```[^\n]*\n(.*?)\n?```\s*", text, re.DOTALL)
+    return (fenced.group(1) if fenced else text) or '// AI returned no text'
+
 
 def address_problem(host, port):
     """Why the IDE can't use this address, or None."""

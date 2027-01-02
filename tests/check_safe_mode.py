@@ -165,9 +165,20 @@ if flask is not None:
         seen["url"] = url
         raise web.requests.ConnectionError(f"could not connect to {url} with key {secret}")
 
+    class Reply:
+        def __init__(self, status_code, text=""): self.status_code, self.text = status_code, text
+        def json(self): return {"candidates": [{"content": {"parts": [{"text": self.text}]}}]}
+
     real_post, web.requests.post = web.requests.post, failing_post
     try:
         response = client.post("/complete", json={"code": "mem x = "})
+        for reply, words in ((Reply(200, "```branlang\n5\n```"), {"completion": "5"}),
+                             (Reply(404, secret), "there is no AI model called"), (Reply(403, secret), "refused GOOGLE_API_KEY"),
+                             (Reply(429, secret), "too many requests"), (Reply(500, secret), "answered with status 500.")):
+            web.requests.post = lambda url, **kwargs: reply
+            got = client.post("/complete", json={"code": "mem x = "}).get_json()
+            check(f"/complete when the service answers {reply.status_code}",
+                  got == words if isinstance(words, dict) else words in got["error"] and secret not in got["error"], got)
     finally:
         web.requests.post = real_post
         os.environ.pop("GOOGLE_API_KEY", None)

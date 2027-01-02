@@ -91,6 +91,10 @@ whole numbers such as marks or dice, one bar for each. `plot.histogram(data, 20)
 **Stability margins:** `control.stability_margins(sys)` (also `control.margin`) in the `control` extension (now 0.2.0) gives
 the gain margin, the phase margin and whether the closed loop is stable.
 
+**AI autocomplete works again with the default settings.** Google switched `gemini-1.5-flash` off in September 2025, so every
+completion failed. The default is now `gemini-flash-latest`, Google's name for its newest Flash model. The AI is also told
+the rules of BranLang, and an error says what is wrong: the key, the model's name or too many requests.
+
 **Hints for names from Python and MATLAB:** `plot.hist`, `plot.legend`, `plot.xlim`, `plot.subplot`, `math.pow` and others
 say what to write here, and a name that lives in another module says so: `math.mean` is `stats.mean`.
 The same for functions and methods: `input`, `enumerate`, `isinstance`, `append`, `text.toUpperCase()`, `array.contains(2)`.
