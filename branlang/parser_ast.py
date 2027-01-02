@@ -570,7 +570,11 @@ class Parser:
             if self.current_token.type == TokenType.LPAREN:
                 node = FnCall(callee=node, args=self.call_arguments())
             elif self.current_token.type == TokenType.LBRACKET:
-                self.eat(TokenType.LBRACKET); index_expr = self.expression(); self.eat(TokenType.RBRACKET)
+                self.eat(TokenType.LBRACKET); index_expr = self.expression()
+                if self.current_token.type == TokenType.COMMA:
+                    self.expected("']'", "Put a comma between two arrays, like: [[1, 2], [3, 4]]" if isinstance(node, (ArrayLiteral, Number))
+                                  else "To pick an item from a row, use two pairs of brackets, like: a[0][1]")
+                self.eat(TokenType.RBRACKET)
                 node = self.in_this_class(MemberAccess(callee=node, member=index_expr))
             elif self.current_token.type == TokenType.DOT:
                 self.eat(TokenType.DOT); member_token = self.current_token; self.eat(TokenType.ID)
@@ -583,9 +587,10 @@ class Parser:
         if self.current_token.type != TokenType.RPAREN:
             while self.current_token.type != TokenType.RPAREN:
                 if self.current_token.type in _LINE_STARTS + (TokenType.EOF,): self.expected("')'")
-                if self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA) # Skip extra/trailing commas
-                else: args.append(self.expression())
-                if self.current_token.type == TokenType.RPAREN: break # Handle trailing comma
+                if self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA); continue  # Skip extra/trailing commas
+                args.append(self.expression())
+                if self.current_token.type not in _LINE_STARTS + (TokenType.EOF, TokenType.COMMA, TokenType.RPAREN):
+                    self.expected("',' or ')'")
         self.eat(TokenType.RPAREN)
         return args
     def primary(self):
@@ -653,6 +658,8 @@ class Parser:
                     self.skip_newlines()
                     if self.current_token.type not in (TokenType.COMMA, TokenType.RBRACKET):
                         self.expected(f"',' or ']' in the array that starts on line {token.line}")
+                elif self.current_token.type not in (TokenType.COMMA, TokenType.RBRACKET, TokenType.EOF):
+                    self.expected("',' or ']'" + where)
             self.eat(TokenType.RBRACKET); return ArrayLiteral(elements)
         if token.type == TokenType.NUMBER: self.advance(); return Number(token)
         if token.type in (TokenType.TRUE, TokenType.FALSE): self.advance(); return Boolean(token)

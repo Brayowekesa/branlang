@@ -1,0 +1,36 @@
+// Values in an array, a call, `new` or a text method need a comma between them. Before v0.8.0,
+// [2 x, 3] was quietly [2, x, 3]. Each program is written to output.txt and imported, so its error can be shown.
+fn attempt(code):
+    write_file("output.txt", code)
+    try:
+        import "output.txt"
+        show("no error:", code)
+    catch e:
+        show(e)
+
+show("--- arrays ---")
+attempt("mem x = 7\nshow([2 x, 3])")
+attempt("show([1 2 3])")
+attempt("show([\"a\" \"b\"])")
+attempt("show([(1 + 2) 3])")
+attempt("show([\n    1, 2,\n    3 4\n])")
+attempt("show([[1, 2] [3, 4]])")
+attempt("show([1 [2, 3]])")
+attempt("mem a = [[1, 2]]\nshow(a[0, 1])")
+attempt("show([1, 2)")
+attempt("show([1, 2")
+
+show("--- calls ---")
+attempt("show(max(1 2))")
+attempt("show(\"\{max(1 2)\}\")")
+attempt("show(\"a b\".split(\" \" 1))")
+attempt("class A:\n    fn init(a, b):\n        self.sum = a + b\nshow(new A(1 2))")
+attempt("class A:\n    fn init(a, b):\n        self.sum = a + b\nclass B(A):\n    fn init(a):\n        super.init(a 1)\nshow(new B(1))")
+attempt("show(max(1, 2])")
+attempt("show(max(1, 2")
+
+show("--- still fine ---")
+mem x = 7
+mem row = [4, 5]
+show([2, x, 3], [1, 2,], max(1, 2,))
+show([2 * x, 3], [5 -2], [-1, -2], [row [0]], [row[1], x])

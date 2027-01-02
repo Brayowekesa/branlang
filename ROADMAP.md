@@ -106,6 +106,9 @@ Each extension ships with a simulator, tests that run in CI without hardware, an
 
 Add newest entries at the top. Each entry: date, decision, reason, who approved.
 
+- **2027-01-02.** One more change to the frozen Core surface in v0.8.0: a missing comma between the values of an array, a
+  function call, `new` or a text method is an error. `[2 x, 3]` quietly became `[2, 7, 3]` (with `x = 7`), which gave wrong
+  answers without a warning. Extra commas stay allowed. No new keywords or opcodes. Approved by the project owner.
 - **2026-12-22.** Two more changes to the frozen Core surface: a chained comparison such as `2 < x < 5` is an error, and
   `&&` and `||` stop early when the left side decides the answer. Both trip up beginners, and few programs exist yet.
   No new keywords or opcodes; 17 `AND` and 18 `OR` become reserved. Approved by the project owner.
