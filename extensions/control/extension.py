@@ -643,9 +643,10 @@ def build(ctx):
 
         def angle(r, w):
             """The phase of (jw - r) in degrees, continuous in w: for a complex root in the right half plane
-            atan2 alone jumps from -180 to 180 where w passes the root."""
+            atan2 alone jumps from -180 to 180 where w passes the root. (A calculated real root can have an imaginary
+            part of 1e-17, which doesn't count.)"""
             degrees = math.degrees(math.atan2(w - r.imag, -r.real))
-            return degrees - 360 if r.real > 0 and r.imag > 0 and w >= r.imag else degrees
+            return degrees - 360 if r.real > 0 and w >= r.imag > 1e-9 * abs(r) else degrees
 
         for w in ws:
             s = complex(0, w)

@@ -1,0 +1,6 @@
+// The phase of a stable system whose zeros are real and positive: (s - 1)(s - 2) / ((s + 1)(s + 2)(s + 3)).
+// It goes from 360 (the same as 0) down to -90 degrees.
+import "control"
+mem sys = control.tf([1, -3, 2], [1, 6, 11, 6])
+mem b = control.bode(sys, 0.01, 1000, 5)
+show(map(b.phase_deg, fn(p) => round(p, 1)))
