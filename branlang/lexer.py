@@ -44,6 +44,7 @@ ESCAPES = {'n': '\n', 't': '\t', 'r': '\r', '0': '\0', '"': '"', '\\': '\\', '{'
 _QUOTES_HINT = 'Text goes in straight double quotes, like: "hello"'
 CHARACTER_HINTS = {
     **dict.fromkeys("'`\u2018\u2019\u201c\u201d\u201e\u00ab\u00bb", _QUOTES_HINT),
+    '?': "To choose between two values, use a 'when' block, like: when x > 0: and 'otherwise:' below it.",
     ';': "Lines don't end with ';' in BranLang: leave it out.",
     '^': "For powers, use '**', like: x ** 2",
     '&': "For 'and', use '&&'.", '|': "For 'or', use '||'.",

@@ -514,6 +514,9 @@ mem cooling = solve.ode(fn(t, T) => -0.1 * (T - 20), 90, 0, 30, 300)
 show(cooling.y[300])                                   # 23.4850947866
 ```
 
+For several equations at once, `y` has one row for each time: `map(result.y, fn(row) => row[0])` gives the first value at
+every time, ready for a chart.
+
 **stats** - `variance` and `std` are *population* statistics (divide by n); pass `true` as a
 second argument for the *sample* versions (divide by n - 1).
 

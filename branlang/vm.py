@@ -192,7 +192,7 @@ class VM:
             instance = ObjInstance(callee)
             init = callee.methods.get('init')
             if init is None:
-                if args: raise VMError(argument_count_message(0, len(args)))
+                if args: raise VMError(objects.no_constructor_message(callee, len(args)))
                 return instance
             return self.call_method(instance, init, args)
         return callee.__call__(list(args))  # NativeFunction or string BoundMethod
@@ -330,7 +330,7 @@ class VM:
                             init = callee.methods.get('init')
                             if init is None:
                                 if argc:
-                                    raise VMError(argument_count_message(0, argc))
+                                    raise VMError(objects.no_constructor_message(callee, argc))
                                 continue
                             callee = init
                         else:

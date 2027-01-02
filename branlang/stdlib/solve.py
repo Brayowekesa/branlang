@@ -489,12 +489,13 @@ def build(ctx):
         def items(y):
             return y if system else [y]
 
-        def runge_kutta(t, y, h):
-            """(y at t + h, whether h looks too large for this f)."""
+        def runge_kutta(t, y, h, end):
+            """(y at t + h, whether h looks too large for this f). `end` is t + h, never rounded to a time after t1:
+            f may be a table that stops at t1."""
             k1 = rate(t, y)
             k2 = rate(t + h / 2, add(y, k1, h / 2))
             k3 = rate(t + h / 2, add(y, k2, h / 2))
-            k4 = rate(t + h, add(y, k3, h))
+            k4 = rate(end, add(y, k3, h))
             if system:
                 after = [yi + h / 6 * (a + 2 * b + 2 * c + d) for yi, a, b, c, d in zip(y, k1, k2, k3, k4)]
             else:
@@ -510,11 +511,12 @@ def build(ctx):
                     too_large = True
             return after, too_large
 
-        def in_parts(t, y, h, parts):
+        def in_parts(t, y, h, end, parts):
             """y at t + h in this many smaller steps, or None when the numbers get too large."""
             try:
                 for i in range(parts):
-                    y, _ = runge_kutta(t + h * i / parts, y, h / parts)
+                    start, part = t + h * i / parts, h / parts
+                    y, _ = runge_kutta(start, y, part, end if i == parts - 1 else start + part)
             except LimitError:
                 raise
             except Exception as e:
@@ -526,19 +528,26 @@ def build(ctx):
         def blew_up(e):
             return isinstance(e, OverflowError) or getattr(e, "blew_up", False)
 
-        def careful_step(t, y, h, after, problem):
+        def careful_step(t, y, h, end, after, problem):
             """A step that looks too large (a fast f: y would swing ever wider, to 1e246): split it into 2, 4,
             8, ... parts until that no longer changes y. `after` is y after the whole step, or None when
             the numbers got too large (problem)."""
-            nonlocal parts_used, parts_before
-            parts = max(1, parts_before // 4)
+            nonlocal parts_used, parts_before, random
+            if after is not None and all(math.isfinite(v) for v in items(after)):
+                # With random numbers in f (noise) every try gives another y, so smaller parts can't settle on one.
+                random = random or runge_kutta(t, y, h, end)[0] != after
+                if random:
+                    return after
+            many = parts_used >= 100_000  # enough for one call: from now on, only compare with 2 parts
+            parts = 1 if many else max(1, parts_before // 4)
             if parts > 1:
-                after = in_parts(t, y, h, parts)
-            change = rough = math.inf
-            while parts < 8192 and parts_used < 100_000:
+                after = in_parts(t, y, h, end, parts)
+            change = rough = gap = math.inf
+            halved = 0  # how many times in a row
+            while parts < (2 if many else 8192):
                 parts *= 2
                 parts_used += parts
-                before, after = after, in_parts(t, y, h, parts)
+                before, after = after, in_parts(t, y, h, end, parts)
                 if before is None or after is None:
                     continue
                 last, change = change, max(abs(p - q) / (max(abs(s), abs(q), 1e-3 * top) or 1)
@@ -548,12 +557,17 @@ def build(ctx):
                 # Near a jump in f (a heater that switches on and off) smaller parts help only slowly (for a
                 # smooth f the change falls 16 times when they are halved), so a rough answer is enough.
                 jumps = parts >= 8 and change > last / 4 and rough <= 0.01
+                # When f jumps right at the end of the step (a switch turned on at t = 1), only the last part sees
+                # it, and its effect halves every time. If y was 0 until then, it never gets small compared to y.
+                last_gap, gap = gap, max(abs(p - q) for p, q in zip(items(before), items(after)))
+                halved = halved + 1 if 0.49 * last_gap < gap < 0.51 * last_gap else 0
+                jumps = jumps or parts >= 64 and halved >= 3
                 if change <= 1e-5 or jumps:
                     parts_before = 1 if jumps else parts
                     return before if parts == 2 else after
             if problem is not None and not isinstance(problem, OverflowError):
                 raise problem
-            if rough <= 0.1:
+            if rough <= (0.01 if many else 0.1):
                 return after
             if after is None:
                 raise E(f"{name}(): the numbers got too large after t = {fmt(t)}: the solution blew up there, or it "
@@ -564,20 +578,21 @@ def build(ctx):
         h = (t1 - t0) / steps
         ts, ys = [t0], [y0]
         y = y0
-        parts_used, parts_before = 0, 1
+        parts_used, parts_before, random = 0, 1, False
         largest = [abs(v) for v in items(y)]  # of each value so far
         for i in range(steps):
             t = t0 + (t1 - t0) * i / steps
+            end = float(t1) if i == steps - 1 else t + h
             after, problem = None, None
             try:
-                after, too_large = runge_kutta(t, y, h)
+                after, too_large = runge_kutta(t, y, h, end)
             except LimitError:
                 raise
             except Exception as e:
                 if not blew_up(e):
                     raise
                 problem, too_large = e, True
-            y = careful_step(t, y, h, after, problem) if too_large else after
+            y = careful_step(t, y, h, end, after, problem) if too_large else after
             largest = [max(top, abs(v)) for top, v in zip(largest, items(y))]
             ts.append(t0 + (t1 - t0) * (i + 1) / steps)
             ys.append(y)

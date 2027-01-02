@@ -86,7 +86,7 @@ def call_value(interpreter, callee, arguments):
     instance = ObjInstance(callee)
     init = callee.methods.get('init')
     if init is not None: return init.__call__(interpreter, arguments, instance)
-    if arguments: raise InterpreterError(argument_count_message(0, len(arguments)))
+    if arguments: raise InterpreterError(objects.no_constructor_message(callee, len(arguments)))
     return instance
 
 class _ThreadState(threading.local):

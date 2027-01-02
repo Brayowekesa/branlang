@@ -50,6 +50,7 @@ class Module(dict):
         if self.name == "math" and key == "ln": return message + " The natural logarithm is math.log(x)."
         if self.name == "math" and key in ("abs", "round", "max", "min"):
             return message + f" It needs no module: write {key}(...) without 'math.'."
+        if f"random_{key}" in self: return message + f" Did you mean 'random_{key}'?"
         close = difflib.get_close_matches(str(key), list(self.keys()), n=1)
         return message + (f" Did you mean '{close[0]}'?" if close else "")
 

@@ -176,9 +176,13 @@ def build(ctx):
         n = len(m)
         if all(isinstance(v, int) for row in m for v in row):
             return bareiss_det(m)
+        exact = None
         if n <= 12 and all(check.is_real(v) and math.isfinite(v) for row in m for v in row):
             # Exact too, with the numbers as they are written (0.1 is 1/10), so a singular matrix gives 0, not 6.7e-16.
-            return exact_det([[as_written(v) for v in row] for row in m])
+            exact = exact_det([[as_written(v) for v in row] for row in m])
+            if all(isinstance(v, int) or float(f"{v:.14g}") == v for row in m for v in row):
+                return exact
+            # Calculated numbers (1 / 3) are rounded: when a row is twice another one, rounding them as well gives 0.
         sign, result = 1, 1
         for col in range(n):
             pivot = max(range(col, n), key=lambda r: abs(m[r][col]))
@@ -191,7 +195,7 @@ def build(ctx):
             for r in range(col + 1, n):
                 factor = m[r][col] / m[col][col]
                 m[r] = [a - factor * p for a, p in zip(m[r], m[col])]
-        return clean(sign * result)
+        return clean(sign * result) if exact is None else exact
 
     def exact_det(m):
         """The determinant of a matrix of fractions, as a float."""

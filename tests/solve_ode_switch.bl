@@ -1,0 +1,56 @@
+// solve.ode with an f that switches on later, uses random numbers, or stops at the end time.
+import "solve"
+import "math"
+
+// Nothing happens until t = 1, which is exactly at the end of a step.
+fn switched_on(t, y):
+    when t >= 1:
+        return 1 - y
+    return 0 - y
+mem answer = solve.ode(switched_on, 0, 0, 10, 100)
+show(round(answer.y[10], 2), round(answer.y[20], 3), round(answer.y[100], 3))
+
+// The same with a mass on a spring, at rest until the force starts.
+fn pushed(t, y):
+    mem force = 0
+    when t >= 1:
+        force = 1
+    return [y[1], force - y[0] - 0.5 * y[1]]
+answer = solve.ode(pushed, [0, 0], 0, 10, 50)
+show(round(answer.y[50][0], 2), round(answer.y[50][1], 2))
+
+// A short pulse.
+answer = solve.ode(fn(t, y) => 1000 * (t >= 1 && t < 1.01), 0, 0, 10, 1000)
+show(round(answer.y[1000], 1))
+
+// Random numbers in f: no search for an answer that is the same every time.
+mem calls = 0
+fn noisy(t, y):
+    calls += 1
+    return 0 - y + math.random_normal(0, 1)
+math.random_seed(1)
+answer = solve.ode(noisy, 1, 0, 10, 100)
+show(len(answer.y), calls < 1000)
+
+// A table that ends at t1: f is never asked for a later time, not even 1e-15 later.
+fn until(last):
+    return fn(t, y) => check_time(t, last) - 30 * y
+fn check_time(t, last):
+    when t > last:
+        throw "too late"
+    return 1
+mem late = 0
+for i from 1 to 60:
+    try:
+        solve.ode(until(i / 10), 1, 0, i / 10, 20)
+    catch e:
+        late += 1
+show(late)
+
+// A switch that flips back and forth in thousands of small steps.
+fn slide(t, y):
+    when y[0] + 0.5 * y[1] > 0:
+        return [y[1], -1]
+    return [y[1], 1]
+answer = solve.ode(slide, [1, 0], 0, 16, 8000)
+show(abs(answer.y[8000][0]) < 0.001)

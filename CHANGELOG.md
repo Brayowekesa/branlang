@@ -123,6 +123,7 @@ programs, attacks on the web playground, and 60 programs written as a first-year
 
 - **`solve.ode` gave wrong answers without a warning** when something changes fast within one step: `y' = -1000 y` ended at
   2e245 instead of 0. Such a step is now split inside, and when that is not enough there is an error.
+  `f` is never asked for a time after the end, so it may be a table that stops there.
 - **Very large, very small and nearly equal numbers** in `stats`, `matrix`, `solve`, `math` and `eng`: for example
   `stats.std` of numbers near 1e-200 was 0, and `solve.linear` called a matrix with 1 and 1.0000000000001 singular.
   `solve.root` no longer takes a jump for a root, and `solve.diff` is more exact for large x.
@@ -138,7 +139,9 @@ programs, attacks on the web playground, and 60 programs written as a first-year
 Error messages that students met on the way say more:
 
 - Habits from Python and MATLAB: `f"..."`, `{x:.2f}`, `fn f(x, g=9.81)`, `mem a = 1, b = 2`, `for i in 1:5`,
-  `for name, value in ...`, `[2 * x for x in a]`, `a[0:3]`, `sum(a)`, `math.ln(x)` and `raise`.
+  `for name, value in ...`, `[2 * x for x in a]`, `a[0:3]`, `sum(a)`, `math.ln(x)`, `raise`, `"a" if x > 2 else "b"`,
+  `x ? a : b`, `x in list`, `3 + 4j`, `z.real`, `__init__`, `self` in the brackets, `pass` and `assert`.
+- `round([1.25, 2], 1)`, `math.sin(list)` and the like show how to do it for every item with `map`.
 - `class B extends A:` and `class B < A:` say to write `class B(A):`.
 - "Undefined variable" says where the name should have been made.
 - An error in a built-in module names the function you typed: `solve.zero()`, not its other name `solve.root()`.

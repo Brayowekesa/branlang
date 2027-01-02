@@ -17,6 +17,11 @@ from ._complex import Complex, clean
 def build(ctx):
     E = ctx.Error
 
+    def not_an_array(full, x, what):
+        if isinstance(x, list):
+            raise E(f"{full}(): {what} must be a number, not an array. For every item of an array, use map, "
+                    f"like: map(items, {full})")
+
     def real_fn(name, py_fn, complex_fn=None, domain=None, result=None):
         """A one-argument function. domain(x) returns an error message for bad input, or None.
         complex_fn handles complex input (e.g. math.exp(j * theta))."""
@@ -30,6 +35,7 @@ def build(ctx):
                     return clean(Complex(complex_fn(x)))
                 except OverflowError:
                     raise E(f"{full}(): the result is too large to represent ({full}({x})).") from None
+            not_an_array(full, x, "the argument")
             check.real(E, full, x, "the argument")
             if domain is not None:
                 problem = domain(x)
@@ -91,6 +97,7 @@ def build(ctx):
         x = args[0]
         if len(args) == 1 and isinstance(x, complex):
             return clean(Complex(cmath.log(x)))
+        not_an_array("math.log", x, "x")
         check.real(E, "math.log", x, "x")
         problem = log_domain(x)
         if problem:
