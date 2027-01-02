@@ -283,8 +283,9 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
   These limits live in one process, so the server runs one gunicorn worker with threads.
   `app.ServerGuard` (WSGI middleware, inside `ProxyFix` so it sees the visitor's real address) keeps slow or
   silent visitors from taking the server's threads. It reads each POST body whole within 20 s
-  (`BRANLANG_UPLOAD_TIME_LIMIT`; at the deadline the read side of the socket is shut, so a visitor sending a byte
-  now and then is cut off too; 408 then, 411 without a `Content-Length`, 413 over 1 MB). It puts a timeout on the
+  (`BRANLANG_UPLOAD_TIME_LIMIT`; at the deadline the wait for the next byte ends, so a visitor sending a byte
+  now and then is cut off too; 408 then (bytes that still arrive are thrown away for up to 1 s, because closing at once
+  could reset the connection and lose the 408), 411 without a `Content-Length`, 413 over 1 MB). It puts a timeout on the
   visitor's socket (gunicorn and the Flask server pass it in the WSGI environ) and sends the reply in 64 KB
   pieces, so each piece must be taken within 15 s (`BRANLANG_SEND_TIMEOUT`; Python counts a socket timeout over
   one whole write); the whole reply must be sent within the time limit + 2 s + 60 s (`BRANLANG_SEND_TIME_LIMIT`),

@@ -223,8 +223,9 @@ server, port = start_server(BRANLANG_SAFE_MODE="1", BRANLANG_UPLOAD_TIME_LIMIT="
                             BRANLANG_SEND_TIME_LIMIT="1", BRANLANG_PLOT_LIMIT="20000000",
                             BRANLANG_OPEN_PER_VISITOR="40", BRANLANG_MAX_OPEN="40")
 try:
-    def slow_upload(every, late=0.0):
-        """Send a byte `every` seconds (the first one `late` seconds later). Returns (what came back, seconds)."""
+    def slow_upload(every, late=0.0, keep_sending=False):
+        """Send a byte `every` seconds (the first one `late` seconds later). Returns (what came back, seconds):
+        the seconds until the answer, or with keep_sending until the server no longer takes the bytes."""
         s = socket.create_connection(("127.0.0.1", port), timeout=10)
         s.sendall(b"POST /run HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\n"
                   b"Content-Length: 100000\r\n\r\n")
@@ -242,6 +243,12 @@ try:
                 answer = "no answer"
         except OSError as e:
             answer = type(e).__name__
+        try:
+            while keep_sending and time.monotonic() - started < 10:
+                s.sendall(b" ")
+                time.sleep(0.02)
+        except OSError:
+            pass
         s.close()
         return answer, round(time.monotonic() - started, 1)
     # A byte every 0.25 s comes at the 2 s limit too: from 5 ms before it to 18 ms after it. And some visitors
@@ -249,7 +256,8 @@ try:
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(30) as pool:
         uploads = list(pool.map(lambda job: slow_upload(*job),
-                                [(0.25, 0.245 + n / 1000) for n in range(24)] + [(0.004, 0)] * 6))
+                                [(0.25, 0.245 + n / 1000) for n in range(24)] + [(0.004, 0)] * 4
+                                + [(0.25, 0.25, True), (0.01, 0, True)]))  # these do not stop after the answer
     wrong = [(n, *upload) for n, upload in enumerate(uploads) if upload[0] != "HTTP/1.1 408" or upload[1] >= 5]
     check("slow upload: 408 within the upload time limit", not wrong, (len(wrong), wrong))
 
