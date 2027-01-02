@@ -525,8 +525,9 @@ show(stats.fit_line([1, 2, 3, 4], [2.1, 3.9, 6.2, 7.8]))         # {"slope": 1.9
 ```
 
 For points on a curve, `stats.fit_polynomial(x, y, 2)` finds the best parabola (3 for a cubic, and so on), and
-`stats.fit_formula` the best constants for a formula of your own, here Newton's law of cooling. The start values only need to
-be roughly right. Both also give the `uncertainty` of each constant (its standard error) and `r2`, which is 1 for a perfect fit.
+`stats.fit_formula` the best constants for a formula of your own, here Newton's law of cooling. Both also give the
+`uncertainty` of each constant (its standard error) and `r2`, which is 1 for a perfect fit. The start values need to be roughly
+right: from values far off, the search can end at constants that fit badly. Then `r2` is far below 1; try other start values.
 
 ```branlang
 import "stats"
