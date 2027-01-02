@@ -1,0 +1,51 @@
+Room             Power (W)  T (C)
+---------------  ---------  -----
+Kitchen                320   21.5
+Hall                    90     18
+Office upstairs       1210  20.25
+
+Room             Power (W)  T (C)
+---------------  ---------  -----
+Kitchen                320   21.5
+Hall                    90     18
+Office upstairs       1210   20.2
+
+       x     1/x
+--------  ------
+       1  1.0000
+       3  0.3333
+       7  0.1429
+-2000000  0.0000
+
+empty cells, words among numbers, other values:
+  a  b     c      d
+---  ----  -----  --------
+  1  none  true   [1, 2.5]
+     2.50         3+2j
+300  0.00  false  inf
+
+no rows:
+a  long name
+-  ---------
+    1  2
+-----  ---------
+1e+20  0
+    2  two lines
+ends with spaces
+------------------
+x
+null
+["Hall", 90, 18]
+--- errors ---
+show_table() takes the names of the columns, the rows, and an optional number of decimals: show_table(["x", "y"], [[1, 2], [3, 4]]).
+show_table(): the names of the columns must be an array, not a string, like: show_table(["x", "y"], [[1, 2], [3, 4]])
+show_table(): the names of the columns must be an array, not an empty one, like: show_table(["x", "y"], [[1, 2], [3, 4]])
+show_table(): the rows must be an array of arrays, not an int, like: show_table(["x", "y"], [[1, 2], [3, 4]])
+show_table(): every row must be an array, but row 0 is an int, like: show_table(["x", "y"], [[1, 2], [3, 4]])
+show_table(): every row needs 2 values, one for each column, but row 1 has 1.
+show_table(): the number of decimals must be a whole number from 0 to 15.
+show_table(): the number of decimals must be a whole number from 0 to 15.
+--- a program may use the name itself ---
+2
+--- rounding to zero ---
+0.0 0.0 0 -0.1 0.0

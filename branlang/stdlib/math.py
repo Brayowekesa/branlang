@@ -184,6 +184,25 @@ def build(ctx):
             raise E(f"math.random_normal(): spread can't be negative, but it is {check.fmt(spread)}.")
         return float(stdlib.random_numbers().gauss(mean, spread))
 
+    def pick_from(name, args):
+        check.count(E, name, args, 1, "one array")
+        if not isinstance(args[0], list):
+            raise E(f"{name}(): the argument must be an array, not {check.show_value(args[0])}.")
+        return args[0]
+
+    def _random_pick(args):
+        items = pick_from("math.random_pick", args)
+        if not items:
+            raise E("math.random_pick(): the array is empty, so there is nothing to pick.")
+        return items[stdlib.random_numbers().randint(0, len(items) - 1)]
+
+    def _random_shuffle(args):
+        mixed = pick_from("math.random_shuffle", args)[:]
+        for i in range(len(mixed) - 1, 0, -1):
+            k = stdlib.random_numbers().randint(0, i)
+            mixed[i], mixed[k] = mixed[k], mixed[i]
+        return mixed
+
     def _random_seed(args):
         check.count(E, "math.random_seed", args, 1, "one whole number: math.random_seed(1)")
         stdlib.random_numbers().seed(check.integer(E, "math.random_seed", args[0], "the seed"))
@@ -251,7 +270,7 @@ def build(ctx):
             used = (c,) if along == 0 else (c + 1,) if along == 1 else (c, c + 1)
             for j in used:
                 if not check.is_real(row[j]):
-                    raise E(f"{name}(): the table has no number at row {k}, column {j}, but {check.show_value(row[j])}.")
+                    raise E(f"{name}(): the table needs a number at row {k}, column {j}, but it has {check.show_value(row[j])}.")
             ends.append(between(row[used[0]], row[used[-1]], along))
         return clean(between(ends[0], ends[-1], down))
 
@@ -354,6 +373,7 @@ def build(ctx):
         "lcm": int_reducer("lcm", _lcm),
         "linspace": _linspace,
         "random": _random, "random_int": _random_int, "random_normal": _random_normal, "random_seed": _random_seed,
+        "random_pick": _random_pick, "random_shuffle": _random_shuffle,
         "interpolate": _interpolate, "interpolate_grid": _interpolate_grid,
         "clamp": _clamp,
         "complex": _complex,

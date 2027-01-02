@@ -61,3 +61,26 @@ fails(fn() => math.random_seed())
 fails(fn() => math.random_seed("a"))
 fails(fn() => random())
 fails(fn() => math.randint(1, 6))
+
+show("--- picking and shuffling ---")
+math.random_seed(5)
+mem names = ["Ann", "Bo", "Cy"]
+mem seen = {}
+for i from 1 to 100:
+    seen[math.random_pick(names)] = true
+show(seen.Ann, seen.Bo, seen.Cy)
+mem order = math.random_shuffle(range(20))
+show(sort(order) == range(20), order == range(20))
+// Every order of three names comes up about equally often
+mem counts = {}
+for i from 1 to 6000:
+    mem key = join(math.random_shuffle(names), " ")
+    counts[key] = (counts[key] ?? 0) + 1
+mem fair = true
+for key in counts:
+    when counts[key] < 850 || counts[key] > 1150:
+        fair = false
+show(names, fair, math.random_shuffle([]))
+fails(fn() => math.random_pick([]))
+fails(fn() => math.random_pick("abc"))
+fails(fn() => math.random_shuffle(5))

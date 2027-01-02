@@ -1341,6 +1341,7 @@ Always available; no import needed.
 | Use | What it does | Other names |
 | --- | --- | --- |
 | `show(a, b, ...)` | Print values. | `vibe(...)` |
+| `show_table(["x", "y"], rows)` | Print rows in straight columns under their names; show_table(names, rows, 2) gives decimals 2 places. |  |
 | `ask("Your name? ")` | Ask the user to type some text. |  |
 | `askInt("How many? ")` | Ask the user for a whole number. |  |
 | `askFloat("Length? ")` | Ask the user for a decimal number. |  |
@@ -1409,6 +1410,8 @@ Load with `import "math"`.
 | `math.random()` | A random number from 0 to 1; math.random(low, high) for one between low and high. |  |
 | `math.random_int(low, high)` | A random whole number, both ends included: math.random_int(1, 6) rolls a die. |  |
 | `math.random_normal(mean, spread)` | A random number from a normal (bell curve) distribution, such as a measurement with noise. |  |
+| `math.random_pick(list)` | A random item of an array. |  |
+| `math.random_shuffle(list)` | A new array with the same items in a random order. |  |
 | `math.random_seed(n)` | Make random numbers repeatable: after math.random_seed(1), the program gets the same numbers every time. |  |
 | `math.clamp(x, low, high)` | Keep x between low and high. |  |
 | `math.asin(x)` | Inverse sine, in radians. |  |

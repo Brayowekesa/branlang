@@ -87,12 +87,15 @@ or polynomial at any x.
 
 **Eigenvalues and eigenvectors**: `matrix.eigenvalues(A)` and `matrix.eigenvectors(A)`, also complex ones.
 
+**Tables of results:** `show_table(["x", "y"], rows)` prints straight columns, and `show_table(names, rows, 2)` gives
+decimals 2 places. `round(-0.0004, 2)` is `0.0` now, not `-0.0`.
+
 **Interpolation** in a table of values: `math.interpolate(xs, ys, x)`, and `math.interpolate_grid(...)` for a table with two
 inputs.
 
 **Random numbers**, in the `math` module: `math.random()` (from 0 to 1) and `math.random(low, high)`,
 `math.random_int(1, 6)` (whole numbers, both ends included), `math.random_normal(mean, spread)` for noise and tolerances,
-and `math.random_seed(n)` to get the same numbers every time, on every computer. `import "random"` says where they are.
+`math.random_pick(list)`, `math.random_shuffle(list)`, and `math.random_seed(n)` to get the same numbers every time, on every computer. `import "random"` says where they are.
 
 **More units** for `eng.convert`: area, volume, density, flow, force, torque, rotation (`rpm`), frequency, voltage,
 current and resistance, and more pressure, energy and power units (`MPa`, `GPa`, `MJ`, `MW`, `BTU`, ...). `"m²"`, `"kΩ"`,

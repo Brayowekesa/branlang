@@ -392,10 +392,25 @@ Like named functions, it captures the variables around it. Use a named `fn name(
 | Types | `str(x)`, `int(x)`, `float(x)`, `type(x)` (`"int"`, `"float"`, `"complex"`, `"string"`, `"bool"`, `"null"`, `"array"`, `"object"`, `"function"`, `"class"`, or the class name for an instance) |
 | Arrays | `len(x)`, `push(arr, item)`, `pop(arr)`, `range(end)` / `range(start, end, step)` (end not included), `sort(arr)`, `reverse(arr or string)`, `join(arr, sep)` |
 | Higher-order (array and function in either order) | `map(arr, f)`, `filter(arr, f)` (items where `f(item)` is truthy), `reduce(arr, f, initial)` (`f(acc, item)`, left to right) |
+| Output | `show_table(names, rows)` or `show_table(names, rows, decimals)`: rows in straight columns |
 | Files | `read_file(path)`, `write_file(path, content)` |
 
 `sort` and `reverse` return a new array and leave the original unchanged. `int("3.7")` gives `3`;
 converting text that isn't a number raises an error you can `catch`.
+
+`show_table` prints results in straight columns, here with 2 decimals:
+
+```branlang
+mem rows = []
+for v from 10 to 30 step 10:
+    push(rows, [v, v / 3.6, v ** 2 / 250])
+show_table(["km/h", "m/s", "braking (m)"], rows, 2)
+# km/h   m/s  braking (m)
+# ----  ----  -----------
+#   10  2.78         0.40
+#   20  5.56         1.60
+#   30  8.33         3.60
+```
 
 ## Plotting
 
@@ -539,7 +554,7 @@ show("I =", round(math.mag(I), 3), "A at", round(math.phase_deg(I), 2), "deg")  
 
 | Module | Functions |
 | --- | --- |
-| `math` | `pi`, `e`, `tau`, `inf`, `sqrt`, `cbrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `exp`, `log(x)` (natural) / `log(x, base)`, `log10`, `log2`, `floor`, `ceil`, `deg(rad)`, `rad(deg)`, `hypot(a, b, ...)`, `factorial(n)`, `gcd(a, b, ...)`, `lcm(a, b, ...)`, `linspace(start, stop, n)` (includes both ends), `clamp(x, low, high)`, `interpolate(xs, ys, x)`, `interpolate_grid(rows, columns, table, row, column)`, `random()` (0 to 1) / `random(low, high)`, `random_int(low, high)` (both ends included), `random_normal(mean, spread)`, `random_seed(n)` |
+| `math` | `pi`, `e`, `tau`, `inf`, `sqrt`, `cbrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `exp`, `log(x)` (natural) / `log(x, base)`, `log10`, `log2`, `floor`, `ceil`, `deg(rad)`, `rad(deg)`, `hypot(a, b, ...)`, `factorial(n)`, `gcd(a, b, ...)`, `lcm(a, b, ...)`, `linspace(start, stop, n)` (includes both ends), `clamp(x, low, high)`, `interpolate(xs, ys, x)`, `interpolate_grid(rows, columns, table, row, column)`, `random()` (0 to 1) / `random(low, high)`, `random_int(low, high)` (both ends included), `random_normal(mean, spread)`, `random_pick(list)`, `random_shuffle(list)`, `random_seed(n)` |
 | complex (in `math`) | `j`, `complex(re, im)`, `re(z)`, `im(z)`, `mag(z)`, `phase(z)` (radians), `phase_deg(z)`, `polar(mag, angle_deg)`, `conj(z)`, `csqrt(x)` (square root that allows negatives); `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh` also accept complex numbers |
 | `solve` | `quadratic(a, b, c)` (array of real or complex roots), `root(f, a, b)` (root between a and b, where f changes sign) / `root(f, guess)`, `linear(A, b)` (solves A x = b), `diff(f, x)` (derivative), `integrate(f, a, b)`, `ode(f, y0, t0, t1, steps)` or `ode(f, y0, [t0, t1], steps)` (steps optional, default 100; dy/dt = f(t, y); returns `{"t": [...], "y": [...]}`; y0 may be an array for a system of equations) |
 | `stats` | `sum`, `mean`, `median`, `mode` (smallest value on a tie), `variance(data)` / `variance(data, true)`, `std(data)` / `std(data, true)`, `min`, `max`, `range`, `percentile(data, p)` (p from 0 to 100), `correlation(x, y)`, `fit_line(x, y)` (least squares: `{"slope", "intercept", "r2"}`), `fit_polynomial(x, y, degree)`, `fit_formula(f, x, y, start)`, `predict(fit, x)` |

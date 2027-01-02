@@ -30,3 +30,10 @@ math.random_seed() takes one whole number: math.random_seed(1), but got 0 argume
 math.random_seed(): the seed must be a whole number, not a string ("a").
 Undefined variable 'random'. It is in the math module: math.random
 Module 'math' has no member 'randint'. Did you mean 'random_int'?
+--- picking and shuffling ---
+true true true
+true false
+["Ann", "Bo", "Cy"] true []
+math.random_pick(): the array is empty, so there is nothing to pick.
+math.random_pick(): the argument must be an array, not a string ("abc").
+math.random_shuffle(): the argument must be an array, not an int.

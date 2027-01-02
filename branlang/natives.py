@@ -321,7 +321,8 @@ def make_builtins(Error, call, is_callable):
         if len(args) == 1:  # the nearest whole number; infinity, nan and complex numbers have none and stay as they are
             if isinstance(value, float) and not math.isfinite(value): return value
             if isinstance(value, complex): return round(value, 0)
-        return round(value, places)
+        result = round(value, places)
+        return result + 0.0 if isinstance(result, float) else result  # round(-0.0004, 2) is 0.0, not -0.0
 
     def extreme(name, pick, args):
         values = args[0] if len(args) == 1 and isinstance(args[0], list) else args
@@ -329,7 +330,47 @@ def make_builtins(Error, call, is_callable):
             raise Error(f"{name}() needs at least one value: {name}(a, b, ...) or {name}(array).")
         return pick(values)
 
+    # ---- tables ------------------------------------------------------------
+    def _show_table(args):
+        usage = 'show_table(["x", "y"], [[1, 2], [3, 4]])'
+        if not 2 <= len(args) <= 3:
+            raise Error(f"show_table() takes the names of the columns, the rows, and an optional number of decimals: {usage}.")
+        headers, rows, places = args[0], args[1], args[2] if len(args) == 3 else None
+        if not isinstance(headers, list) or not headers:
+            raise Error(f"show_table(): the names of the columns must be an array, not "
+                        f"{'an empty one' if headers == [] else a_type(headers)}, like: {usage}")
+        if not isinstance(rows, list):
+            raise Error(f"show_table(): the rows must be an array of arrays, not {a_type(rows)}, like: {usage}")
+        if places is not None and (not isinstance(places, int) or isinstance(places, bool) or not 0 <= places <= 15):
+            raise Error("show_table(): the number of decimals must be a whole number from 0 to 15.")
+        for i, row in enumerate(rows):
+            if not isinstance(row, list):
+                raise Error(f"show_table(): every row must be an array, but row {i} is {a_type(row)}, like: {usage}")
+            if len(row) != len(headers):
+                raise Error(f"show_table(): every row needs {len(headers)} value{'s' * (len(headers) != 1)}, one for each "
+                            f"column, but row {i} has {len(row)}.")
+
+        def cell(value):
+            if value is None: return ""
+            if places is not None and isinstance(value, float) and math.isfinite(value):
+                value = round(value, places) + 0.0
+                return f"{value:.{places}f}" if abs(value) < 1e15 else to_text(value)
+            return " ".join(to_text(value).split("\n"))
+
+        lines = [[cell(v) for v in row] for row in rows]
+        names = [cell(name) for name in headers]
+        columns = []
+        for k, name in enumerate(names):
+            values = [row[k] for row in rows if row[k] is not None]
+            right = bool(values) and all(is_number(v) or isinstance(v, complex) for v in values)
+            width = max([len(name), *(len(line[k]) for line in lines)])
+            columns.append([text.rjust(width) if right else text.ljust(width)
+                            for text in [name, "-" * width, *(line[k] for line in lines)]])
+        for line in zip(*columns):
+            print("  ".join(line).rstrip())
+
     return {
+        "show_table": _show_table,
         "vibe": _vibe, "vibecheck": _vibecheck,
         "sqrt": _sqrt,
         "pow": _pow,
