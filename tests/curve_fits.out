@@ -1,0 +1,35 @@
+--- polynomials ---
+[1.86071, 2.35929, 2.47857] [0.1829, 0.95271, 1.01284] 0.998509 1.117523
+20.00625 [2.47857, 212.14286]
+[2.0, 0.1]
+{"coefficients": [1.0, 0.0, 0.0], "uncertainty": null, "r2": 1.0, "typical_error": 0.0}
+1.0
+[1.83333, 9.33333]
+1.0 19383.0
+--- a formula of your own ---
+[24.07538, 90.3315, 0.28876] [0.889, 0.287, 0.008] 0.999839
+27.77
+[3.0, 2.0] 1.0
+from 0: [0.5, 0.69315]
+[2.6364]
+[null, null]
+null
+--- errors ---
+stats.fit_polynomial() takes two arrays of numbers and the degree: stats.fit_polynomial(x, y, 2), but got 2 arguments.
+stats.fit_polynomial(): x and y must have the same length, but x has 6 values and y has 2.
+stats.fit_polynomial(): degree 6 needs at least 7 different x values, but there are only 6.
+stats.fit_polynomial(): degree 1 needs at least 2 different x values, but there is only 1.
+stats.fit_polynomial(): the degree must be at least 1, but it is 0.
+stats.fit_polynomial(): the degree must be a whole number, not 1.5.
+stats.fit_polynomial(): the degree can be at most 20, but it is 21.
+stats.fit_polynomial(): x must contain ordinary numbers, but item 2 is inf.
+stats.fit_polynomial(): the x values are too far from 0 for this degree, and rounding would spoil the answer. Subtract the first x from all of them, and fit that.
+stats.fit_formula(): the formula must take x and then one constant for each start value (2 here), like fn(x, a, b) => a * x + b with [1, 1].
+stats.fit_formula(): start is empty; it needs at least 1 number.
+stats.fit_formula(): 2 constants can't be found from 1 measurement; there must be at least as many measurements as constants.
+stats.fit_formula(): the formula must give a number, but for x = 1 it gave a string ("text").
+math.log(): the logarithm is only defined for positive numbers, but got -1.
+stats.fit_formula(): the formula must be a function (e.g. fn(x) => x * x), not an array.
+stats.predict(): the first argument must be what stats.fit_polynomial or stats.best_fit gave. For your own formula, call it with fit.constants.
+stats.predict(): x must be a number, not a string ("3").
+stats.predict(): the first argument must be what stats.fit_polynomial or stats.best_fit gave.

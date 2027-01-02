@@ -488,6 +488,24 @@ show(stats.mean(marks), stats.median(marks), stats.std(marks))   # 76.6 75 9.134
 show(stats.fit_line([1, 2, 3, 4], [2.1, 3.9, 6.2, 7.8]))         # {"slope": 1.94, "intercept": 0.15, "r2": 0.995661375661}
 ```
 
+For points on a curve, `stats.fit_polynomial(x, y, 2)` finds the best parabola (3 for a cubic, and so on), and
+`stats.fit_formula` the best constants for a formula of your own, here Newton's law of cooling. The start values only need to
+be roughly right. Both also give the `uncertainty` of each constant (its standard error) and `r2`, which is 1 for a perfect fit.
+
+```branlang
+import "stats"
+import "math"
+mem t = [0, 1, 2, 3, 4, 5, 6]
+mem T = [90.2, 74.1, 61.0, 51.8, 45.2, 39.5, 35.9]
+mem curve = stats.fit_polynomial(t, T, 2)
+show(map(curve.coefficients, fn(c) => round(c, 3)))        # [1.246, -16.332, 89.607]
+show(round(stats.predict(curve, 2.5), 2))                  # 56.57
+
+mem fit = stats.fit_formula(fn(t, room, start, k) => room + (start - room) * math.exp(-k * t), t, T, [20, 90, 0.1])
+show(map(fit.constants, fn(c) => round(c, 3)))             # [24.075, 90.332, 0.289]
+show(map(fit.uncertainty, fn(u) => round(u, 3)))           # [0.889, 0.287, 0.008]
+```
+
 **matrix** - a matrix is an array of rows, a vector is a plain array. Functions never change their inputs.
 
 ```branlang
@@ -513,7 +531,7 @@ show("I =", round(math.mag(I), 3), "A at", round(math.phase_deg(I), 2), "deg")  
 | `math` | `pi`, `e`, `tau`, `inf`, `sqrt`, `cbrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh`, `tanh`, `exp`, `log(x)` (natural) / `log(x, base)`, `log10`, `log2`, `floor`, `ceil`, `deg(rad)`, `rad(deg)`, `hypot(a, b, ...)`, `factorial(n)`, `gcd(a, b, ...)`, `lcm(a, b, ...)`, `linspace(start, stop, n)` (includes both ends), `clamp(x, low, high)`, `random()` (0 to 1) / `random(low, high)`, `random_int(low, high)` (both ends included), `random_normal(mean, spread)`, `random_seed(n)` |
 | complex (in `math`) | `j`, `complex(re, im)`, `re(z)`, `im(z)`, `mag(z)`, `phase(z)` (radians), `phase_deg(z)`, `polar(mag, angle_deg)`, `conj(z)`, `csqrt(x)` (square root that allows negatives); `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh` also accept complex numbers |
 | `solve` | `quadratic(a, b, c)` (array of real or complex roots), `root(f, a, b)` (root between a and b, where f changes sign) / `root(f, guess)`, `linear(A, b)` (solves A x = b), `diff(f, x)` (derivative), `integrate(f, a, b)`, `ode(f, y0, t0, t1, steps)` or `ode(f, y0, [t0, t1], steps)` (steps optional, default 100; dy/dt = f(t, y); returns `{"t": [...], "y": [...]}`; y0 may be an array for a system of equations) |
-| `stats` | `sum`, `mean`, `median`, `mode` (smallest value on a tie), `variance(data)` / `variance(data, true)`, `std(data)` / `std(data, true)`, `min`, `max`, `range`, `percentile(data, p)` (p from 0 to 100), `correlation(x, y)`, `fit_line(x, y)` (least squares: `{"slope", "intercept", "r2"}`) |
+| `stats` | `sum`, `mean`, `median`, `mode` (smallest value on a tie), `variance(data)` / `variance(data, true)`, `std(data)` / `std(data, true)`, `min`, `max`, `range`, `percentile(data, p)` (p from 0 to 100), `correlation(x, y)`, `fit_line(x, y)` (least squares: `{"slope", "intercept", "r2"}`), `fit_polynomial(x, y, degree)`, `fit_formula(f, x, y, start)`, `predict(fit, x)` |
 | `matrix` | `identity(n)`, `zeros(rows, cols)`, `add(a, b)`, `sub(a, b)`, `scale(m, k)`, `mul(a, b)` (matrix x matrix, matrix x vector, vector x matrix), `transpose(m)`, `det(m)`, `inverse(m)`, `dot(u, v)`, `cross(u, v)` (3-vectors), `norm(v)` (length), `shape(m)` |
 
 *   **Rounding:** results of approximate methods (`root`, `diff`, `integrate`, `ode`, `linear`, `inverse`, stats,

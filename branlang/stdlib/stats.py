@@ -9,8 +9,11 @@
 # second argument is true (sample statistics, divide by n - 1).
 # Float results are rounded to 12 significant digits to hide floating-point noise.
 import math
+import re
 
+from .. import stdlib
 from . import _check as check
+from . import _fit
 from ._complex import clean
 
 
@@ -159,7 +162,80 @@ def build(ctx):
         r2 = 1.0 if syy == 0 else (sxy / sxx) * (sxy / syy)
         return {"slope": clean(slope), "intercept": clean(intercept), "r2": clean(r2)}
 
+    def measurements(full, x, y, min_len=2):
+        xs, ys = check.real_list(E, full, x, "x", min_len), check.real_list(E, full, y, "y", min_len)
+        if len(xs) != len(ys):
+            raise E(f"{full}(): x and y must have the same length, but x has {len(xs)} values and y has {len(ys)}.")
+        for what, values in (("x", xs), ("y", ys)):
+            for i, v in enumerate(values):
+                if isinstance(v, float) and not math.isfinite(v):
+                    raise E(f"{full}(): {what} must contain ordinary numbers, but item {i} is {check.fmt(v)}.")
+        return xs, ys
+
+    def _fit_polynomial(args):
+        full = "stats.fit_polynomial"
+        check.count(E, full, args, 3, "two arrays of numbers and the degree: stats.fit_polynomial(x, y, 2)")
+        xs, ys = measurements(full, args[0], args[1])
+        degree = check.integer(E, full, args[2], "the degree", minimum=1)
+        if degree > _fit.MAX_DEGREE:
+            raise E(f"{full}(): the degree can be at most {_fit.MAX_DEGREE}, but it is {degree}.")
+        different = len(set(xs))
+        if different <= degree:
+            raise E(f"{full}(): degree {degree} needs at least {degree + 1} different x values, but there "
+                    f"{'is' if different == 1 else 'are'} only {different}.")
+        return _fit.polynomial(E, full, xs, ys, degree)
+
+    def _fit_formula(args):
+        full = "stats.fit_formula"
+        check.count(E, full, args, 4, "a formula, two arrays of numbers and start values for its constants: "
+                                      "stats.fit_formula(fn(x, a, b) => a * x ** b, x, y, [1, 1])")
+        given = check.function(E, ctx, full, args[0], "the formula")
+        xs, ys = measurements(full, args[1], args[2], 1)
+        start = check.real_list(E, full, args[3], "start")
+        if not all(math.isfinite(c) for c in start):
+            raise E(f"{full}(): the start values must be ordinary numbers.")
+        if len(xs) < len(start):
+            raise E(f"{full}(): {check.plural(len(start), 'constant')} can't be found from {check.plural(len(xs), 'measurement')}; "
+                    "there must be at least as many measurements as constants.")
+
+        def formula(x, constants, strict):
+            """The formula's value. Away from the start values it may fail (a log of a negative number): that is no answer,
+            and the search goes another way."""
+            try:
+                v = ctx.call(given, [x, *constants])
+            except stdlib.LimitError:
+                raise
+            except Exception as e:
+                if strict and re.fullmatch(rf"Expected \d+ arguments? but got {len(constants) + 1}\.", str(e)):
+                    raise E(f"{full}(): the formula must take x and then one constant for each start value "
+                            f"({len(constants)} here), like fn(x, a, b) => a * x + b with [1, 1].") from None
+                if strict:
+                    raise
+                return math.nan
+            if check.is_real(v):
+                return v
+            if strict:
+                raise E(f"{full}(): the formula must give a number, but for x = {check.fmt(x)} it gave {check.show_value(v)}.")
+            return math.nan
+        return _fit.formula(E, full, formula, xs, ys, start)
+
+    def _predict(args):
+        full = "stats.predict"
+        check.count(E, full, args, 2, "a fit and an x: stats.predict(fit, x)")
+        fit = args[0]
+        if isinstance(fit, dict) and isinstance(fit.get("coefficients"), list):
+            coefficients = check.real_list(E, full, fit["coefficients"], "the coefficients")
+        elif isinstance(fit, dict) and "slope" in fit and "intercept" in fit:
+            coefficients = [check.real(E, full, fit[key], f"the {key}") for key in ("slope", "intercept")]
+        else:
+            hint = (" For your own formula, call it with fit.constants." if isinstance(fit, dict) and "constants" in fit else "")
+            raise E(f"{full}(): the first argument must be what stats.fit_polynomial or stats.best_fit gave.{hint}")
+        if isinstance(args[1], list):
+            return [clean(_fit.value(coefficients, x)) for x in check.real_list(E, full, args[1], "x", 0)]
+        return clean(_fit.value(coefficients, check.real(E, full, args[1], "x")))
+
     return {
+        "fit_polynomial": _fit_polynomial, "fit_formula": _fit_formula, "predict": _predict,
         "sum": _sum, "mean": _mean, "median": _median, "mode": _mode,
         "variance": _variance, "std": _std,
         "min": _min, "max": _max, "range": _range,

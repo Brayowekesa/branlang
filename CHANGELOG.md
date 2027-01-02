@@ -81,6 +81,10 @@ scientific libraries, and the installed package was used like a new user would. 
 **Whole numbers from a division work as an array index**: `a[4 / 2]` is `a[2]`. It was an error, because `/` always gives a
 decimal. `a[1.5]` is still one, and says to use `round(...)`.
 
+**Curve fitting** in `stats`: `stats.fit_polynomial(x, y, degree)`, and `stats.fit_formula(f, x, y, start)` for the constants
+of a formula of your own. Both give the uncertainty of each constant and `r2`. `stats.predict(fit, x)` gives a fitted line
+or polynomial at any x.
+
 **Random numbers**, in the `math` module: `math.random()` (from 0 to 1) and `math.random(low, high)`,
 `math.random_int(1, 6)` (whole numbers, both ends included), `math.random_normal(mean, spread)` for noise and tolerances,
 and `math.random_seed(n)` to get the same numbers every time, on every computer. `import "random"` says where they are.

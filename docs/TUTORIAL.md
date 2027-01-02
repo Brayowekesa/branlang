@@ -1059,6 +1059,9 @@ stretch = 0.494 * force + 0.09
 At 25 N: 12.4 mm
 ```
 
+If your points lie on a curve, `stats.fit_polynomial(x, y, 2)` finds the best parabola, and `stats.fit_formula` fits a
+formula of your own. The [README](../README.md#math-and-engineering) has an example of both.
+
 **`solve`** solves equations. `solve.zero` finds where a function is 0. For example, a ball is thrown up at 15 m/s.
 Its height after t seconds is `15 * t - 4.905 * t ** 2`. When does it land?
 

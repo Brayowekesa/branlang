@@ -737,4 +737,5 @@ Plot saved to /home/you/branlang/plot1.svg
 ![The measurements and the parabola through them](images/cookbook-parabola.svg)
 
 **Why it works:** these are the normal equations of least squares. They find the numbers that make the sum of the squared
-errors as small as possible, for any formula that is a sum of known terms.
+errors as small as possible, for any formula that is a sum of known terms. `stats.fit_polynomial(x, y, 2)` does all of this
+in one line, and `stats.fit_formula` fits formulas that are not such a sum, like `a * math.exp(b * x)`.

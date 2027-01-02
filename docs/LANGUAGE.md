@@ -1468,6 +1468,9 @@ Load with `import "stats"`.
 | `stats.max(data)` | The largest number. |  |
 | `stats.range(data)` | Largest minus smallest. |  |
 | `stats.best_fit(x, y)` | Straight line through points: {slope, intercept, r2}. | `stats.fit_line` |
+| `stats.fit_polynomial(x, y, degree)` | The best parabola (degree 2), cubic (3), ...: {coefficients, uncertainty, r2, typical_error}, highest power first. |  |
+| `stats.fit_formula(f, x, y, start)` | The best constants for your own formula, such as fn(x, a, b) => a * x ** b, from start values like [1, 1]: {constants, uncertainty, r2, typical_error}. |  |
+| `stats.predict(fit, x)` | The y of a fitted line or polynomial at x (a number or an array). |  |
 | `stats.correlation(x, y)` | How closely x and y move together (-1 to 1). |  |
 | `stats.percentile(data, p)` | The value below which p% of the data lies. |  |
 | `stats.variance(data)` | Variance (divides by n). For a few measurements of something, use stats.variance(data, true), which divides by n - 1. |  |

@@ -1,0 +1,62 @@
+// stats.fit_polynomial, stats.fit_formula and stats.predict. The numbers are those of numpy.polyfit and scipy's curve_fit.
+import "stats"
+import "math"
+fn attempt(f):
+    try:
+        show("no error:", f())
+    catch e:
+        show(e)
+fn short(list):
+    return map(list, fn(v) => round(v, 5))
+
+show("--- polynomials ---")
+mem x = [0, 1, 2, 3, 4, 5]
+mem y = [2.1, 7.7, 13.6, 27.2, 40.9, 61.1]
+mem fit = stats.fit_polynomial(x, y, 2)
+show(short(fit.coefficients), short(fit.uncertainty), round(fit.r2, 6), round(fit.typical_error, 6))
+show(round(stats.predict(fit, 2.5), 6), short(stats.predict(fit, [0, 10])))
+show(stats.fit_polynomial([0.1, 0.2, 0.3], [0.3, 0.5, 0.7], 1).coefficients)
+show(stats.fit_polynomial([1, 2, 3], [1, 4, 9], 2))
+show(stats.fit_polynomial([1, 2, 3], [5, 5, 5], 1).r2)
+show(short(stats.predict(stats.best_fit([1, 2, 3], [2, 4, 7]), [1, 4])))
+// Degree 9 on far-apart values: the exact answer, where rounding usually spoils it
+mem far = map(range(12), fn(i) => i * 100)
+mem ninth = stats.fit_polynomial(far, map(far, fn(v) => (v / 100) ** 9 - v), 9)
+show(ninth.coefficients[0] * 1e18, round(stats.predict(ninth, 300), 3))
+
+show("--- a formula of your own ---")
+mem t = [0, 1, 2, 3, 4, 5, 6]
+mem warm = [90.2, 74.1, 61.0, 51.8, 45.2, 39.5, 35.9]
+fn cooling(t, room, start, k):
+    return room + (start - room) * math.exp(-k * t)
+mem best = stats.fit_formula(cooling, t, warm, [20, 90, 0.1])
+show(short(best.constants), map(best.uncertainty, fn(v) => round(v, 3)), round(best.r2, 6))
+show(round(cooling(10, best.constants[0], best.constants[1], best.constants[2]), 2))
+mem power = stats.fit_formula(fn(x, a, n) => a * x ** n, [1, 2, 3, 4], [3, 12, 27, 48], [1, 1])
+show(short(power.constants), round(power.r2, 9))
+show("from 0:", short(stats.fit_formula(fn(x, a, b) => a * math.exp(b * x), [1, 2, 3], [1, 2, 4], [0, 0]).constants))
+// The formula fails for a below 0; the search stays clear of that
+show(short(stats.fit_formula(fn(x, a) => math.log(a * x), [1, 2, 3], [1, 1.7, 2], [0.5]).constants))
+// Only a * b counts, so the data says nothing about a and b alone
+show(stats.fit_formula(fn(x, a, b) => a * b * x, [1, 2, 3], [2, 4, 6.1], [1, 1]).uncertainty)
+show(stats.fit_formula(fn(x, a, b) => a + b * x, [1, 2], [3, 5], [0, 0]).uncertainty)
+
+show("--- errors ---")
+attempt(fn() => stats.fit_polynomial(x, y))
+attempt(fn() => stats.fit_polynomial(x, [1, 2], 2))
+attempt(fn() => stats.fit_polynomial(x, y, 6))
+attempt(fn() => stats.fit_polynomial([1, 1, 1], [1, 2, 3], 1))
+attempt(fn() => stats.fit_polynomial(x, y, 0))
+attempt(fn() => stats.fit_polynomial(x, y, 1.5))
+attempt(fn() => stats.fit_polynomial(range(30), range(30), 21))
+attempt(fn() => stats.fit_polynomial([1, 2, math.inf], [1, 2, 3], 1))
+attempt(fn() => stats.fit_polynomial(range(2001, 2008), [1, 3, 2, 5, 4, 7, 6], 6))
+attempt(fn() => stats.fit_formula(fn(x, a) => a * x, [1, 2], [1, 2], [1, 2]))
+attempt(fn() => stats.fit_formula(fn(x, a) => a * x, [1], [1], []))
+attempt(fn() => stats.fit_formula(fn(x, a, b) => a * x + b, [1], [1], [1, 1]))
+attempt(fn() => stats.fit_formula(fn(x, a) => "text", [1, 2], [1, 2], [1]))
+attempt(fn() => stats.fit_formula(fn(x, a) => math.log(a), [1, 2], [1, 2], [-1]))
+attempt(fn() => stats.fit_formula([1, 2], [1, 2], [1, 2], [1]))
+attempt(fn() => stats.predict(best, 3))
+attempt(fn() => stats.predict(fit, "3"))
+attempt(fn() => stats.predict(5, 3))
