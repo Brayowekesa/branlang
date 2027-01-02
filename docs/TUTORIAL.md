@@ -359,6 +359,19 @@ show("Thanks, {name}. That is {length * 100} cm.")
 Thanks, Ada. That is 250.0 cm.
 ```
 
+`\t` inside a text is a tab. It lines up the columns of a small table, as long as the values are short:
+
+```branlang
+show("load\tforce")
+show("{5}\t{round(5 * 9.81, 1)}")
+show("{120}\t{round(120 * 9.81, 1)}")
+```
+```output
+load	force
+5	49.1
+120	1177.2
+```
+
 ### Common mistakes
 
 **Mixing up numbers and text.** `"5"` with quotes is text, not a number. Multiplying it repeats it:
@@ -752,6 +765,10 @@ show(rectangle(3, 2))
 null
 ```
 
+**Writing the names of the inputs in a call.** The inputs go by their order, not by their names. `height=5` inside a
+call stores 5 in a variable called `height`, or is an error if there is none. Write only the values, in the right order:
+`rectangle(3, 5)`.
+
 **Calling a function above the place where it is written.** Put your functions at the top of the program.
 
 ### Exercises
@@ -835,6 +852,19 @@ P1
 {"name": "P1", "power": 800, "running": true, "room": "cellar"}
 ```
 
+A `for` loop goes through the names in an object. `forces[name]`, with square brackets, gives the value that belongs to
+the name:
+
+```branlang
+mem forces = {"F1": 120, "F2": 80}
+for name in forces:
+    show("{name}: {forces[name]} N")
+```
+```output
+F1: 120 N
+F2: 80 N
+```
+
 You can put objects in an array. That gives you a small table:
 
 ```branlang
@@ -860,6 +890,22 @@ show(sizes[3])
 ```
 ```output
 BranLang Error (line 2): Array index out of bounds: 3. The array has 3 items: numbers 0 to 2.
+```
+
+**Calculating with a whole array.** `2 * a` repeats the array, and `a + b` puts one array behind the other. You get no
+error. To multiply every value, use `map`. To add two arrays value by value, use the `matrix` module:
+
+```branlang
+import "matrix"
+mem force = [3, 0, 4]
+show("Wrong: {2 * force}")
+show("Right: {map(force, fn(f) => 2 * f)}")
+show("Sum:   {matrix.add(force, [1, 1, 1])}")
+```
+```output
+Wrong: [3, 0, 4, 3, 0, 4]
+Right: [6, 0, 8]
+Sum:   [4, 1, 5]
 ```
 
 **Misspelling a name in an object.** This gives `null` instead of an error, so check the spelling when you see

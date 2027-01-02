@@ -359,6 +359,16 @@ If you type a word from another language, the error tells you the BranLang word 
 | `x > 3 and x < 5`, `3 < x < 5`, `x is 5` | use `&&`: `x > 3 && x < 5`; use `==` |
 | `x++`, `2x`, `x^2`, `3,5` | use `x += 1`, `2 * x`, `x ** 2`, `3.5` |
 | `'text'`, `a.push(4)`, `a.length` | use `"text"`, `push(a, 4)`, `len(a)` |
+| `f"{x:.2f}"`, `"%.2f" % (x, y)` | use `"{round(x, 2)}"`, without `f` and without format codes |
+| `fn f(x, g=9.81):`, `fn f(x) = 2 * x` | give every value in the call; use `mem f = fn(x) => 2 * x` |
+| `mem a = 1, b = 2`, `mem a, b = f()` | make one variable on each line |
+| `for i in 1:5:`, `for name, f in forces:` | use `for i from 1 to 5:`; use `for name in forces:` and `forces[name]` |
+| `[2 * x for x in a]`, `a[0:3]` | use `map(a, fn(x) => 2 * x)`, `map(range(0, 3), fn(i) => a[i])` |
+| `sum(a)`, `math.ln(x)`, `raise "no"` | use `stats.sum(a)`, `math.log(x)`, `throw "no"` |
+
+Some habits give no error, only another result: `mem n = 7 // 2` stores 7, because `//` starts a comment (use `math.floor(7 / 2)`);
+`2 * a` and `a + b` repeat and join arrays (use `map`, `matrix.scale` or `matrix.add`); and `f(x=3)` stores 3 in your own
+variable `x` and then passes it as the first value.
 
 ## Strings
 
