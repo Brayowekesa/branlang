@@ -50,6 +50,16 @@ SPECIAL_METHODS = {"__str__": (0, "text"), "__len__": (0, "number"), "__iter__":
 KINDS = ["number", "number", "number", "array", "array", "object", "text", "bool", "function", "instance", "instance"]
 
 
+# What every file to import starts with: ways to call a function of the program from the file.
+THROUGH = """fn through(f, x):
+    return map([x], f)
+class Through:
+    fn init(f):
+        self.f = f
+    fn __str__():
+        return "through " + self.f(0)
+"""
+
 # Differences that were found and need the room to recurse that this check gives (others are in parity_fuzz_finds.bl).
 FOUND_BEFORE = ["""
 mem n = 0
@@ -284,7 +294,7 @@ class Maker:
             lambda: f"join({self.value('array', depth)}, {self.simple_text()})", lambda: f"{text()}.upper()",
             lambda: f"{text()}.replace({self.simple_text()}, {text()})", lambda: f"{text()}.{self.pick('trim', 'lower')}()", lambda: f"reverse({text()})",
             lambda: f"{text()}.{self.pick('trim', 'lower', 'upper', 'contains', 'replace', 'length', 'split')}({self.value(None, 0) if self.chance(30) else ''})",
-            lambda: f"type({self.value(None, depth)})", lambda: self.pick('ask("? ")', f"ask({self.value(None, 0)})"), lambda: f"({text()} * {self.pick('2', '0')})"])()
+            lambda: f"type({self.value(None, depth)})", lambda: self.pick('ask("? ")', f"ask({self.an_instance() if self.classes and self.chance(70) else self.value(None, 0)})"), lambda: f"({text()} * {self.pick('2', '0')})"])()
 
     def make_bool(self, depth):
         roll = self.rng.random()
@@ -344,7 +354,7 @@ class Maker:
         kinds += ["import"] * 2
         if self.modules: kinds += ["module"] * 3
         if depth > 0 and self.budget > 0:
-            kinds += ["closures", "escape"]
+            kinds += ["closures", "escape"] + ["through"] * (not self.in_file)
             if not self.functions_open and not loop: kinds += ["endless"]
         if self.slip() and self.chance(20): kinds = ["return", "leave", "throw"]  # also where they aren't allowed
         return getattr(self, "do_" + self.rng.choice(kinds))(depth, loop)
@@ -407,6 +417,14 @@ class Maker:
         calls += [drawn() for _ in range(self.pick(1, 1, 2))]
         if self.chance(10): calls.append(self.pick("log_x()", "log_y()", "clear()"))
         return "\n".join(f"try:\n    plot.{call}\ncatch e:\n    show(\"caught\", e)" for call in calls + ["show()"])
+
+    def do_through(self, depth, loop):
+        """A function that imports a file, called by the program and by the map and the class of another file (see THROUGH)."""
+        name, caught = self.rng.choice(FUNCTIONS), self.rng.choice(VARIABLES)
+        files = self.rng.sample(FILES, 2) if self.chance(80) else [self.rng.choice(FILES)] * 2
+        calls = [f"show({name}(1))", f"show(through({name}, 2))", f"show(new Through({name}))", f"show(map([3], {name}))"]
+        body = [f'import "{files[0]}"', f"fn {name}(x):", f'    import "{files[1]}"', f"    return {self.value(None, 1)}", *self.rng.sample(calls, self.pick(2, 3, 4))]
+        return "try:\n" + "\n".join("    " + line for line in body) + f'\ncatch {caught}:\n    show("caught", {caught})'
 
     def do_closures(self, depth, loop):
         """Functions made in a loop and in its try and catch blocks, called after it."""
@@ -645,7 +663,7 @@ def make(seed, number):
     source = Maker(rng).program()
     files = {}
     for name in FILES:
-        if any(f'"{name}"' in text for text in [source, *files.values()]): files[name] = Maker(rng, in_file=name).program()
+        if any(f'"{name}"' in text for text in [source, *files.values()]): files[name] = THROUGH + Maker(rng, in_file=name).program()
     return source, files, rng.random() < 0.3
 
 
