@@ -196,6 +196,8 @@ def build(ctx):
         r2 = check.scalar(E, full, args[2], "r2")
         if r1 + r2 == 0:
             raise E(f"{full}(): r1 + r2 is 0, so no divider can be formed.")
+        if r2 == math.inf and check.is_real(r1) and math.isfinite(r1):
+            return clean(vin * 1.0)  # nothing connected at r2: no current flows, so r1 takes no voltage
         return clean(vin * r2 / (r1 + r2))
 
     def _current(args):
@@ -273,6 +275,8 @@ def build(ctx):
             celsius = (value - zero) * scale
             if celsius < _ABSOLUTE_ZERO_C - 1e-9:
                 raise E(f"{full}(): {check.fmt(value)} {source} is colder than absolute zero.")
+            if source == target:
+                return clean(float(value))  # 0.001 K, not 0.000999999999976
             zero, scale = _TEMPERATURE[target]
             result = celsius / scale + zero
             return 0.0 if abs(result) < 1e-9 else clean(result)  # -459.67 F is 0 K, not -5.7e-14

@@ -1,0 +1,56 @@
+// Math modules with very large, very small and nearly equal numbers. Every line gave a wrong answer or a wrong error.
+import "math"
+import "matrix"
+import "solve"
+import "stats"
+
+fn attempt(f):
+    try:
+        show(f())
+    catch err:
+        show(err)
+
+// ---- stats: squares that are too small or too large for a number
+mem small = [1e-200, 2e-200, 3e-200]
+mem large = [1e200, 2e200, 3e200]
+show(stats.std(small), stats.std(large), stats.std(small, true))
+show(stats.correlation(small, [1, 2, 3.5]), stats.correlation(large, [1, 2, 3.5]))
+show(stats.fit_line(small, [1, 2, 3.5]))
+show(stats.fit_line([1, 2, 3], [1e-200, 2e-200, 3.5e-200]).r2)
+show(stats.median([1e308, 1.5e308]), stats.percentile([-1e308, 1e308], 50), stats.percentile([math.inf, math.inf], 25))
+
+// ---- math
+show(math.linspace(0, 1e308, 5))
+show(math.sqrt(10 ** 400))
+
+// ---- matrices that only look singular after rounding
+show(matrix.det([[1, 1e17, 1e17], [1, 1, 0], [1, 0, 1]]))   // exact: 1 - 2e17
+show(solve.linear([[1, 1], [1, 1.0000000000001]], [2, 2.0000000000001]))
+show(matrix.inverse([[1, 1], [1, 1.0000000000001]]))
+attempt(fn() => matrix.inverse([[0.1, 0.2], [0.2, 0.4]]))   // really singular
+attempt(fn() => matrix.inverse([[1 / 3, 2 / 3], [0.1, 0.2]]))
+
+// ---- equations with whole numbers too large for a decimal number's square
+show(solve.quadratic(1, 10 ** 200, 1))
+show(solve.quadratic(10 ** 160, -3 * 10 ** 160, 2 * 10 ** 160))
+
+// ---- solve.root: a jump next to a very large value, and a very small f
+fn jump(x):
+    when x < 2:
+        return -1
+    return x ** 20
+attempt(fn() => solve.root(jump, 0, 10))
+attempt(fn() => solve.root(fn(x) => 1e-200 * (x - 0.25), 0, 1))
+show(solve.root(fn(x) => math.exp(x) - 5, -50, 700), math.log(5))
+
+// ---- solve.diff: all ten digits, also when x is large. Exact: exp(50), 9e-8, cos(100), cos(1e9), cos(1)
+show(solve.diff(math.exp, 50), math.exp(50))
+show(solve.diff(fn(x) => x ** 9, 0.1))
+show(solve.diff(math.sin, 100), math.cos(100))
+show(solve.diff(math.sin, 1e9), math.cos(1e9))
+show(solve.diff(fn(t) => math.sin(t - 1700000000), 1700000001), math.cos(1))
+
+// ---- sums of products that nearly cancel, and a voltage divider with nothing connected at r2
+show(matrix.dot([1e16, 1.5, -1e16], [1, 1, 1]), matrix.mul([[1e16, 1.5, -1e16]], [1, 1, 1]))
+import "eng"
+show(eng.voltage_divider(5, 1000, math.inf), eng.convert(0.001, "K", "K"))

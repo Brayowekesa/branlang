@@ -53,10 +53,28 @@ def build(ctx):
         m = mean(shifted)
         return [x - m for x in shifted]
 
+    def scaled_deviations(xs):
+        """(deviations / 2^k, k). k is 0, except for very large or very small numbers: their squares
+        would be too large, or 0 (1e-200 squared)."""
+        k = 0
+        if all(math.isfinite(x) for x in xs if isinstance(x, float)):
+            if any(isinstance(x, float) and abs(x) > 1e150 for x in xs):
+                k = 1000
+                xs = [math.ldexp(x, -k) for x in xs]
+            ds = deviations(xs)
+            size = max(abs(d) for d in ds)
+            if size and not 1e-140 < size < 1e140:
+                more = math.frexp(size)[1]
+                return [math.ldexp(d, -more) for d in ds], k + more
+            return ds, k
+        return deviations(xs), k
+
     def variance(full, xs, sample):
+        """(v, k) for the variance v * 4^k."""
         if sample and len(xs) < 2:
             raise E(f"{full}(): the sample version needs at least 2 numbers, but data has {len(xs)}.")
-        return math.fsum(d ** 2 for d in deviations(xs)) / (len(xs) - 1 if sample else len(xs))
+        ds, k = scaled_deviations(xs)
+        return math.fsum(d ** 2 for d in ds) / (len(xs) - 1 if sample else len(xs)), k
 
     def ordered(name, args):
         """The data for a function that compares the values: nan has no place in an order."""
@@ -87,7 +105,10 @@ def build(ctx):
         mid = len(xs) // 2
         if len(xs) % 2:
             return xs[mid]
-        return clean((xs[mid - 1] + xs[mid]) / 2)
+        middle = (xs[mid - 1] + xs[mid]) / 2
+        if math.isinf(middle):  # the sum of two numbers like 1e308 is too large
+            middle = xs[mid - 1] / 2 + xs[mid] / 2
+        return clean(middle)
 
     def _mode(args):
         xs = ordered("mode", args)
@@ -99,11 +120,13 @@ def build(ctx):
 
     def _variance(args):
         full, xs = data_arg("variance", args, 1, "an array of numbers and an optional true for the sample variance")
-        return clean(variance(full, xs, sample_flag(full, args)))
+        v, k = variance(full, xs, sample_flag(full, args))
+        return clean(math.ldexp(v, 2 * k))
 
     def _std(args):
         full, xs = data_arg("std", args, 1, "an array of numbers and an optional true for the sample standard deviation")
-        return clean(math.sqrt(variance(full, xs, sample_flag(full, args))))
+        v, k = variance(full, xs, sample_flag(full, args))
+        return clean(math.ldexp(math.sqrt(v), k))
 
     def _min(args):
         xs = ordered("min", args)
@@ -132,6 +155,8 @@ def build(ctx):
         hi = min(lo + 1, len(xs) - 1)
         if pos == lo:
             return xs[lo]
+        if xs[hi] == xs[lo] or math.isinf(xs[hi] - xs[lo]):  # inf - inf has no value, and 1e308 - -1e308 is too large
+            return clean(xs[lo] * (lo + 1 - pos) + xs[hi] * (pos - lo))
         return clean(xs[lo] + (xs[hi] - xs[lo]) * (pos - lo))
 
     def pair(name, args, usage):
@@ -141,24 +166,24 @@ def build(ctx):
         ys = check.real_list(E, full, args[1], "y", 2)
         if len(xs) != len(ys):
             raise E(f"{full}(): x and y must have the same length, but x has {len(xs)} values and y has {len(ys)}.")
-        dx, dy = deviations(xs), deviations(ys)
+        (dx, kx), (dy, ky) = scaled_deviations(xs), scaled_deviations(ys)
         sxx = math.fsum(d ** 2 for d in dx)
         syy = math.fsum(d ** 2 for d in dy)
         sxy = math.fsum(a * b for a, b in zip(dx, dy))
-        return full, mean(xs), mean(ys), sxx, syy, sxy
+        return full, mean(xs), mean(ys), sxx, syy, sxy, ky - kx
 
     def _correlation(args):
-        full, _, _, sxx, syy, sxy = pair("correlation", args, "two arrays of numbers: stats.correlation(x, y)")
+        full, _, _, sxx, syy, sxy, _ = pair("correlation", args, "two arrays of numbers: stats.correlation(x, y)")
         if sxx == 0 or syy == 0:
             which = "x" if sxx == 0 else "y"
             raise E(f"{full}(): all the {which} values are the same, so the correlation is undefined.")
         return clean(sxy / (math.sqrt(sxx) * math.sqrt(syy)))
 
     def _fit_line(args):
-        full, mx, my, sxx, syy, sxy = pair("fit_line", args, "two arrays of numbers: stats.fit_line(x, y)")
+        full, mx, my, sxx, syy, sxy, k = pair("fit_line", args, "two arrays of numbers: stats.fit_line(x, y)")
         if sxx == 0:
             raise E(f"{full}(): all the x values are the same, so no line y = slope*x + intercept fits them.")
-        slope = sxy / sxx
+        slope = math.ldexp(sxy / sxx, k)
         intercept = my - slope * mx
         r2 = 1.0 if syy == 0 else (sxy / sxx) * (sxy / syy)
         return {"slope": clean(slope), "intercept": clean(intercept), "r2": clean(r2)}

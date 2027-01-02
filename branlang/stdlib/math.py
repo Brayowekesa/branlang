@@ -70,6 +70,13 @@ def build(ctx):
         if math.isnan(x):
             return "nan (not a number) cannot be rounded to a whole number."
 
+    def sqrt(x):
+        try:
+            return math.sqrt(x)
+        except OverflowError:  # a whole number over 1.8e308, such as 10 ** 400: its root 1e200 is not too large
+            k = x.bit_length() // 2 - 64
+            return math.ldexp(math.sqrt(x >> 2 * k), k)
+
     def cbrt(x):
         if x == 0:
             return 0.0
@@ -147,6 +154,8 @@ def build(ctx):
                     f"{', and not so far apart' if math.isfinite(start) and math.isfinite(stop) else ''}.")
         if n == 1:
             return [float(start)]
+        if abs(stop - start) * (n - 1) > 1e308:  # (stop - start) * i would be too large
+            return [start + (stop - start) * (i / (n - 1)) for i in range(n - 1)] + [float(stop)]
         return [start + (stop - start) * i / (n - 1) for i in range(n - 1)] + [float(stop)]
 
     # ---- random numbers: one series per program run (stdlib.random_numbers) ----
@@ -370,7 +379,7 @@ def build(ctx):
     return {
         "pi": math.pi, "e": math.e, "tau": math.tau, "inf": math.inf,
         "j": Complex(0, 1),
-        "sqrt": real_fn("sqrt", math.sqrt, domain=sqrt_domain),
+        "sqrt": real_fn("sqrt", sqrt, domain=sqrt_domain),
         "cbrt": real_fn("cbrt", cbrt),
         "sin": real_fn("sin", trig(math.sin), cmath.sin),
         "cos": real_fn("cos", trig(math.cos), cmath.cos),

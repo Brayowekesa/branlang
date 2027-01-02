@@ -1,0 +1,24 @@
+8.16496580928e-201 8.16496580928e+199 1e-200
+0.993399267799 0.993399267799
+{"slope": 1.25e+200, "intercept": -0.333333333333, "r2": 0.986842105263}
+0.986842105263
+1.25e+308 0.0 inf
+[0.0, 2.5e+307, 5e+307, 7.5e+307, 1e+308]
+1e+200
+-2e+17
+[1.0, 1.0]
+[[10000000000000.0, -10000000000000.0], [-10000000000000.0, 10000000000000.0]]
+matrix.inverse(): the matrix is singular (some rows depend on the others), so it has no inverse.
+matrix.inverse(): the matrix is singular (some rows depend on the others), so it has no inverse.
+[-1e+200, -1e-200]
+[1.0, 2.0]
+solve.root(): f changes sign near x = 2, but f(2) = -1 is not close to 0: the function jumps there (like tan(x) or 1/x) instead of crossing zero.
+0.25
+1.60943791243 1.6094379124341003
+5.184705529e+21 5.184705528587072e+21
+9e-08
+0.8623188722 0.862318872288
+0.8378871813 0.837887181364
+0.5403023059 0.540302305868
+1.5 [1.5]
+5.0 0.001
