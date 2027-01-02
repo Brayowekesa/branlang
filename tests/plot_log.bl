@@ -1,0 +1,97 @@
+// plot.log_x and plot.log_y. The labels on the axes are read back from the saved chart.
+import "plot"
+import "math"
+fn attempt(f):
+    try:
+        f()
+        show("no error")
+    catch e:
+        show(e)
+// The axis labels, and where they are: y labels first, then x labels
+fn labels():
+    plot.save("tests/_plot_test.svg")
+    mem found = []
+    for part in read_file("tests/_plot_test.svg").split("fill=\"#666666\">"):
+        when part.contains("</text>"):
+            push(found, part.split("</text>")[0])
+    plot.clear()
+    return found
+
+show("--- labels ---")
+plot.log_x()
+plot.graph(fn(f) => -10 * math.log10(1 + (f / 1000) ** 2), 10, 100000, "filter")
+show(labels())
+plot.line([1, 1000], [0.001, 1000000])
+plot.log_x()
+plot.log_y()
+show(labels())
+plot.line([20, 80], [3, 7])
+plot.log_x()
+plot.log_y()
+show(labels())
+plot.points([11, 12, 14], [100, 100, 100])
+plot.log_x()
+plot.log_y(true)
+show(labels())
+plot.log_x()
+plot.log_y()
+plot.graph(fn(x) => x, 1e-300, 1e300)
+show(labels())
+plot.line([1, 100], [1, 100])
+plot.log_x()
+plot.log_y()
+plot.log_x(false)
+plot.log_y(false)
+show(labels())
+
+show("--- a function gets the same number of points in every decade ---")
+mem small = 0
+mem asked = []
+fn count(x):
+    push(asked, x)
+    when x < 10:
+        small += 1
+    return x
+plot.log_x()
+plot.graph(count, 1, 10000)
+show(len(asked), small, asked[0], asked[len(asked) - 1])
+plot.clear()
+
+show("--- a function that goes to 0 and below gets a gap ---")
+plot.graph(fn(t) => math.cos(t), 0, 10)
+plot.log_y()
+attempt(fn() => plot.save("tests/_plot_test.svg"))
+
+show("--- errors ---")
+fn zero_x():
+    plot.points([0, 1, 10], [1, 2, 3])
+    plot.log_x()
+    plot.show()
+attempt(zero_x)
+fn negative_y():
+    plot.line([1, 2], [5, -3])
+    plot.log_y()
+    plot.show()
+attempt(negative_y)
+fn below():
+    plot.graph(fn(x) => -x, 1, 2)
+    plot.log_y()
+    plot.show()
+attempt(below)
+fn bars():
+    plot.bars(["a", "b"], [1, 1000])
+    plot.log_y()
+    plot.show()
+attempt(bars)
+fn from_zero():
+    plot.log_x()
+    plot.graph(fn(x) => x, 0, 10)
+attempt(from_zero)
+plot.clear()
+fn too_late():
+    plot.graph(fn(x) => x, 1, 10)
+    plot.log_x()
+attempt(too_late)
+plot.clear()
+attempt(fn() => plot.log_y("yes"))
+attempt(fn() => plot.log_x(true, false))

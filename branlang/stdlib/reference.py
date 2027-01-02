@@ -141,6 +141,8 @@ REFERENCE = [
         {"call": "plot.name(text)", "about": "Give the chart a title.", "aka": ["plot.title"]},
         {"call": "plot.xlabel(text)", "about": "Label the x axis."},
         {"call": "plot.ylabel(text)", "about": "Label the y axis."},
+        {"call": "plot.log_x()", "about": "Make the x axis logarithmic: 1, 10, 100, ... evenly spaced. Call it before plot.graph."},
+        {"call": "plot.log_y()", "about": "Make the y axis logarithmic. It shows only numbers above 0."},
         {"call": "plot.grid(false)", "about": "Hide (false) or show (true) the grid."},
         {"call": 'plot.save("chart.svg")', "about": "Save the chart to a file you name."},
         {"call": "plot.clear()", "about": "Throw away the current chart."},

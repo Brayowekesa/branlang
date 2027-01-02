@@ -128,10 +128,10 @@ show("Cut-off frequency: {round(1 / (2 * math.pi * R * C), 1)} Hz")
 for f in [100, 1000, 10000, 100000]:
     show("{f} Hz: {round(gain_db(f), 2)} dB, {round(math.phase_deg(gain(f)), 1)} degrees")
 
-// The horizontal axis is the power of 10: 3 means 1000 Hz
-plot.graph(fn(power) => gain_db(10 ** power), 1, 5)
+plot.log_x()   // every factor of 10 gets the same width
+plot.graph(gain_db, 10, 100000)
 plot.name("RC low-pass filter")
-plot.xlabel("frequency as a power of 10 (3 = 1000 Hz)")
+plot.xlabel("frequency (Hz)")
 plot.ylabel("gain (dB)")
 plot.show()
 ```
