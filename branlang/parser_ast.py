@@ -128,6 +128,11 @@ def token_text(token):
     return token_type_text(token.type)
 
 
+_ARITHMETIC = (TokenType.PLUS, TokenType.MINUS, TokenType.MUL, TokenType.DIV, TokenType.POW)
+_COUNT_MESSAGE = "A 'for ... in' loop goes over an array or an object. To count, use: for i from 1 to 10:"
+# For `mem a, b = f()`, as in Python.
+_PICK_HINT = "To take values out of an array, pick them by number, like:"
+_PART_HINT = "To take a part of an array, use map, like: map(range(0, 3), fn(i) => a[i])"
 _COMPARISONS = (TokenType.EQ, TokenType.NE, TokenType.LT, TokenType.GT, TokenType.LTE, TokenType.GTE)
 
 
@@ -167,6 +172,10 @@ class Parser:
             return f"The text that starts on line {previous.line} only ends on this line: is its closing '\"' missing?"
         word = self.misspelled_keyword()
         if word: return f"Did you mean '{word}' at the start of the line?"
+        if token.type in (TokenType.STRING, TokenType.TEMPLATE) and before == TokenType.ID and previous.value in ("f", "F"):
+            return "A text needs no 'f' in front of it: \"x = {x}\" already fills in the value of x."
+        if before == TokenType.ID and previous.value == "lambda":
+            return "A function without a name starts with 'fn', like: fn(x) => x * 2"
         if before == TokenType.NUMBER and token.type == TokenType.ID:
             return "A number can't be followed by a name. To multiply, use '*', like: 2 * x"
         if token.type == TokenType.COMMA and what == token_type_text(TokenType.NEWLINE):
@@ -174,6 +183,11 @@ class Parser:
             while start > 0 and self.tokens[start - 1].type not in _LINE_STARTS: start -= 1
             if self.tokens[start].type == TokenType.RETURN:
                 return "To return several values, put them in an array, like: return [1, 2]"
+            another = kind(1) == TokenType.ID and kind(2) == TokenType.ASSIGN
+            if another and self.tokens[start].type in (TokenType.MEM, TokenType.CONST):  # mem a = 1, b = 2
+                return f"Make one variable on each line, like: {_KEYWORD_WORDS[self.tokens[start].type]} {self.tokens[self.pos + 1].value} = 1"
+            if another and start == self.pos - 1:  # a, b = f()
+                return f"Change one variable on each line, like: {previous.value} = 1. {_PICK_HINT} {previous.value} = result[0]"
         if before == TokenType.NUMBER and token.type == TokenType.COMMA and kind(1) == TokenType.NUMBER \
                 and what == token_type_text(TokenType.NEWLINE):
             return "Decimal numbers are written with a point, like 3.5, and big numbers without commas, like 1000 or 1_000."
@@ -190,16 +204,25 @@ class Parser:
                 sign = before.value
                 return f"There is no '{sign}{sign}' in BranLang. To change a number by 1, use '{sign}=', like: x {sign}= 1"
             if before == TokenType.RETURN: return "Like: return x (or return null to leave the function without a value)"
+            if token.type == TokenType.NEWLINE and kind(1) == TokenType.INDENT and before in _ARITHMETIC:
+                return "A calculation can't go on to the next line. Make it shorter by storing a part of it in a variable first."
             if token.type == TokenType.FROM: return 'To use a module, write its name after import, like: import "math"'
         if what == token_type_text(TokenType.ASSIGN) and kind(-2) in (TokenType.MEM, TokenType.CONST):
             name = previous.value
             if token.type in (TokenType.LBRACKET, TokenType.DOT):
                 return f"To change an item or a property, leave out '{_KEYWORD_WORDS[kind(-2)]}', like: " \
                        + (f"{name}[0] = 5" if token.type == TokenType.LBRACKET else f"{name}.size = 5")
-            if token.type == TokenType.COMMA: return f"Make one variable on each line, like: mem {name} = 1"
+            if token.type == TokenType.COMMA:
+                at = 1
+                while kind(at) in (TokenType.ID, TokenType.COMMA): at += 1
+                from_array = kind(at) == TokenType.ASSIGN and kind(at + 1) in (TokenType.ID, TokenType.LBRACKET)
+                return f"Make one variable on each line, like: mem {name} = 1" \
+                       + (f". {_PICK_HINT} mem {name} = result[0]" if from_array else "")
             if token.type == TokenType.ID: return f"A name can't have spaces in it; use '_', like: {name}_{token.value}"
             if token.type == TokenType.EQ: return f"To store a value, use a single '=', like: mem {name} = 5"
             return f"Give it a value, like: mem {name} = {token.value if token.type == TokenType.NUMBER else 0}"
+        if what == token_type_text(TokenType.ID) and token.type == TokenType.LBRACKET and before in (TokenType.MEM, TokenType.CONST):
+            return f"Make one variable on each line. {_PICK_HINT} mem a = result[0]"
         if what == token_type_text(TokenType.ID) and token.type == TokenType.NUMBER:
             return "A name starts with a letter, like: x2"
         return ""
@@ -423,11 +446,23 @@ class Parser:
     def for_statement(self):
         self.eat(TokenType.FOR); var_name_node = VarAccess(self.current_token); self.eat(TokenType.ID)
         if self.current_token.type == TokenType.IN:
-            self.eat(TokenType.IN); iterable = self.expression(); body = self.loop_body(); return ForEach(var_name_node, iterable, body)
+            self.eat(TokenType.IN)
+            # `for i in 0..5:`, where the lexer reads 0. and .5, and `for i in 1:5:`
+            if self.current_token.type == TokenType.NUMBER and (
+                    self.peek_type() in (TokenType.DOT, TokenType.NUMBER) or self.peek_type() == TokenType.COLON
+                    and self.tokens[self.pos + 2].type not in (TokenType.NEWLINE, TokenType.EOF)):
+                self.error(_COUNT_MESSAGE)
+            iterable = self.expression()
+            if self.current_token.type == TokenType.TO: self.error(_COUNT_MESSAGE)
+            body = self.loop_body(); return ForEach(var_name_node, iterable, body)
         elif self.current_token.type == TokenType.FROM:
             self.eat(TokenType.FROM); start = self.expression(); self.eat(TokenType.TO); end = self.expression(); step = Number(Token(TokenType.NUMBER, 1))
             if self.current_token.type == TokenType.STEP: self.eat(TokenType.STEP); step = self.expression()
             body = self.loop_body(); return For(var_name_node, start, end, step, body)
+        elif self.current_token.type == TokenType.COMMA:  # for name, value in things:
+            self.expected("'in' or 'from' after the loop variable",
+                          "A loop has one variable. For the names in an object: for name in things: and then things[name]. "
+                          "For the positions in an array: for i in range(len(items)): and then items[i].")
         else: self.expected("'in' or 'from' after the loop variable", "Like: for i from 1 to 10: or for item in items:")
     def return_statement(self):
         if self.in_init:
@@ -473,6 +508,8 @@ class Parser:
         if self.current_token.type == TokenType.ARROW:
             self.error("Expected ':', but found '=>'. A function with a name has a block: end this line with ':' "
                        "and write the next line indented, like: return x * 2")
+        if self.current_token.type == TokenType.ASSIGN:
+            self.expected("':'", f"A function that fits on one line is written like: mem {name_node.name} = fn(x) => x * 2")
         outer, self.in_class_body = self.in_class_body, False  # 'static' isn't allowed inside a method body
         outer_loops, self.loop_depth = self.loop_depth, 0  # a loop around the definition doesn't count
         outer_function, self.in_function = self.in_function, True
@@ -490,6 +527,8 @@ class Parser:
         if self.current_token.type == TokenType.ID:
             params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)
             while self.current_token.type == TokenType.COMMA: self.eat(TokenType.COMMA); params.append(VarAccess(self.current_token)); self.eat(TokenType.ID)
+        if self.current_token.type == TokenType.ASSIGN:
+            self.expected("')'", "An input can't have a value of its own here: leave out the '=' and give the value in every call.")
         self.eat(TokenType.RPAREN); return params
     def lambda_expression(self):
         token = self.current_token; self.eat(TokenType.FN)
@@ -570,7 +609,10 @@ class Parser:
             if self.current_token.type == TokenType.LPAREN:
                 node = FnCall(callee=node, args=self.call_arguments())
             elif self.current_token.type == TokenType.LBRACKET:
-                self.eat(TokenType.LBRACKET); index_expr = self.expression()
+                self.eat(TokenType.LBRACKET)
+                if self.current_token.type == TokenType.COLON: self.expected("a value", _PART_HINT)  # a[:3]
+                index_expr = self.expression()
+                if self.current_token.type == TokenType.COLON: self.expected("']'", _PART_HINT)
                 if self.current_token.type == TokenType.COMMA:
                     self.expected("']'", "Put a comma between two arrays, like: [[1, 2], [3, 4]]" if isinstance(node, (ArrayLiteral, Number))
                                   else "To pick an item from a row, use two pairs of brackets, like: a[0][1]")
@@ -659,7 +701,8 @@ class Parser:
                     if self.current_token.type not in (TokenType.COMMA, TokenType.RBRACKET):
                         self.expected(f"',' or ']' in the array that starts on line {token.line}")
                 elif self.current_token.type not in (TokenType.COMMA, TokenType.RBRACKET, TokenType.EOF):
-                    self.expected("',' or ']'" + where)
+                    self.expected("',' or ']'" + where, "To make an array from another one, use map, like: map(a, fn(x) => x * 2)"
+                                  if self.current_token.type == TokenType.FOR else "")
             self.eat(TokenType.RBRACKET); return ArrayLiteral(elements)
         if token.type == TokenType.NUMBER: self.advance(); return Number(token)
         if token.type in (TokenType.TRUE, TokenType.FALSE): self.advance(); return Boolean(token)
@@ -670,8 +713,12 @@ class Parser:
             self.advance()
             return VarAccess(token) # Use the original token, not the new self.current_token
         if token.type == TokenType.LPAREN:
+            start = self.pos
             self.eat(TokenType.LPAREN); node = self.expression()
             if self.current_token.type == TokenType.COMMA:
+                if start > 1 and self.tokens[start - 1].type == TokenType.MOD \
+                        and self.tokens[start - 2].type in (TokenType.STRING, TokenType.TEMPLATE):  # "%.2f m" % (a, b)
+                    self.expected("')'", 'To put values into a text, write them in { }, like: "x = {round(x, 2)} m"')
                 self.expected("')'", "An array is written with square brackets, like: [1, 2, 3]")
             self.eat(TokenType.RPAREN); return node
         if token.type in (TokenType.ASK, TokenType.ASKINT, TokenType.ASKFLOAT):
@@ -715,7 +762,9 @@ class Parser:
                 sub.end_text = "the closing '}'"
                 sub.classes, sub.method = self.classes, self.method
                 expr = sub.expression(); sub.skip_newlines()
-                if sub.current_token.type != TokenType.EOF: sub.expected("the closing '}'")
+                if sub.current_token.type != TokenType.EOF:
+                    sub.expected("the closing '}'", "BranLang has no format codes like ':.2f'. To round a number, use round, "
+                                 "like: {round(x, 2)}" if sub.current_token.type == TokenType.COLON else "")
             except ClassRuleError: raise
             except BranError as e:
                 raise ParserError(f"In {{{source}}} at line {line}:{col}: {e}")

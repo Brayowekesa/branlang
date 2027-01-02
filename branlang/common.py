@@ -81,7 +81,10 @@ FOREIGN_KEYWORD_HINTS = {
     "def": "Functions start with 'fn', like: fn area(r):",
     "function": "Functions start with 'fn', like: fn area(r):",
     "func": "Functions start with 'fn', like: fn area(r):",
+    "raise": "To stop with an error, use 'throw', like: throw \"The load is too big\"",
 }
+# Functions that are easy to expect without a module: they are in stats.
+_STATS_WORDS = {"sum", "mean", "average", "median", "std", "variance", "percentile"}
 _LOGIC_HINT = "To check two conditions, use '&&' (and) or '||' (or), like: when x > 0 && x < 5:"
 LOGIC_WORD_HINTS = {"and": _LOGIC_HINT, "or": _LOGIC_HINT,
                     "is": "To compare two values, use '==', like: when x == 5:",
@@ -118,15 +121,16 @@ def undefined_variable_message(name, known=()):
     words = sorted({word for word in known if not word.startswith("_")} | {"show", "ask", "true", "false", "null"})
     for word in words:
         if word.lower() == name.lower(): return message + f" Did you mean '{word}'? Capital letters matter."
-    if name in stdlib.math_names() and (len(name) > 1 or name == "e"):
-        module = known["math"] if "math" in known else None
+    home = "math" if name in stdlib.math_names() and (len(name) > 1 or name == "e") else "stats" if name in _STATS_WORDS else None
+    if home:
+        module = known[home] if home in known else None
         if isinstance(module[0] if isinstance(module, tuple) else module, stdlib.Module):  # the AST engine keeps (value, is constant)
-            return message + f" It is in the math module: math.{name}"
-        return message + f" It is in the math module: write import \"math\" first, then math.{name}"
+            return message + f" It is in the {home} module: {home}.{name}"
+        return message + f" It is in the {home} module: write import \"{home}\" first, then {home}.{name}"
     if len(name) > 2:
         close = difflib.get_close_matches(name, words, n=1, cutoff=0.75)
         if close: return message + f" Did you mean '{close[0]}'?"
-    if name[0].isupper():
+    if name[0].isupper() and len(name) > 2 and name.isalpha():  # Re, R1 and T_hot are variables, not text
         return message + f" If it is text, put it in double quotes: \"{name}\". A class or function must be defined first."
     return message + " Create it with mem (or fn) before this line. A name made inside a block ends with that block."
 
@@ -223,6 +227,8 @@ def _operand_message(text):
         return message + " For matrices and vectors, use the matrix module: matrix.sub(a, b)."
     others = [kind for kind in kinds if kind not in ("int", "float", "bool", "complex")]
     if others == ["string"]: message += " To turn text into a number, use int(...) or float(...)."
+    elif others == ["function", "function"] and match.re is not _COMPARE_ERROR:
+        message += f" Make a new function that calls both, like: fn(x) => f(x) {op} g(x)"
     elif "null" in others: message += " null means there is no value."
     elif others == ["array"] and match.re is not _COMPARE_ERROR:
         message += " To change every item of an array, use map, like: map(a, fn(x) => x + 1)"

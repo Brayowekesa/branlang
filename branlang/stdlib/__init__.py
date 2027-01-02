@@ -47,6 +47,9 @@ class Module(dict):
     def missing_member_message(self, key):
         import difflib
         message = f"Module '{self.name}' has no member '{key}'."
+        if self.name == "math" and key == "ln": return message + " The natural logarithm is math.log(x)."
+        if self.name == "math" and key in ("abs", "round", "max", "min"):
+            return message + f" It needs no module: write {key}(...) without 'math.'."
         close = difflib.get_close_matches(str(key), list(self.keys()), n=1)
         return message + (f" Did you mean '{close[0]}'?" if close else "")
 
