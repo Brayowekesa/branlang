@@ -12,10 +12,12 @@ import math
 from fractions import Fraction
 
 from . import _check as check
+from . import _eigen
 from ._complex import clean
 from .solve import as_written, gauss_solve
 
 
+MAX_EIGEN = 100            # rows of a matrix for its eigenvalues
 MAX_ENTRIES = 100_000_000  # of matrix.identity and matrix.zeros
 
 
@@ -224,6 +226,30 @@ def build(ctx):
         identity = [[float(r == c) for c in range(n)] for r in range(n)]
         return tidy(gauss_solve(E, full, m, identity))
 
+    def eigen(name, args):
+        full = f"matrix.{name}"
+        check.count(E, full, args, 1, "one square matrix")
+        m = as_square(full, args[0])
+        if len(m) > MAX_EIGEN:
+            raise E(f"{full}(): the matrix is too large; it can have at most {MAX_EIGEN} rows, but it has {len(m)}.")
+        try:
+            m = [[v if isinstance(v, complex) else float(v) for v in row] for row in m]
+            finite = all(math.isfinite(abs(v)) for row in m for v in row)
+        except OverflowError:
+            finite = False
+        if not finite:
+            raise E(f"{full}(): every entry must be an ordinary number, not infinity, nan or one larger than 1.8e308.")
+        pairs = _eigen.eigen(m)
+        if pairs is None:
+            raise E(f"{full}(): could not find the eigenvalues of this matrix.")
+        return pairs
+
+    def _eigenvalues(args):
+        return [value for value, _ in eigen("eigenvalues", args)]
+
+    def _eigenvectors(args):
+        return [vector for _, vector in eigen("eigenvectors", args)]
+
     def two_vectors(full, args, usage):
         check.count(E, full, args, 2, usage)
         a = as_vector(full, args[0], "the first vector")
@@ -266,5 +292,6 @@ def build(ctx):
         "sub": elementwise("sub", lambda x, y: x - y),
         "scale": _scale, "mul": _mul, "transpose": _transpose,
         "det": _det, "inverse": _inverse,
+        "eigenvalues": _eigenvalues, "eigenvectors": _eigenvectors,
         "dot": _dot, "cross": _cross, "norm": _norm, "shape": _shape,
     }

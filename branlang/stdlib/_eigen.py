@@ -1,0 +1,212 @@
+# stdlib/_eigen.py - eigenvalues and eigenvectors, for the matrix module. Not a module users import.
+import cmath
+import math
+
+from ._complex import clean
+from .solve import as_written
+
+EPS = 2.0 ** -52
+
+
+def eigen(m):
+    """[(value, vector), ...], sorted by value; None when the search does not settle (not seen with ordinary numbers)."""
+    n = len(m)
+    size = max(abs(v) for row in m for v in row)
+    if size == 0:
+        return [(0.0, [float(i == k) for i in range(n)]) for k in range(n)]
+    shift = math.frexp(size)[1]  # numbers near 1, so that no square is too large or too small
+    a = [[v * 2.0 ** -shift if abs(shift) < 1000 else v / size for v in row] for row in m]
+    back = 2.0 ** shift if abs(shift) < 1000 else size
+    if all(a[i][j] == a[j][i].conjugate() for i in range(n) for j in range(i + 1)):
+        pairs = symmetric(a)
+    elif n == 2 and not any(isinstance(v, complex) for row in m for v in row):
+        pairs = two_by_two(m, 1 / back)
+    else:
+        pairs = general(a)
+    if pairs is None:
+        return None
+    real = not any(isinstance(v, complex) for row in m for v in row)
+    top = max(abs(value) for value, _ in pairs)
+    has_zero = is_singular(m) if real and n <= 12 else True
+    result = []
+    for value, vector in pairs:
+        value = complex(value)
+        # Next to the largest eigenvalue, a tiny one of a singular matrix is rounding noise: it is exactly 0.
+        value = complex(0.0 if abs(value.real) < 4 * n * EPS * top and has_zero else value.real,
+                        0.0 if abs(value.imag) < 4 * n * EPS * top else value.imag)
+        if value.imag == 0:
+            value = value.real
+        result.append((clean(value * back), tidy(vector)))
+    return sorted(result, key=lambda pair: (complex(pair[0]).real, complex(pair[0]).imag))
+
+
+def is_singular(m):
+    """Exactly, with the numbers as they are written."""
+    rows = [[as_written(v) for v in row] for row in m]
+    while rows:
+        pivot = next((row for row in rows if row[0]), None)
+        if pivot is None:
+            return True
+        rows = [[v - row[0] / pivot[0] * p for v, p in zip(row[1:], pivot[1:])] for row in rows if row is not pivot]
+    return False
+
+
+def tidy(vector):
+    """The same direction with length 1 and its largest part positive (and real)."""
+    largest = max(vector, key=lambda v: round(abs(v), 9))
+    factor = abs(largest) / largest / math.hypot(*map(abs, vector))
+    vector = [v * factor for v in vector]
+    vector = [clean(v) if abs(v) > 1e-15 else 0.0 for v in vector]
+    if all(complex(v).imag == 0 for v in vector):
+        return [complex(v).real for v in vector]
+    return [clean(complex(v)) for v in vector]
+
+
+def symmetric(a):
+    """Jacobi's method: turn the matrix until only the diagonal is left. Accurate also for small eigenvalues."""
+    n = len(a)
+    a = [row[:] for row in a]
+    vectors = [[float(i == j) for j in range(n)] for i in range(n)]  # the columns become the eigenvectors
+    for _ in range(60):
+        rest = math.hypot(*(abs(a[i][j]) for i in range(n) for j in range(i)))
+        if rest < 1e-300 or rest <= 1e-17 * math.hypot(*(abs(a[i][i]) for i in range(n))):
+            break
+        for p in range(n - 1):
+            for q in range(p + 1, n):
+                off = a[p][q]
+                if abs(off) < 1e-300:
+                    continue
+                phase = off / abs(off)
+                theta = (a[q][q].real - a[p][p].real) / (2 * abs(off))
+                t = math.copysign(1, theta) / (abs(theta) + math.hypot(theta, 1))
+                c = 1 / math.hypot(t, 1)
+                s = t * c
+                away = phase.conjugate()
+                for k in range(n):
+                    kp, kq = a[k][p], a[k][q] * away
+                    a[k][p], a[k][q] = c * kp - s * kq, s * kp + c * kq
+                    kp, kq = vectors[k][p], vectors[k][q] * away
+                    vectors[k][p], vectors[k][q] = c * kp - s * kq, s * kp + c * kq
+                row_p, row_q = a[p], a[q]
+                for k in range(n):
+                    pk, qk = row_p[k], row_q[k] * phase
+                    row_p[k], row_q[k] = c * pk - s * qk, s * pk + c * qk
+    return [(a[k][k].real, [vectors[i][k] for i in range(n)]) for k in range(n)]
+
+
+def two_by_two(m, k):
+    """Exactly, so that a double eigenvalue (critical damping) stays one and doesn't become -1+1e-8j and -1-1e-8j."""
+    (a, b), (c, d) = ([as_written(v) for v in row] for row in m)
+    middle, inside = (a + d) / 2, ((a - d) / 2) ** 2 + b * c
+    scale = max(abs(v) for v in (a, b, c, d))
+    root = cmath.sqrt(float(inside / scale ** 2))
+    pairs = []
+    large = float(middle / scale) + (root if middle >= 0 else -root)  # of the matrix divided by its largest entry
+    if root.imag or not large:
+        small = large.conjugate()
+    else:  # not middle - root, which loses the digits of a small value
+        small = float((a * d - b * c) / scale ** 2) / large
+    for value in (small, large):
+        first = [float(b / scale), value - float(a / scale)]
+        second = [value - float(d / scale), float(c / scale)]
+        vector = max(first, second, key=lambda v: abs(v[0]) + abs(v[1]))
+        pairs.append((value * float(scale) * k, vector))
+    return pairs
+
+
+def general(a):
+    """The QR method on complex numbers: a = Q T Q*, with an upper triangle T."""
+    n = len(a)
+    t = [[complex(v) for v in row] for row in a]
+    q = [[complex(i == j) for j in range(n)] for i in range(n)]
+    hessenberg(t, q)
+    high, rounds = n - 1, 0
+    while high > 0:
+        low = high
+        while low > 0:
+            near = abs(t[low][low]) + abs(t[low - 1][low - 1]) or 1.0
+            if abs(t[low][low - 1]) <= EPS * near:
+                t[low][low - 1] = 0j
+                break
+            low -= 1
+        if low == high:
+            high, rounds = high - 1, 0
+            continue
+        rounds += 1
+        if rounds > 300:
+            return None
+        if rounds % 12 == 0:  # an unusual shift, to get out of a circle
+            shift = t[high][high] + abs(t[high][high - 1])
+        else:  # the eigenvalue of the last 2x2 part that is closest to its corner
+            p, r = t[high - 1][high - 1], t[high][high]
+            half = (p - r) / 2
+            root = cmath.sqrt(half * half + t[high - 1][high] * t[high][high - 1])
+            other = half + root if abs(half + root) >= abs(half - root) else half - root
+            shift = r - t[high - 1][high] * t[high][high - 1] / other if other else r
+        qr_step(t, q, low, high, shift)
+    return [(t[k][k], column(t, q, k)) for k in range(n)]
+
+
+def hessenberg(t, q):
+    """Make everything below the first line under the diagonal zero (Householder reflections)."""
+    n = len(t)
+    for k in range(n - 2):
+        mirror = [t[i][k] for i in range(k + 1, n)]
+        length = math.hypot(*map(abs, mirror))
+        if length == 0 or not any(mirror[1:]):
+            continue
+        mirror[0] += length * (mirror[0] / abs(mirror[0]) if mirror[0] else 1)
+        norm = math.hypot(*map(abs, mirror))
+        mirror = [v / norm for v in mirror]
+        for j in range(n):
+            shared = 2 * sum(v.conjugate() * t[k + 1 + i][j] for i, v in enumerate(mirror))
+            for i, v in enumerate(mirror):
+                t[k + 1 + i][j] -= shared * v
+        for m in (t, q):
+            for row in m:
+                shared = 2 * sum(row[k + 1 + i] * v for i, v in enumerate(mirror))
+                for i, v in enumerate(mirror):
+                    row[k + 1 + i] -= shared * v.conjugate()
+        for i in range(k + 2, n):
+            t[i][k] = 0j
+
+
+def qr_step(t, q, low, high, shift):
+    n = len(t)
+    for k in range(low, high + 1):
+        t[k][k] -= shift
+    turns = []
+    for k in range(low, high):
+        x, y = t[k][k], t[k + 1][k]
+        size = math.hypot(abs(x), abs(y))
+        c, s = (x / size, y / size) if size else (1 + 0j, 0j)
+        turns.append((c, s))
+        upper, lower = t[k], t[k + 1]
+        for j in range(k, n):
+            u, v = upper[j], lower[j]
+            upper[j], lower[j] = c.conjugate() * u + s.conjugate() * v, c * v - s * u
+    for k, (c, s) in zip(range(low, high), turns):
+        for i in range(min(k + 2, high + 1)):
+            u, v = t[i][k], t[i][k + 1]
+            t[i][k], t[i][k + 1] = u * c + v * s, v * c.conjugate() - u * s.conjugate()
+        for row in q:
+            u, v = row[k], row[k + 1]
+            row[k], row[k + 1] = u * c + v * s, v * c.conjugate() - u * s.conjugate()
+    for k in range(low, high + 1):
+        t[k][k] += shift
+
+
+def column(t, q, k):
+    """The eigenvector of the k-th value on the diagonal of the triangle, turned back to the given matrix."""
+    n = len(t)
+    small = EPS * max(abs(v) for row in t for v in row)
+    x = [0j] * n
+    x[k] = 1 + 0j
+    for i in reversed(range(k)):
+        gap = t[k][k] - t[i][i]
+        if abs(gap) < small:  # equal eigenvalues
+            gap = small
+        x[i] = sum(t[i][j] * x[j] for j in range(i + 1, k + 1)) / gap
+        if abs(x[i]) > 1e100:
+            x = [v / 1e100 for v in x]
+    return [sum(row[j] * x[j] for j in range(k + 1)) for row in q]
