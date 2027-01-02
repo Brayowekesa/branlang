@@ -2,6 +2,7 @@
 import cmath
 import math
 
+from . import check_time
 from ._complex import clean
 from .solve import as_written
 
@@ -94,6 +95,7 @@ def symmetric(a):
         if rest < 1e-300 or rest <= 1e-17 * math.hypot(*(abs(a[i][i]) for i in range(n))):
             break
         for p in range(n - 1):
+            check_time()
             for q in range(p + 1, n):
                 off = a[p][q]
                 length = abs(off)
@@ -179,6 +181,7 @@ def hessenberg(t, q):
     """Make everything below the first line under the diagonal zero (Householder reflections)."""
     n = len(t)
     for k in range(n - 2):
+        check_time()
         mirror = [t[i][k] for i in range(k + 1, n)]
         length = math.hypot(*map(abs, mirror))
         if length == 0 or not any(mirror[1:]):
@@ -201,6 +204,7 @@ def hessenberg(t, q):
 
 def qr_step(t, q, low, high, shift):
     n = len(t)
+    check_time()
     for k in range(low, high + 1):
         t[k][k] -= shift
     turns = []
@@ -227,6 +231,7 @@ def qr_step(t, q, low, high, shift):
 def column(t, q, k):
     """The eigenvector of the k-th value on the diagonal of the triangle, turned back to the given matrix."""
     n = len(t)
+    check_time()
     small = EPS * max(abs(v) for row in t for v in row)
     x = [0j] * n
     x[k] = 1 + 0j

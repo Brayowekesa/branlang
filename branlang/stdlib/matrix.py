@@ -13,6 +13,7 @@ from fractions import Fraction
 
 from . import _check as check
 from . import _eigen
+from . import check_time
 from ._complex import clean
 from .solve import as_written, gauss_solve, solve_as_written
 
@@ -151,8 +152,11 @@ def build(ctx):
             if len(a[0]) != len(b):
                 raise E(f"{full}(): cannot multiply a {shape_text(a)} matrix by a {shape_text(b)} matrix: "
                         f"the first one's columns ({len(a[0])}) must equal the second one's rows ({len(b)}).")
-            cols = list(zip(*b))
-            return tidy([[total(x * y for x, y in zip(row, col)) for col in cols] for row in a])
+            cols, product = list(zip(*b)), []
+            for row in a:
+                check_time()
+                product.append([clean(total(x * y for x, y in zip(row, col))) for col in cols])
+            return product
         if kind_a == "matrix":  # matrix times column vector
             if len(a[0]) != len(b):
                 raise E(f"{full}(): cannot multiply a {shape_text(a)} matrix by a vector of length {len(b)}: "
@@ -191,6 +195,7 @@ def build(ctx):
             if pivot != col:
                 m[col], m[pivot] = m[pivot], m[col]
                 sign = -sign
+            check_time()
             result *= m[col][col]
             for r in range(col + 1, n):
                 factor = m[r][col] / m[col][col]
@@ -221,6 +226,7 @@ def build(ctx):
                 m[k], m[swap] = m[swap], m[k]
                 sign = -sign
             for i in range(k + 1, n):
+                check_time()
                 for j in range(k + 1, n):
                     m[i][j] = (m[i][j] * m[k][k] - m[i][k] * m[k][j]) // prev
             prev = m[k][k]

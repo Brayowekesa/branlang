@@ -86,7 +86,9 @@ of a formula of your own. Both give the uncertainty of each constant and `r2`. `
 or polynomial at any x.
 
 **Stop and the time limit** also work while a value is written as text. `a = [a, a]`, 40 times, has a text of a million
-million characters, and the Stop button could not end a program that was showing it.
+million characters, and the Stop button could not end a program that was showing it. The same goes for one long
+calculation: `matrix.times`, `matrix.inverse`, `solve.system`, eigenvalues, Fourier transforms and polynomial fits. In the
+playground, what a program printed before it was stopped now stays on the page.
 
 **Web IDE:** a program that prints without end no longer makes the page slower until Stop does nothing. The page keeps
 the last 150,000 characters and says how many were printed. `/run` on your own computer keeps the output of two runs at

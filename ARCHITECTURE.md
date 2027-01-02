@@ -128,6 +128,8 @@ def build(ctx):
   `stdlib.capture_live(send, stop)` and ignored everywhere else (CLI, REPL, `/run`). `on_live_finish(flush)` sends a
   last batch when the run ends, and `stop_requested()` tells long-running members that the person pressed Stop
   (they raise `LimitError(STOPPED_MESSAGE)`, which `try`/`catch` cannot catch). The `monitor` extension uses this.
+- A member with a long calculation of its own (every row of a matrix, every reading) calls `stdlib.check_time()` now and
+  then: it ends the program when Stop was pressed or the safe-mode time limit has passed.
 - A module must work in both engines. It touches values only through `ctx`, never through engine internals.
 
 ## 6. Core and extensions
@@ -252,6 +254,7 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
     empty temporary folder, with only a few harmless environment variables (no `GOOGLE_API_KEY`), a memory limit
     (512 MB, `BRANLANG_MEMORY_LIMIT_MB`, via `RLIMIT_AS`) and a CPU limit (POSIX), and a hard kill after the time
     limit plus 2 s. This also stops single operations the tick checks cannot interrupt (e.g. `10 ** 10 ** 9`).
+    In a live run, what the program printed before it was killed stays in the result.
   - **Output limit** (100,000 characters, `BRANLANG_OUTPUT_LIMIT`): `stdlib.LimitedOutput` keeps the first part,
     drops the rest and adds a note. Source code longer than 100,000 characters is refused.
   - **Plot limit** (2,000,000 characters of SVG per run, `BRANLANG_PLOT_LIMIT`): `stdlib.capture_figures(limit)`

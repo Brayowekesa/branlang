@@ -2,6 +2,7 @@
 import cmath
 import math
 
+from . import check_time
 from ._complex import Complex, clean
 
 
@@ -26,6 +27,8 @@ def halves(values, turns):
     n = len(values)
     if n == 1:
         return values
+    if n >= 1024:
+        check_time()
     even, odd = halves(values[::2], turns[::2]), halves(values[1::2], turns[::2])
     odd = [w * v for w, v in zip(turns, odd)]
     return [a + b for a, b in zip(even, odd)] + [a - b for a, b in zip(even, odd)]

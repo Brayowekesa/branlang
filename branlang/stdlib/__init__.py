@@ -402,6 +402,16 @@ class StopCheck:
             raise LimitError(STOPPED_MESSAGE)
 
 
+def check_time():
+    """For members with long calculations of their own, now and then (once per row of a matrix, ...): ends the
+    program when Stop was pressed (STOPPED_MESSAGE) or, in safe mode, when its time is up."""
+    if stop_requested():
+        raise LimitError(STOPPED_MESSAGE)
+    run_limits = limits()
+    if run_limits is not None and time.monotonic() > run_limits.deadline:
+        raise LimitError(time_limit_message(run_limits.time_limit))
+
+
 def sleep_until(target):
     """Wait until time.monotonic() reaches target, for members that run in real time (monitor.watch,
     daq.record). Ends the program when Stop is pressed (STOPPED_MESSAGE) and, in safe mode, when the wait

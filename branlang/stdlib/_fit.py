@@ -3,6 +3,7 @@ import math
 from fractions import Fraction
 
 from . import _check as check
+from . import check_time
 from ._complex import clean
 from .solve import as_written
 
@@ -24,6 +25,7 @@ def polynomial(E, full, xs, ys, degree):
     Y, y_scale = whole_numbers(ys)
     sums, mixed = [0] * (2 * degree + 1), [0] * size  # of x^k, and of y * x^k
     for x, y in zip(X, Y):
+        check_time()
         power = 1
         for k in range(2 * degree + 1):
             sums[k] += power
@@ -68,6 +70,7 @@ def solve_exactly(A, B):
         rows[k], rows[pivot] = rows[pivot], rows[k]
         rows[k] = [v / rows[k][k] for v in rows[k]]
         for r in range(n):
+            check_time()
             if r != k and rows[r][k]:
                 rows[r] = [v - rows[r][k] * p for v, p in zip(rows[r], rows[k])]
     return [row[n:] for row in rows]
