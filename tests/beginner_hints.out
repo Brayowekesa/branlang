@@ -123,6 +123,7 @@ range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start
 range() takes 1 to 3 whole numbers: range(end), range(start, end) or range(start, end, step).
 Module not found: 'maths'. There is no built-in module or extension called 'maths'. Did you mean 'math'? Available: math, solve, stats, matrix, plot, genz, eng, control, daq, modbus, monitor, mqtt, plc, sensor, serial. To import a BranLang file, write its name with .bl, like: import "maths.bl"
 Module not found: 'numpy'. There is no built-in module or extension called 'numpy'. Available: math, solve, stats, matrix, plot, genz, eng, control, daq, modbus, monitor, mqtt, plc, sensor, serial. To import a BranLang file, write its name with .bl, like: import "numpy.bl"
+Module not found: 'random'. Random numbers are in the math module: write import "math", then use math.random()
 --- slips of the keyboard ---
 Expected the end of the line, but found the name 'x'. Did you mean 'when' at the start of the line?
 Expected ']', but found ','. Did you mean 'return' at the start of the line?

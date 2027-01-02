@@ -171,7 +171,7 @@ fails(fn() => range("3"))
 fn wrong_module(code):
     write_file("output.txt", code)
     import "output.txt"
-for code in ["import \"maths\"", "import \"numpy\""]:
+for code in ["import \"maths\"", "import \"numpy\"", "import \"random\""]:
     try:
         wrong_module(code)
     catch e:

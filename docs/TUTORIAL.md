@@ -1008,6 +1008,23 @@ show(math.log10(1000), math.round_up(2.1))
 3.0 3
 ```
 
+It also has **random numbers**: `math.random_int(1, 6)` rolls a die, `math.random()` gives a number from 0 to 1, and
+`math.random(18, 25)` one from 18 to 25:
+
+```branlang
+import "math"
+math.random_seed(1)
+show(math.random_int(1, 6), math.random_int(1, 6), math.random_int(1, 6))
+show(round(math.random(), 3), round(math.random(18, 25), 1))
+```
+```output
+2 5 1
+0.255 21.5
+```
+
+`math.random_seed(1)` makes the program get the same numbers every time, which helps when you look for a mistake or hand
+in a report. Leave that line out, and every run gives new numbers.
+
 **`stats`** describes data:
 
 ```branlang

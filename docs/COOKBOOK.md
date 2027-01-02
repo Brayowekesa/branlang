@@ -609,15 +609,11 @@ import "math"
 import "stats"
 import "plot"
 
-// Random-looking numbers from 0 to 1. Another seed gives another series.
-mem seed = 12345
-fn random():
-    seed = (1103515245 * seed + 12345) % 2147483648
-    return seed / 2147483648
+math.random_seed(1)   // the same random numbers every time; leave this line out to get new ones
 
 // A part that may be up to `percent` off, both ways
 fn part(value, percent):
-    return value * (1 + (2 * random() - 1) * percent / 100)
+    return value * (1 + math.random(-percent, percent) / 100)
 
 mem outputs = []
 for i from 1 to 2000:
@@ -644,7 +640,7 @@ plot.show()
 ```
 ```output
 Average: 6.0 V
-95 % are between 5.85 and 6.15 V
+95 % are between 5.84 and 6.15 V
 The worst possible: 5.8 to 6.2 V
 Plot saved to /home/you/branlang/plot1.svg
 ```
@@ -652,7 +648,8 @@ Plot saved to /home/you/branlang/plot1.svg
 ![Most outputs are close to 6 V, and few are near the limits](images/cookbook-tolerance.svg)
 
 **Why it works:** trying many random cases (the Monte Carlo method) shows what is likely, while the worst case shows
-only what is possible. `random` is a simple generator: good enough for this, but not for secrets.
+only what is possible. `math.random(-5, 5)` makes every error from -5 to 5 % equally likely; for errors that are mostly
+small, use `math.random_normal`.
 
 ## 14. Two equations that are not linear
 

@@ -14,6 +14,7 @@
 #     ctx.call(fn, args)    call a BranLang function value (lambda, fn, built-in) and get its result
 #     ctx.is_callable(v)    whether ctx.call can run v
 import importlib
+import random
 import re
 import os
 import threading
@@ -105,6 +106,8 @@ def module_not_found_message(name):
         return message
     from .. import extensions
     found = list(MODULE_NAMES) + [n for n in extensions.available_names() if n not in MODULE_NAMES]
+    if name.lower() in ("random", "rand"):
+        return message + ". Random numbers are in the math module: write import \"math\", then use math.random()"
     close = difflib.get_close_matches(name.lower(), found, n=1, cutoff=0.65)
     hint = f"Did you mean '{close[0]}'? " if close else ""
     return (message + f". There is no built-in module or extension called '{name}'. {hint}"
@@ -168,6 +171,14 @@ def renamed(module, alias, original, member, Error):
 def reset_run_state():
     """Called at the start of each program run (CLI, web IDE): forget run-level switches."""
     _local.genz = False
+    _local.random = None
+
+def random_numbers():
+    """The random numbers of this run: every file of the program draws from the same series, so
+    math.random_seed(1) also counts for imported files. Each run starts a new, unpredictable one."""
+    if getattr(_local, 'random', None) is None:
+        _local.random = random.Random()
+    return _local.random
 
 
 def genz_enabled():
