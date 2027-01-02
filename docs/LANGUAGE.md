@@ -1514,7 +1514,7 @@ Load with `import "eng"`.
 
 | Use | What it does | Other names |
 | --- | --- | --- |
-| `eng.convert(value, "km", "mi")` | Convert between units (length, mass, time, speed, temperature, ...). |  |
+| `eng.convert(value, "km", "mi")` | Convert between units: length, area, volume, mass, density, speed, flow, temperature, force, torque, pressure, energy, power, rotation, ... eng.units() lists them. |  |
 | `eng.parallel(r1, r2, ...)` | Resistors (or impedances) in parallel. |  |
 | `eng.series(r1, r2, ...)` | Resistors (or impedances) in series. |  |
 | `eng.current(volts, ohms)` | Ohm's law: current I = V / R. |  |

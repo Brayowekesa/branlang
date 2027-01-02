@@ -82,6 +82,10 @@ scientific libraries, and the installed package was used like a new user would. 
 `math.random_int(1, 6)` (whole numbers, both ends included), `math.random_normal(mean, spread)` for noise and tolerances,
 and `math.random_seed(n)` to get the same numbers every time, on every computer. `import "random"` says where they are.
 
+**More units** for `eng.convert`: area, volume, density, flow, force, torque, rotation (`rpm`), frequency, voltage,
+current and resistance, and more pressure, energy and power units (`MPa`, `GPa`, `MJ`, `MW`, `BTU`, ...). `"m²"`, `"kΩ"`,
+`"N·m"` and `"lb-ft"` are understood. Where a capital letter changes the meaning, as in `mW` and `MW`, it counts.
+
 **A cookbook of real engineering programs.** [docs/COOKBOOK.md](docs/COOKBOOK.md) has fifteen worked problems (circuits,
 a truss, a column, pipes and pumps, a heating rod, cruise control, finding frequencies, lab data, fitting a parabola),
 each with its output, its chart and why it works. Six of them are new in `examples/` and in the web IDE's Examples menu.

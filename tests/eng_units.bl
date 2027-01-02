@@ -1,0 +1,35 @@
+// The units of eng.convert beyond the basic ones (those are in eng.bl). Expected values are checked against SciPy.
+import "eng"
+fn attempt(f):
+    try:
+        show("no error:", f())
+    catch e:
+        show(e)
+
+show("area", eng.convert(1, "ha", "m2"), eng.convert(1, "acre", "m2"), eng.convert(10, "ft2", "m2"), eng.convert(1, "in2", "mm2"), eng.convert(2, "km2", "ha"), eng.convert(5, "cm2", "mm2"))
+show("volume", eng.convert(1, "m3", "L"), eng.convert(1, "gal", "L"), eng.convert(1, "gal_uk", "L"), eng.convert(1, "ft3", "L"), eng.convert(1, "in3", "cm3"), eng.convert(250, "mL", "mm3"))
+show("density", eng.convert(7.85, "g/cm3", "kg/m3"), eng.convert(1000, "kg/m3", "lb/ft3"))
+show("flow", eng.convert(10, "L/s", "m3/h"), eng.convert(100, "gpm", "L/min"), eng.convert(1, "m3/s", "cfm"))
+show("force", eng.convert(5, "kN", "N"), eng.convert(1, "MN", "kN"), eng.convert(100, "lbf", "N"), eng.convert(1, "kgf", "N"))
+show("torque", eng.convert(100, "Nm", "lbf.ft"), eng.convert(1, "kNm", "Nm"), eng.convert(12, "lbf.in", "lbf.ft"))
+show("pressure", eng.convert(250, "MPa", "psi"), eng.convert(200, "GPa", "MPa"), eng.convert(36, "ksi", "MPa"), eng.convert(1013.25, "hPa", "atm"), eng.convert(1, "bar", "mbar"), eng.convert(120, "mmHg", "kPa"))
+show("energy", eng.convert(1, "MWh", "GJ"), eng.convert(1, "MJ", "kWh"), eng.convert(1, "BTU", "J"))
+show("power", eng.convert(1, "MW", "mW"), eng.convert(1.2, "GW", "MW"))
+show("rotation", eng.convert(1500, "rpm", "rad/s"), eng.convert(3000, "rpm", "rev/s"), eng.convert(1, "rpm", "deg/s"))
+show("small", eng.convert(1, "mm", "um"), eng.convert(1, "um", "nm"), eng.convert(1, "ms", "us"), eng.convert(1, "us", "ns"), eng.convert(2, "weeks", "days"), eng.convert(10, "ft/s", "m/s"))
+show("electric", eng.convert(2.4, "GHz", "MHz"), eng.convert(50, "Hz", "kHz"), eng.convert(11, "kV", "V"), eng.convert(5, "mV", "V"), eng.convert(20, "mA", "A"), eng.convert(3, "uA", "mA"), eng.convert(4.7, "kohm", "ohm"), eng.convert(1, "Mohm", "mohm"))
+
+show("--- other ways to write them ---")
+show(eng.convert(1, "m²", "cm^2"), eng.convert(1, "m**3", "litres"), eng.convert(1, "µm", "nm"), eng.convert(10, "kΩ", "Ω"), eng.convert(20, "°C", "°F"))
+show(eng.convert(1, "N·m", "N m"), eng.convert(1, "newton-meter", "Nm"), eng.convert(80, "lb-ft", "Nm"), eng.convert(1, "N/mm²", "MPa"), eng.convert(1, "kN/m2", "kPa"), eng.convert(36, "m3/hr", "l/s"))
+show(eng.convert(1, "GALLON", "Liters"), eng.convert(1, "Mpa", "PA"), eng.convert(1, "kilonewtons", "newtons"), eng.convert(60, "RPM", "REV/S"))
+
+show("--- where the capital letter matters ---")
+show(eng.convert(1, "MW", "W"), eng.convert(1, "mW", "W"), eng.convert(1, "MΩ", "ohm"), eng.convert(1, "mΩ", "ohm"), eng.convert(1, "nm", "m"), eng.convert(1, "Nm", "kNm"))
+attempt(fn() => eng.convert(1, "mpa", "Pa"))
+attempt(fn() => eng.convert(1, "Ns", "s"))
+attempt(fn() => eng.convert(1, "nm", "Nm"))
+attempt(fn() => eng.convert(1, "MW", "MWh"))
+attempt(fn() => eng.convert(1, "m2", "m"))
+attempt(fn() => eng.convert(1, "litter", "m3"))
+show(len(eng.units()), eng.units().force)
