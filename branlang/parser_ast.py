@@ -2,7 +2,7 @@
 import difflib
 from .lexer import Lexer, TokenType, Token, KEYWORDS
 from .common import (ParserError, BranError, note_location, quote_text, FOREIGN_KEYWORD_HINTS, LOGIC_WORD_HINTS,
-                     foreign_keyword_message)
+                     RECURSION_MESSAGE, foreign_keyword_message)
 
 class AST: pass
 class BinOp(AST):
@@ -302,7 +302,9 @@ class Parser:
         return Block(statements)
     def statement(self):
         line = self.current_token.line
-        node = self._statement()
+        try: node = self._statement()
+        except RecursionError:  # e.g. thousands of brackets inside each other
+            raise note_location(ParserError(RECURSION_MESSAGE), line, self.file) from None
         node.line, node.file = line, self.file  # used to report where runtime errors happen
         return node
     def _statement(self):

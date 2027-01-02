@@ -48,7 +48,7 @@ def parse_input(source):
             parser.skip_newlines()
             expr = parser.expression()
             parser.skip_newlines()
-        except BranError:
+        except (BranError, RecursionError):
             raise error
         if parser.current_token.type != TokenType.EOF:
             raise error

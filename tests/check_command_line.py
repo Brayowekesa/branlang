@@ -78,6 +78,16 @@ with tempfile.TemporaryDirectory() as tmp:
         cli("output that is not UTF-8", ["accent.bl"],
             (1, "before\n", "BranLang Error (line 2): This text has a character that can't be written here: "
                             "the output doesn't use UTF-8.\n"), encoding="ascii")
+        deep = "show(" + "(" * 20_000 + "1" + ")" * 20_000 + ")"
+        too_deep = "Maximum recursion depth exceeded.\n"
+        cli("brackets nested too deeply", [program(f"show(1)\nwhen true:\n    {deep}\n")], (1, "", f"BranLang Error (line 3): {too_deep}"))
+        (folder / "deep.bl").write_text(f"\n{deep}\n")
+        cli("brackets nested too deeply in an imported file", [program('show(1)\nimport "deep.bl"\n')],
+            (1, "1\n", f"BranLang Error (line 2 in deep.bl): {too_deep}"))
+        cli("an expression that is too long", [program("show(1)\nshow(" + "+".join(["1"] * 60_000) + ")\n")],
+            (1, "" if engine == "vm" else "1\n", f"BranLang Error (line 2): {too_deep}"))  # (the VM compiles first)
+        repl("brackets nested too deeply", f"{deep}\n" + "(" * 20_000 + "1" + ")" * 20_000 + "\n2\n", "2\n",
+             f"BranLang Error (line 1): {too_deep}" * 2)
         code, output, errors = run(engine, "--dis", "accent.bl", cwd=tmp, encoding="ascii")
         check(f"[{engine}] --dis, output that is not UTF-8", (code, "'before'" in output, errors),
               (1, True, "Error: This text has a character that can't be written here: the output doesn't use UTF-8.\n"))
