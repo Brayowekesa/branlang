@@ -347,7 +347,7 @@ of letters, counting the space.
 
 A program can ask the person who runs it a question. `ask` gives you their answer as text. `askInt` gives a whole
 number, and `askFloat` gives a decimal number. In the terminal, BranLang waits while you type. In the web IDE,
-write the answers in the **STDIN** box before you press RUN, one on each line. With the answers `Ada` and `2.5`:
+write the answers in the **Input** box before you press RUN, one on each line. With the answers `Ada` and `2.5`:
 
 <!-- check: stdin Ada\n2.5 -->
 ```branlang

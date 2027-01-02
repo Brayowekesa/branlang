@@ -1150,7 +1150,7 @@ short form 2
 
 `ask(prompt)` shows the prompt and returns the line the user types, as text. `askInt` and `askFloat` turn
 the answer into a whole or decimal number, and give an error (which `try`/`catch` can catch) if it is not
-one. In the web IDE, the lines of the STDIN box are the answers.
+one. In the web IDE, the lines of the Input box are the answers.
 
 <!-- check: stdin Ada\n3 -->
 ```branlang

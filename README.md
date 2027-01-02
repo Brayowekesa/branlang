@@ -220,7 +220,7 @@ another name, list that name in `BRANLANG_ALLOWED_HOSTS` (comma-separated). To l
 ### Using the IDE
 
 *   **Run:** press **▶ RUN**, or **Ctrl+Enter** (**⌘+Enter** on a Mac) from anywhere on the page.
-    Text in the STDIN box is fed to `ask()` calls, one line each. Output appears while the program runs.
+    Text in the **Input** box is fed to `ask()` calls, one line each. Output appears while the program runs.
 *   **■ Stop:** stops a running program (or press **Esc**). In safe mode it stops any program at once; on your own
     computer (full mode) it stops it at its next loop step or function call. Only one single, very long calculation
     (like `10 ** 10 ** 9`) runs to its end in the background first.

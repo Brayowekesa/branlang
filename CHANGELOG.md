@@ -91,7 +91,8 @@ calculation: `matrix.times`, `matrix.inverse`, `solve.system`, eigenvalues, Four
 playground, what a program printed before it was stopped now stays on the page.
 
 **Web IDE:** a program that prints without end no longer makes the page slower until Stop does nothing. The page keeps
-the last 150,000 characters and says how many were printed. `/run` on your own computer keeps the output of two runs at
+the last 150,000 characters and says how many were printed. On a phone, the columns of `show_table` stay
+under each other, and the box for the answers to `ask()` is called Input instead of STDIN. `/run` on your own computer keeps the output of two runs at
 once apart and never shows Python's own error text. A wrong `BRANLANG_PORT` or `BRANLANG_HOST` gets a plain message.
 
 **Installing with `branpkg`** never costs the copy that is already there. `install --force` deleted it first, so a full

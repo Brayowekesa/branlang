@@ -58,6 +58,7 @@
         #output { margin: 0; min-height: 160px; white-space: pre-wrap; word-wrap: break-word; }
         #output.placeholder { color: var(--muted-color); font-family: -apple-system, sans-serif; font-style: italic; }
         #output.error, #output .error-line { color: #ff5555; }
+        #output.has-table { white-space: pre; overflow-x: auto; }
         #output .output-note { color: var(--muted-color); font-style: italic; }
         #plots { display: flex; flex-direction: column; gap: 14px; }
         #plots:not(:empty) { margin-top: 15px; }
@@ -147,7 +148,7 @@ plot.show()
             <div class="editor-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs your code · <span id="tab-hint">{% if ai_completion %}<kbd>Tab</kbd> asks the AI to finish it{% else %}<kbd>Tab</kbd> indents, <kbd>Shift</kbd>+<kbd>Tab</kbd> goes back{% endif %}</span></div>
         </div>
         <div class="io-pane">
-            <div class="io-box"><h3>STDIN</h3><textarea id="stdin-area" placeholder="Provide all input here, one line per ask() call."></textarea></div>
+            <div class="io-box"><h3>Input</h3><textarea id="stdin-area" aria-label="Input" placeholder="The answers to ask(), one on each line."></textarea></div>
             <div class="io-box"><h3>Output</h3><pre id="output" class="placeholder">Press ▶ RUN (or Ctrl+Enter) and your program's output and charts will appear here.</pre></div>
             <div id="live" aria-live="off"></div>
             <div id="plots"></div>
@@ -636,7 +637,8 @@ plot.show()
             clearTimeout(drawTimer);
             drawTimer = null;
             kept = lastPart(kept);
-            outputElement.className = '';
+            // The columns of show_table must stay under each other on a narrow screen: scroll sideways, don't wrap.
+            outputElement.className = /^ *-+(  -+)+ *$/m.test(kept) ? 'has-table' : '';
             outputElement.textContent = kept;
             if (printed > kept.length) {
                 const note = document.createElement('span');
