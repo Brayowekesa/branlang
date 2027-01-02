@@ -263,7 +263,7 @@ def find_extension(name, include_user=None):
         include_user = not _safe_mode()
     for source, folder in _search_dirs(include_user):
         path = folder / name
-        if path.is_dir() and (path / MANIFEST).is_file():
+        if os.path.isfile(path / MANIFEST):  # (false for a name too long for a file, where Path.is_file() fails)
             return _info(path, source)
     return None
 
@@ -535,7 +535,7 @@ def find_library(filename):
     if _safe_mode():
         return None
     candidate = user_libs_dir() / filename
-    if not os.path.isabs(filename) and candidate.is_file():
+    if not os.path.isabs(filename) and os.path.isfile(candidate):
         return str(candidate)
     return None
 

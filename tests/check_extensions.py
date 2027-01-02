@@ -580,6 +580,8 @@ def main():
                                        encoding="utf-8")
     same_on_both("a .bl library from BRANLANG_HOME/libs",
                  'import "check_lib.bl"\nshow(LIB_NAME, lib_double(4))', "from libs 8\n")
+    same_on_both("a library name too long for a file",
+                 f'try:\n    import "{"a" * 300}.bl"\ncatch e:\n    show(e.contains("Module not found"))', "true\n")
     (TMP / "check_lib.bl").write_text('mem LIB_NAME = "local file"\nfn lib_double(x):\n    return x\n',
                                       encoding="utf-8")
     same_on_both("a local file wins over the library", 'import "check_lib.bl"\nshow(LIB_NAME)', "local file\n")
