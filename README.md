@@ -536,13 +536,14 @@ show(eng.parallel(100, 220), eng.series(100, 220))       # 68.75 320
 show(eng.voltage_divider(12, 1000, 2000), eng.current(9, 450), eng.power(230, 2))   # 8.0 0.02 460
 show(eng.convert(5, "km", "mi"), eng.convert(98.6, "F", "C"))   # 3.10685596119 37.0
 show(eng.convert(3, "feet", "meters"), eng.db(2), eng.gravity)  # 0.9144 3.01029995664 9.80665
+show(eng.convert(250, "MPa", "psi"), eng.convert(1500, "rpm", "rad/s"))   # 36259.4344326 157.079632679
 
 // impedances work too: a resistor in parallel with a 0.5 H inductor at 50 Hz
 mem Z = eng.parallel(100, math.j * 2 * math.pi * 50 * 0.5)
 show(round(Z, 2), round(math.mag(Z), 2))                  # 71.16+45.3j 84.36
 
 eng.convert(1, "km", "kg")   # stops with an error:
-# BranLang Error (line 12): eng.convert(): can't convert km to kg: km is a length but kg is a mass.
+# BranLang Error (line 13): eng.convert(): can't convert km to kg: km is a length but kg is a mass.
 ```
 
 | Group | Members |
@@ -554,18 +555,30 @@ eng.convert(1, "km", "kg")   # stops with an error:
 
 | Kind | Units for `eng.convert` |
 | --- | --- |
-| length | `m`, `cm`, `mm`, `km`, `in`, `ft`, `yd`, `mi` |
+| length | `m`, `cm`, `mm`, `km`, `in`, `ft`, `yd`, `mi`, `um` (µm), `nm` |
+| area | `m2`, `cm2`, `mm2`, `km2`, `ha`, `in2`, `ft2`, `acre` |
+| volume | `m3`, `L`, `mL`, `cm3`, `mm3`, `in3`, `ft3`, `gal` (US gallon), `gal_uk` |
 | mass | `kg`, `g`, `mg`, `lb`, `oz`, `t` (tonne) |
-| time | `s`, `ms`, `min`, `h`, `day` |
-| speed | `m/s`, `km/h`, `mph`, `knot` |
+| density | `kg/m3`, `g/cm3`, `lb/ft3` |
+| time | `s`, `ms`, `us` (µs), `ns`, `min`, `h`, `day`, `week` |
+| speed | `m/s`, `km/h`, `mph`, `knot`, `ft/s` |
+| flow | `m3/s`, `m3/h`, `L/s`, `L/min`, `gpm` (US gallons per minute), `cfm` (cubic feet per minute) |
 | temperature | `C`, `F`, `K` |
-| pressure | `Pa`, `kPa`, `bar`, `atm`, `psi` |
-| energy | `J`, `kJ`, `cal`, `kcal`, `Wh`, `kWh`, `eV` |
-| power | `W`, `kW`, `hp` (mechanical horsepower) |
+| force | `N`, `kN`, `MN`, `lbf`, `kgf` |
+| torque | `Nm`, `kNm`, `lbf.ft`, `lbf.in` |
+| pressure and stress | `Pa`, `hPa`, `kPa`, `MPa`, `GPa`, `bar`, `mbar`, `atm`, `psi`, `ksi`, `mmHg` |
+| energy | `J`, `kJ`, `MJ`, `GJ`, `cal`, `kcal`, `Wh`, `kWh`, `MWh`, `eV`, `BTU` |
+| power | `mW`, `W`, `kW`, `MW`, `GW`, `hp` (mechanical horsepower) |
 | angle | `deg`, `rad` |
+| rotation | `rpm`, `rev/s`, `rad/s`, `deg/s` |
+| frequency | `Hz`, `kHz`, `MHz`, `GHz` |
+| voltage, current | `mV`, `V`, `kV`; `uA` (µA), `mA`, `A` |
+| resistance | `mohm`, `ohm`, `kohm`, `Mohm` |
 
-*   Unit names ignore case (`"KM"`, `"kwh"` and `"c"` work; no two units differ only by case), and everyday
-    words work too: `"meters"`, `"feet"`, `"inches"`, `"pounds"`, `"hours"`, `"celsius"`, `"fahrenheit"`, `"kelvin"`, `"kph"`, ...
+*   Capital letters don't matter (`"KM"`, `"kwh"` and `"c"` work), except where they change the meaning: `mW` is a
+    thousandth of a watt and `MW` a million, and `nm` is a length but `Nm` a torque. `"mpa"` is an error that asks for `"MPa"`.
+*   You can also write `"m²"`, `"m^2"`, `"µm"`, `"kΩ"`, `"N·m"`, `"N/mm2"`, `"lb-ft"` and `"°C"`. Everyday words
+    work too: `"meters"`, `"feet"`, `"inches"`, `"pounds"`, `"hours"`, `"celsius"`, `"fahrenheit"`, `"kelvin"`, `"kph"`, `"litres"`, `"newtons"`, ...
 *   Temperatures convert properly (`100 C` is `212 F`, not a simple scale); a temperature below absolute zero is an error.
 *   Mistakes give friendly errors: `I don't know the unit "mlie". Did you mean "mile"?`, or mixing kinds as above.
 *   `cal` is the small calorie (4.184 J); food "Calories" are `kcal`.

@@ -146,7 +146,7 @@ REFERENCE = [
         {"call": "plot.clear()", "about": "Throw away the current chart."},
     ]},
     {"title": "eng", "import": 'import "eng"', "items": [
-        {"call": 'eng.convert(value, "km", "mi")', "about": "Convert between units (length, mass, time, speed, temperature, ...)."},
+        {"call": 'eng.convert(value, "km", "mi")', "about": "Convert between units: length, area, volume, mass, density, speed, flow, temperature, force, torque, pressure, energy, power, rotation, ... eng.units() lists them."},
         {"call": "eng.parallel(r1, r2, ...)", "about": "Resistors (or impedances) in parallel."},
         {"call": "eng.series(r1, r2, ...)", "about": "Resistors (or impedances) in series."},
         {"call": "eng.current(volts, ohms)", "about": "Ohm's law: current I = V / R."},
