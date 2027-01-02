@@ -1,0 +1,27 @@
+--- labels ---
+Plot saved to tests/_plot_test.svg
+["-50", "-40", "-30", "-20", "-10", "0", "10", "100", "1000", "10000", "100000"]
+Plot saved to tests/_plot_test.svg
+["0.01", "1", "100", "10000", "1e6", "1", "10", "100", "1000"]
+Plot saved to tests/_plot_test.svg
+["1", "2", "5", "10", "20", "50"]
+Plot saved to tests/_plot_test.svg
+["10", "100", "1000", "11.0", "11.5", "12.0", "12.5", "13.0", "13.5", "14.0"]
+Plot saved to tests/_plot_test.svg
+["1e-300", "1e-200", "1e-100", "1", "1e100", "1e200", "1e300", "1e-300", "1e-200", "1e-100", "1", "1e100", "1e200", "1e300"]
+Plot saved to tests/_plot_test.svg
+["0", "20", "40", "60", "80", "100", "20", "40", "60", "80", "100"]
+--- a function gets the same number of points in every decade ---
+201 50 1.0 10000.0
+--- a function that goes to 0 and below gets a gap ---
+Plot saved to tests/_plot_test.svg
+no error
+--- errors ---
+plot.show(): a logarithmic x axis can only show numbers above 0, but one of the x values is 0. Leave those values out, or leave out plot.log_x().
+plot.show(): a logarithmic y axis can only show numbers above 0, but one of the y values is -3. Leave those values out, or leave out plot.log_y().
+plot.show(): the function is never more than 0, so a logarithmic y axis can't show it.
+plot.show(): a bar chart can't have a logarithmic axis, because bars start at 0 and that axis has no 0. Use plot.points or plot.line.
+plot.graph(): xmin must be more than 0 on a logarithmic x axis, but it is 0.
+plot.log_x() must come before plot.graph(), because a curve needs other x values on a logarithmic axis.
+plot.log_y() takes true or false, not string.
+plot.log_x() takes nothing, or true or false: plot.log_x().

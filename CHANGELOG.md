@@ -86,6 +86,9 @@ and `math.random_seed(n)` to get the same numbers every time, on every computer.
 current and resistance, and more pressure, energy and power units (`MPa`, `GPa`, `MJ`, `MW`, `BTU`, ...). `"m²"`, `"kΩ"`,
 `"N·m"` and `"lb-ft"` are understood. Where a capital letter changes the meaning, as in `mW` and `MW`, it counts.
 
+**Logarithmic chart axes:** `plot.log_x()` and `plot.log_y()`, for frequency responses, decay and other data that covers a
+wide range.
+
 **A cookbook of real engineering programs.** [docs/COOKBOOK.md](docs/COOKBOOK.md) has fifteen worked problems (circuits,
 a truss, a column, pipes and pumps, a heating rod, cruise control, finding frequencies, lab data, fitting a parabola),
 each with its output, its chart and why it works. Six of them are new in `examples/` and in the web IDE's Examples menu.

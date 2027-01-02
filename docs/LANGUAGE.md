@@ -1504,6 +1504,8 @@ Load with `import "plot"`.
 | `plot.name(text)` | Give the chart a title. | `plot.title` |
 | `plot.xlabel(text)` | Label the x axis. |  |
 | `plot.ylabel(text)` | Label the y axis. |  |
+| `plot.log_x()` | Make the x axis logarithmic: 1, 10, 100, ... evenly spaced. Call it before plot.graph. |  |
+| `plot.log_y()` | Make the y axis logarithmic. It shows only numbers above 0. |  |
 | `plot.grid(false)` | Hide (false) or show (true) the grid. |  |
 | `plot.save("chart.svg")` | Save the chart to a file you name. |  |
 | `plot.clear()` | Throw away the current chart. |  |

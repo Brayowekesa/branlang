@@ -82,7 +82,7 @@ For a second-order system with zeta = 0.5 the overshoot is about 16.3%.
 `control.frequency_response(sys, w_min, w_max, points)` (`control.bode`) gives `{w, magnitude_db, phase_deg}`
 at `points` frequencies (default 200), spaced evenly on a log scale from `w_min` to `w_max` (rad/s).
 The phase is unwrapped: it is added up from each pole and zero, so it does not jump by 360 degrees.
-To draw a Bode plot, plot against `math.log10(w)` (see `examples/bode_damping.bl`).
+To draw a Bode plot, call `plot.log_x()` for a logarithmic frequency axis (see `examples/bode_damping.bl`).
 
 ## Examples and tests
 

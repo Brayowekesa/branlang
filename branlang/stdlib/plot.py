@@ -23,6 +23,7 @@ SAMPLES = 200  # plot.func evaluates the function at SAMPLES + 1 evenly spaced x
 COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647")
 INK, INK_SOFT = "#191919", "#666666"
 GRID, AXIS, ZERO = "#e7e7e7", "#c2c2c2", "#9a9a9a"
+GRID_SOFT = "#f3f3f3"  # the lines between the powers of ten on a logarithmic axis
 FONT = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 
 
@@ -97,6 +98,41 @@ def _tick_text(v, step):
     return f"{v:.{decimals}f}"
 
 
+# ---- logarithmic axes: the ends are powers of ten (2 is 100), the ticks are values ----
+def _log_range(values, snap):
+    """The ends of the axis for these values. With snap it grows to whole powers of ten."""
+    lo, hi = math.log10(min(values)), math.log10(max(values))
+    if snap:
+        lo, hi = math.floor(lo + 1e-9), math.ceil(hi - 1e-9)
+        return (lo, hi) if lo < hi else (lo - 1, hi + 1)
+    return (lo, hi) if hi - lo > 1e-9 else (lo - 0.5, hi + 0.5)
+
+
+def _log_ticks(lo, hi, target):
+    """(ticks, their texts, the lines in between): powers of ten, or also 2 and 5 times them on a short axis."""
+    def between(factors):
+        values = [float(f"{m}e{k}") for k in range(max(math.floor(lo), -307), min(math.ceil(hi), 308) + 1)
+                  for m in factors if m == 1 or k < 308]
+        return [v for v in values if lo - 1e-9 <= math.log10(v) <= hi + 1e-9]
+    powers = between((1,))
+    if len(powers) > target:  # many powers of ten: label every second one, every third one, ...
+        every = next(n for n in (2, 3, 5, 10, 20, 50, 100, 200, 500) if len(powers) <= n * target)
+        ticks = [v for v in powers if round(math.log10(v)) % every == 0]
+        return ticks, [_log_text(v) for v in ticks], powers if len(powers) <= 50 else []
+    ticks = powers if len(powers) >= 3 else between((1, 2, 5))
+    if len(ticks) < 2:  # a small part of one power of ten, such as 11 to 14
+        _, _, ticks, step = _ticks(10 ** lo, 10 ** hi, target, snap=False)
+        return ticks, [_tick_text(v, step) for v in ticks], []
+    return ticks, [_log_text(v) for v in ticks], between(range(1, 10))
+
+
+def _log_text(v):
+    power = math.floor(math.log10(v) + 1e-9)
+    if -4 <= power < 6:
+        return f"{v:.{max(0, -power)}f}"
+    return f"{round(v / 10.0 ** power)}e{power}"
+
+
 def _text_width(text, size=12):
     """Rough rendered width of text in px (no font metrics available)."""
     return len(str(text)) * size * 0.58
@@ -108,6 +144,7 @@ class Figure:
         self.series = []  # dicts: kind ('line' | 'scatter' | 'bar'), label, ...
         self.title = self.xlabel = self.ylabel = None
         self.grid = True
+        self.log_x = self.log_y = False
 
     def kinds(self):
         return {s["kind"] for s in self.series}
@@ -202,9 +239,16 @@ def build(ctx):
         if not math.isfinite(xmax - xmin):
             raise Error("plot.func(): xmin and xmax are too far apart to draw.")
         label = text_arg("func", args[3], "label") if len(args) == 4 and args[3] is not None else None
+        log_x = fig().log_x
+        if log_x and xmin <= 0:
+            raise Error(f"plot.func(): xmin must be more than 0 on a logarithmic x axis, but it is {xmin}.")
         segments, current, first_problem = [], [], None
         for i in range(SAMPLES + 1):
-            x = xmin + (xmax - xmin) * i / SAMPLES
+            if log_x and 0 < i < SAMPLES:  # as many points from 1 to 10 as from 100 to 1000
+                part = i / SAMPLES
+                x = min(max(10 ** (math.log10(xmin) * (1 - part) + math.log10(xmax) * part), xmin), xmax)
+            else:
+                x = xmin + (xmax - xmin) * i / SAMPLES
             try:
                 y = ctx.call(f, [x])
                 ok = _is_finite_number(y)
@@ -225,7 +269,7 @@ def build(ctx):
             segments.append(current)
         if not segments:
             raise Error(f"plot.func(): the function gave no numbers between {xmin} and {xmax} ({first_problem}).")
-        add("func", {"kind": "line", "segments": segments, "label": label})
+        add("func", {"kind": "line", "segments": segments, "label": label, "function": True})
 
     def setter(name, key):
         def set_text(args):
@@ -239,12 +283,52 @@ def build(ctx):
             raise Error(f"plot.grid() takes true or false, not {type_name(args[0])}.")
         fig().grid = args[0] if args else True
 
+    def log_axis(name):
+        def switch(args):
+            check_count(name, args, 0, 1, f"nothing, or true or false: plot.{name}()")
+            if args and not isinstance(args[0], bool):
+                raise Error(f"plot.{name}() takes true or false, not {type_name(args[0])}.")
+            on = args[0] if args else True
+            if name == "log_x" and on != fig().log_x and any(s.get("function") for s in fig().series):
+                raise Error("plot.log_x() must come before plot.graph(), because a curve needs other x values on a logarithmic axis.")
+            setattr(fig(), name, on)
+        return switch
+
+    def check_log(name, figure):
+        """What a logarithmic axis can't show is an error. Only a function's curve gets a gap there, as it does
+        where the function fails."""
+        if not (figure.log_x or figure.log_y):
+            return
+        if "bar" in figure.kinds():
+            raise Error(f"plot.{name}(): a bar chart can't have a logarithmic axis, because bars start at 0 and that axis "
+                        "has no 0. Use plot.points or plot.line.")
+        for s in figure.series:
+            if s.get("function") and figure.log_y:
+                parts = [[]]
+                for segment in s["segments"]:
+                    for x, y in segment:
+                        if y > 0:
+                            parts[-1].append((x, y))
+                        elif parts[-1]:
+                            parts.append([])
+                    parts.append([])
+                s["segments"] = [part for part in parts if part]
+                if not s["segments"]:
+                    raise Error(f"plot.{name}(): the function is never more than 0, so a logarithmic y axis can't show it.")
+            for segment in s.get("segments", [s.get("points")]):
+                for point in segment:
+                    for axis, on, v in (("x", figure.log_x, point[0]), ("y", figure.log_y, point[1])):
+                        if on and v <= 0:
+                            raise Error(f"plot.{name}(): a logarithmic {axis} axis can only show numbers above 0, but one "
+                                        f"of the {axis} values is {v:g}. Leave those values out, or leave out plot.log_{axis}().")
+
     # ---- finishing a figure ----
     def finished_svg(name):
         if not fig().series:
             raise Error(f"plot.{name}(): there is nothing to {name} yet. Draw something first with "
                         "plot.line, plot.scatter, plot.bar or plot.func.")
         figure, state["figure"] = fig(), Figure()
+        check_log(name, figure)
         try:
             svg = render(figure)
         except (OverflowError, ValueError):  # an axis would run past the largest number there is (1.8e308)
@@ -286,6 +370,7 @@ def build(ctx):
         "line": line, "scatter": scatter, "bar": bar, "func": func,
         "title": setter("title", "title"), "xlabel": setter("xlabel", "xlabel"),
         "ylabel": setter("ylabel", "ylabel"), "grid": grid,
+        "log_x": log_axis("log_x"), "log_y": log_axis("log_y"),
         "show": show, "save": save, "clear": clear,
     }
 
@@ -300,6 +385,7 @@ def render(figure):
     """The figure as a standalone SVG document."""
     series = figure.series
     is_bar = series[0]["kind"] == "bar"
+    log_x, log_y = figure.log_x, figure.log_y
     out = []
 
     # Data ranges.
@@ -310,22 +396,31 @@ def render(figure):
     else:
         pts = [p for s in series for seg in s.get("segments", [s.get("points")]) for p in seg]
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        ylo, yhi, yticks, ystep = _ticks(min(ys), max(ys), 6, snap=True)
+        if log_y:
+            ylo, yhi = _log_range(ys, snap=True)
+            ys = [math.log10(y) for y in ys]
+        else:
+            ylo, yhi, yticks, ystep = _ticks(min(ys), max(ys), 6, snap=True)
         # Leave a little room so a line or point at the very top/bottom isn't hidden by the frame.
         margin = (yhi - ylo) * 0.04
         if min(ys) - ylo < margin * 0.5: ylo -= margin
         if yhi - max(ys) < margin * 0.5: yhi += margin
         only_lines = all(s["kind"] == "line" for s in series)
-        xmin, xmax = min(xs), max(xs)
-        data_crosses_x0 = xmin < 0 < xmax
+        xmin, xmax = _log_range(xs, snap=False) if log_x else (min(xs), max(xs))
+        data_crosses_x0 = xmin < 0 < xmax and not log_x
         if not only_lines or xmin == xmax:  # points: keep markers off the frame
-            xmin, xmax = _pad_flat(xmin, xmax)
+            if not log_x:
+                xmin, xmax = _pad_flat(xmin, xmax)
             margin = (xmax - xmin) * 0.05
             xmin, xmax = xmin - margin, xmax + margin
-        xlo, xhi, _, _ = _ticks(xmin, xmax, 7, snap=False)
+        xlo, xhi = (xmin, xmax) if log_x else _ticks(xmin, xmax, 7, snap=False)[:2]
 
     # Layout.
-    ytexts = [_tick_text(t, ystep) for t in yticks]
+    ybetween = []
+    if log_y:
+        yticks, ytexts, ybetween = _log_ticks(ylo, yhi, 7)
+    else:
+        ytexts = [_tick_text(t, ystep) for t in yticks]
     left = 16 + max(_text_width(t) for t in ytexts) + 10
     if figure.ylabel:
         left += 22
@@ -343,7 +438,7 @@ def render(figure):
     right = 24
     pw, ph = WIDTH - left - right, HEIGHT - top - bottom
 
-    def sy(v): return top + ph - (v - ylo) / (yhi - ylo) * ph
+    def sy(v): return top + ph - ((math.log10(v) if log_y else v) - ylo) / (yhi - ylo) * ph
 
     out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '
                f'viewBox="0 0 {WIDTH} {HEIGHT}" font-family="{FONT}" font-size="12">')
@@ -354,9 +449,12 @@ def render(figure):
                f'height="{_f(ph)}"/></clipPath></defs>')
 
     # Grid and y ticks.
+    for y in map(sy, ybetween):
+        if figure.grid and y < top + ph - 0.5:
+            out.append(f'<line x1="{_f(left)}" y1="{_f(y)}" x2="{_f(left + pw)}" y2="{_f(y)}" stroke="{GRID_SOFT}"/>')
     for t, text in zip(yticks, ytexts):
         y = sy(t)
-        if figure.grid and t != ylo:
+        if figure.grid and (y < top + ph - 0.5 if log_y else t != ylo):
             out.append(f'<line x1="{_f(left)}" y1="{_f(y)}" x2="{_f(left + pw)}" y2="{_f(y)}" stroke="{GRID}"/>')
         out.append(f'<text x="{_f(left - 8)}" y="{_f(y)}" text-anchor="end" dominant-baseline="middle" '
                    f'fill="{INK_SOFT}">{text}</text>')
@@ -388,12 +486,21 @@ def render(figure):
             out.append(f'<line x1="{_f(left)}" y1="{_f(base)}" x2="{_f(left + pw)}" y2="{_f(base)}" '
                        f'stroke="{ZERO}"/>')
     else:
-        def sx(v): return left + (v - xlo) / (xhi - xlo) * pw
+        def sx(v): return left + ((math.log10(v) if log_x else v) - xlo) / (xhi - xlo) * pw
         for target in (7, 5, 4, 3, 2):  # fewer ticks when long labels (times in milliseconds) would overlap
+            if log_x:
+                xticks, xtexts, xbetween = _log_ticks(xlo, xhi, target)
+                ends = [(sx(t) - _text_width(text) / 2, sx(t) + _text_width(text) / 2) for t, text in zip(xticks, xtexts)]
+                if all(a[1] + 6 <= b[0] for a, b in zip(ends, ends[1:])):
+                    break
+                continue
             _, _, xticks, xstep = _ticks(xmin, xmax, target, snap=False)
             xtexts = [_tick_text(t, xstep) for t in xticks]
             if max(map(_text_width, xtexts), default=0) + 6 <= xstep / (xhi - xlo) * pw:
                 break
+        for x in map(sx, xbetween if log_x and figure.grid else []):
+            if x - left > 0.5:
+                out.append(f'<line x1="{_f(x)}" y1="{top}" x2="{_f(x)}" y2="{_f(top + ph)}" stroke="{GRID_SOFT}"/>')
         for t, text in zip(xticks, xtexts):
             x = sx(t)
             if figure.grid and abs(x - left) > 0.5:
@@ -403,7 +510,7 @@ def render(figure):
             out.append(f'<text x="{_f(x)}" y="{_f(top + ph + 18)}" text-anchor="middle" '
                        f'fill="{INK_SOFT}">{text}</text>')
         # Zero lines: the x axis (y = 0) and the y axis (x = 0) when they fall inside.
-        if ylo < 0 < yhi:
+        if ylo < 0 < yhi and not log_y:
             out.append(f'<line x1="{_f(left)}" y1="{_f(sy(0))}" x2="{_f(left + pw)}" y2="{_f(sy(0))}" '
                        f'stroke="{ZERO}"/>')
         if data_crosses_x0:

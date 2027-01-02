@@ -1196,6 +1196,9 @@ Plot saved to /home/you/branlang/plot1.svg
 `plot.bars` compares things that have names. This line draws a bar for each room:
 `plot.bars(["Kitchen", "Hall", "Office"], [320, 90, 210])`.
 
+When the numbers cover a wide range, such as 10 to 100000, `plot.log_x()` or `plot.log_y()` gives every factor of 10 the
+same space on that axis. The [low-pass filter in the cookbook](COOKBOOK.md#3-a-low-pass-filter) uses it.
+
 ### Common mistakes
 
 **Different numbers of x and y values.** Every point needs both:
