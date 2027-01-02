@@ -481,7 +481,7 @@ def main():
     same_on_both("an error in ctx.call from another thread",
                  prefix + "try:\n    workers.map(fn(x) => 1 / x, [1, 0])\ncatch e:\n    show(e)\n"
                  "fn bad(x):\n    return x.nope()\nshow(1)\nworkers.map(bad, [\"a\"])",
-                 "Division by zero.\n1\n", "BranLang Error (line 7): String has no method named 'nope'.")
+                 "Division by zero.\n1\n", "BranLang Error (line 7): String has no method named 'nope'. A text has: upper, lower, trim, contains, split and replace.")
     same_on_both("functions and threads that call each other without end",
                  prefix + "fn again(x):\n    return workers.map(again, [x])\ntry:\n    again(1)\ncatch e:\n    show(e)",
                  "Maximum recursion depth exceeded.\n")
