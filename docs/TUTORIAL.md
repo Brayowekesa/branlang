@@ -1295,6 +1295,9 @@ Plot saved to /home/you/branlang/plot1.svg
 bar for each mark from 1 to 5: `plot.histogram([3, 4, 4, 5, 2, 4, 3, 5, 4, 1])`. For numbers with decimals, each bar
 counts the values in one step, such as 5.8 to 5.85. `plot.histogram(data, 20)` makes 20 bars.
 
+Are your measurements in a spreadsheet? The cookbook shows how to
+[read them from a file](COOKBOOK.md#16-measurements-from-a-spreadsheet).
+
 When the numbers cover a wide range, such as 10 to 100000, `plot.log_x()` or `plot.log_y()` gives every factor of 10 the
 same space on that axis. The [low-pass filter in the cookbook](COOKBOOK.md#3-a-low-pass-filter) uses it.
 
@@ -1510,7 +1513,7 @@ you programmed it yourself.
 
 ## Where to go next
 
-- The [cookbook](COOKBOOK.md) has fifteen complete programs for real engineering problems, each with its output and a
+- The [cookbook](COOKBOOK.md) has sixteen complete programs for real engineering problems, each with its output and a
   short explanation. Find one close to your own problem and change the numbers.
 - The web IDE has an **Examples** menu with bigger programs: a bending beam, a baseball with air drag, an electric
   circuit, heat loss through a wall and more. The same files are in the [examples](../examples) folder.
