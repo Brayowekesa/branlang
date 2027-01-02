@@ -23,7 +23,9 @@ def to_text(value):
     if isinstance(value, complex):
         from .stdlib._complex import format_complex
         return format_complex(value)
-    if isinstance(value, (list, dict)): return _nested_text(value, set())
+    if isinstance(value, (list, dict)):
+        from .stdlib import run_ticker
+        return _nested_text(value, set(), run_ticker())
     # An instance: its __str__ method. Not with str(value), which goes through C code with a depth limit of its own.
     instance_text = getattr(value, 'bran_text', None)
     return str(value) if instance_text is None else instance_text()
@@ -43,18 +45,20 @@ def quote_text(text):
     return '"' + "".join(_QUOTE_ESCAPES.get(c, c) for c in text) + '"'
 
 
-def _nested_text(value, seen):
+def _nested_text(value, seen, ticker):
     if isinstance(value, str): return quote_text(value)
     if isinstance(value, (list, dict)):
         if id(value) in seen:  # an array that contains itself
             return "[...]" if isinstance(value, list) else "{...}"
         if len(seen) >= MAX_TEXT_DEPTH: raise RecursionError
+        # The time limit and the Stop button: a = [a, a], 40 times, has a text of a million million characters.
+        if ticker is not None: ticker.tick()
         seen = seen | {id(value)}
         # Lists, not generators, for the same reason as bran_text above.
         if isinstance(value, list):
-            return "[" + ", ".join([_nested_text(item, seen) for item in value]) + "]"
+            return "[" + ", ".join([_nested_text(item, seen, ticker) for item in value]) + "]"
         # list(...): a __str__ method may add names to the object while it is being written.
-        return "{" + ", ".join([f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in list(value.items())]) + "}"
+        return "{" + ", ".join([f"{_nested_text(k, seen, ticker)}: {_nested_text(v, seen, ticker)}" for k, v in list(value.items())]) + "}"
     return to_text(value)
 
 

@@ -7,7 +7,8 @@
 # Each program is made from the features both engines have: variables (mem, const), functions, closures and lambdas,
 # loops, arrays, objects, text and its methods, built-ins, classes, imports of modules and files (also
 # inside blocks), ask(), throw and try/catch, calls without end, and the modules math (also its random numbers), solve,
-# stats, matrix, eng and plot (the charts are compared, never written), also with functions that fail. The names come from a small pool, so they are often shadowed, used too early,
+# stats, matrix, eng and plot (the charts are compared, never written), also with functions that fail. The names come from
+# a small pool, so they are often shadowed, used too early,
 # used after their block, or wrong on purpose. Some programs are typed into the REPL, one statement at a time.
 # A program is run on the VM and on the AST interpreter, and the output, the error text and whether it failed are compared.
 # A program that differs is made as small as possible before it is shown: add it to tests/ when the difference is fixed.
@@ -217,6 +218,12 @@ class Maker:
         numbers = lambda: self.pick("[1, 2, 4, 3]", "[2, 2, 5.5]", "[0.1, 10]", "range(1, 5)", array())
         table = lambda: self.pick("[[1, 2], [3, 4]]", "[[2, 0], [0, 2]]", "[[1, 2], [2, 4]]", "[[1, 2, 3], [4, 5, 6]]", "[1, 2]", array())
         function = lambda: self.may_fail(1, depth)
+        if module == "math" and self.chance(35):
+            return "math." + self.pick(
+                f"random_pick({array()})", f"random_shuffle({array()})", f"interpolate({numbers()}, {numbers()}, {self.pick(number(), number(), numbers())})",
+                f"interpolate([0, 1, 5], {self.pick('[2, 4, 3]', array())}, {number()})",
+                f"interpolate_grid([0, 2], {self.pick('[1, 4]', numbers())}, {table()}, {number()}, {number()})",
+                f"{self.pick('fft', 'inverse_fft')}({self.pick(numbers(), f'map({numbers()}, {function()})')})")
         if module == "math":
             return "math." + self.pick(
                 "random()", f"random({number()}, {number()})", f"random_int({number()}, {number()})", "random_int(1, 6)",
@@ -229,6 +236,13 @@ class Maker:
                 f"zero({function()}, 0, {number()})", f"root({function()}, {number()})", f"area({function()}, 0, {number()})",
                 f"slope({function()}, {number()})", f"simulate({self.may_fail(2, depth)}, {self.pick('1', '[1, 0]', number())}, 0, 1, 4)",
                 f"diff({function()}, 1)", f"roots({number()}, {number()}, {number()})", f"system({table()}, {numbers()})")
+        if module == "stats" and self.chance(35):
+            formula = self.may_fail(2, 1) if self.chance(50) else f"fn(x, a) => {self.pick('a * x', 'a + x', 'x ** a', f'a * x + {self.call(0)}', '(a = x)')}"
+            points = self.pick("[1, 2, 4, 3], [2, 5.5, 17, 9]", f"[1, 2, 4], map([1, 2, 4], {function()})", f"{numbers()}, {numbers()}")
+            fit = self.pick(f"fit_polynomial({points}, {self.pick('1', '1', '2', number())})",
+                            f"fit_formula({formula}, [1, 2, 3], {self.pick('[2, 4, 6.5]', '[1, 1, 1]', array())}, [{self.pick('1', number())}])")
+            return "stats." + self.pick(fit, fit, f"predict(stats.{fit}, {self.pick(number(), numbers())})",
+                                        f"predict({self.value('object', 0)}, {number()})", f"spectrum({numbers()}, {number()})")
         if module == "stats":
             return "stats." + self.pick(
                 f"{self.pick('average', 'mean', 'middle', 'mode', 'spread', 'sum', 'min', 'max', 'range', 'variance')}({numbers()})",
@@ -237,6 +251,7 @@ class Maker:
         if module == "matrix":
             return "matrix." + self.pick(
                 f"{self.pick('times', 'mul', 'add', 'sub', 'dot')}({table()}, {table()})", f"{self.pick('inverse', 'det', 'flip', 'size', 'length')}({table()})",
+                f"{self.pick('eigenvalues', 'eigenvectors')}({self.pick('[[2, 1], [1, 3]]', '[[0, 1], [-4, 0]]', table(), f'map([[1, 2], [3, 4]], fn(r) => map(r, {function()}))')})",
                 f"identity({self.pick('1', '2', '2.5')})", f"scale({table()}, {number()})", f"zeros(2, {self.pick('1', '-1', '2')})",
                 f"map({table()}, {function()})", f"times(map({table()}, {function()}), {table()})")
         if module == "eng":
@@ -257,7 +272,7 @@ class Maker:
             code = f"{number()} {operator} {right}"
             return f"({code})" if self.chance(60) else code
         if roll < 0.55: return self.call(depth)
-        if roll < 0.65: return f"{self.value('array', 0)}[{self.pick('0', '0', '1', number())}]"
+        if roll < 0.65: return f"{self.value('array', 0)}[{self.pick('0', '0', '1', number(), f'{number()} / 2')}]"
         if roll < 0.70: return f"{self.value('object', 0)}.k"
         if roll < 0.75: return f"({self.name_to_set('number')} = {number()})"
         if roll < 0.78: return f"(-{number()})"
@@ -267,7 +282,7 @@ class Maker:
         if roll < 0.89 and self.classes: return self.on_instance(depth)
         if roll < 0.90 and ("math" in self.modules or self.chance(20)): return "math." + self.pick("pi", f"sin({number()})", f"floor({number()})", "sine(1)")
         return self.pick(f"len({self.value(self.pick('array', 'text', 'object'), depth)})", f"int({number()})", f"float({number()})",
-                         f"abs({number()})", f"round({number()})", f"round({number()}, {self.pick('0', '1', '2')})",
+                         f"abs({number()})", f"round({number()})", f"round({number()}, {self.pick('0', '1', '2')})", f"round(-{number()} / 1000, {self.pick('1', '2')})",
                          f"max({number()}, {number()})", f"min({number()}, {number()}, 5)", f"sqrt({number()})",
                          f"pow({number()}, 2)", f"pop({self.value('array', 0)})", f"int({self.value('text', depth)})")
 
@@ -388,7 +403,7 @@ class Maker:
 
     def place(self):
         """An array item or object property."""
-        if self.chance(50): return f"{self.name_to_set('array')}[{self.pick('0', '0', '1', self.value('number', 1))}]"
+        if self.chance(50): return f"{self.name_to_set('array')}[{self.pick('0', '0', '1', '2 / 2', self.value('number', 1))}]"
         return self.name_to_set("object") + self.pick(".k", ".v", '["name"]', f"[{self.simple_text()}]")
 
     def do_member(self, depth, loop):
@@ -396,6 +411,10 @@ class Maker:
         return f"{self.place()} = {self.value(None if self.chance(40) else 'number')}"
 
     def do_call(self, depth, loop):
+        if self.chance(15):  # results in straight columns
+            names = self.pick('["x", "y"]', '["x"]', self.simple_array(), self.value(None, 0))
+            rows = self.pick("[[1, 2.5], [-0.001, \"é\"]]", "[[1, 2], [3, 4]]", f"map({self.value('array', 1)}, fn(x) => [x, {self.value(None, 1)}])", self.value("array", 1))
+            return f"show_table({names}, {rows}{self.pick('', ', 2', ', 0', f', {self.value(None, 0)}')})"
         code = self.call(2)
         if not code.endswith(")"): code = f"push({self.name_to_set('array')}, {code})"
         return self.pick(code, f"map({self.value('array', 1)}, {self.function(1, 2)})", f"vibecheck({self.value('bool')}, {self.value('text', 1)})")

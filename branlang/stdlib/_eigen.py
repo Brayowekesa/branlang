@@ -87,7 +87,8 @@ def symmetric(a):
     """Jacobi's method: turn the matrix until only the diagonal is left. Accurate also for small eigenvalues."""
     n = len(a)
     a = [row[:] for row in a]
-    vectors = [[float(i == j) for j in range(n)] for i in range(n)]  # the columns become the eigenvectors
+    real = not any(isinstance(v, complex) for row in a for v in row)
+    vectors = [[float(i == j) for j in range(n)] for i in range(n)]  # the rows become the eigenvectors
     for _ in range(60):
         rest = math.hypot(*(abs(a[i][j]) for i in range(n) for j in range(i)))
         if rest < 1e-300 or rest <= 1e-17 * math.hypot(*(abs(a[i][i]) for i in range(n))):
@@ -95,24 +96,30 @@ def symmetric(a):
         for p in range(n - 1):
             for q in range(p + 1, n):
                 off = a[p][q]
-                if abs(off) < 1e-300:
+                length = abs(off)
+                if length < 1e-300:
                     continue
-                phase = off / abs(off)
-                theta = (a[q][q].real - a[p][p].real) / (2 * abs(off))
+                first, last = a[p][p].real, a[q][q].real
+                theta = (last - first) / (2 * length)
                 t = math.copysign(1, theta) / (abs(theta) + math.hypot(theta, 1))
                 c = 1 / math.hypot(t, 1)
                 s = t * c
-                away = phase.conjugate()
-                for k in range(n):
-                    kp, kq = a[k][p], a[k][q] * away
-                    a[k][p], a[k][q] = c * kp - s * kq, s * kp + c * kq
-                    kp, kq = vectors[k][p], vectors[k][q] * away
-                    vectors[k][p], vectors[k][q] = c * kp - s * kq, s * kp + c * kq
+                phase = off / length
+                sp, cp = s * phase, c * phase
                 row_p, row_q = a[p], a[q]
-                for k in range(n):
-                    pk, qk = row_p[k], row_q[k] * phase
-                    row_p[k], row_q[k] = c * pk - s * qk, s * pk + c * qk
-    return [(a[k][k].real, [vectors[i][k] for i in range(n)]) for k in range(n)]
+                a[p] = [c * u - sp * v for u, v in zip(row_p, row_q)]
+                a[q] = [s * u + cp * v for u, v in zip(row_p, row_q)]
+                # The columns p and q are the mirror image of these rows.
+                for row, u, v in zip(a, a[p], a[q]):
+                    row[p], row[q] = (u, v) if real else (u.conjugate(), v.conjugate())
+                a[p][p], a[q][q] = first - t * length, last + t * length
+                a[p][q] = a[q][p] = 0.0
+                if not real:
+                    sp, cp = sp.conjugate(), cp.conjugate()
+                row_p, row_q = vectors[p], vectors[q]
+                vectors[p] = [c * u - sp * v for u, v in zip(row_p, row_q)]
+                vectors[q] = [s * u + cp * v for u, v in zip(row_p, row_q)]
+    return [(a[k][k].real, vectors[k]) for k in range(n)]
 
 
 def two_by_two(m, k):
