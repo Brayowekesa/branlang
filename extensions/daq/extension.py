@@ -397,7 +397,7 @@ def build(ctx):
             return (path, *_table_file.read(path))
         except FileNotFoundError:
             raise Error(f"daq.{function}(): there is no file '{path}'.") from None
-        except (OSError, ValueError):  # ValueError: a name that no file can have
+        except OSError:
             raise Error(f"daq.{function}(): cannot read the file '{path}'.") from None
         except _table_file.Problem as problem:
             raise Error(f"daq.{function}(): the file '{path}' {problem}.") from None
