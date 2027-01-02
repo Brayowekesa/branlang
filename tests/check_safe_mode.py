@@ -64,9 +64,8 @@ CASES = {
                                                    'plot.func(g, 0, 1)', False, STOPPED, "", 0),
     "a text of a million million characters stopped": ('mem a = [1]\nfor i from 1 to 40:\n    a = [a, a]\n'
                                                       'try:\n    show(a)\ncatch e:\n    show(e)', False, STOPPED, "", 0),
-    **{f"a long calculation in one call stopped: {call}": (f'import "{call.split(".")[0]}"\nmem n = range(300)\n'
-                                                           f'mem A = map(n, fn(i) => map(n, fn(j) => 1 / (i + j + 1) + (i == j)))\n'
-                                                           f'mem x = range(400000)\nshow("start")\n{call}', False, STOPPED, "start\n", 0)
+    **{f"a long calculation in one call stopped: {call}": (f'import "{call.split(".")[0]}"\nimport "matrix"\nshow("start")\n'
+                                                           f'mem A = matrix.identity(500)\nmem x = range(400000)\n{call}', False, STOPPED, "start\n", 0)
        for call in ("matrix.times(A, A)", "matrix.inverse(A)", "math.fft(x)", "stats.fit_polynomial(x, x, 20)")},
     # 220,000 characters are printed; the first 100,000 are kept (ending part-way through a line).
     "huge output cut off": ('for i from 1 to 20000:\n    show("0123456789")\nshow("done")', True, None,

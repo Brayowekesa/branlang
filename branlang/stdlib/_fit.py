@@ -11,11 +11,19 @@ MAX_DEGREE = 20
 MAX_ROUNDS = 500
 
 
+def unhurried(values):
+    """The values one by one, with a look at the clock and the Stop button now and then."""
+    for i, v in enumerate(values):
+        if i % 1000 == 0:
+            check_time()
+        yield v
+
+
 def whole_numbers(values):
     """(the values times k as ints, k): exact, with the numbers as they are written."""
-    exact = [as_written(v) for v in values]
+    exact = [as_written(v) for v in unhurried(values)]
     k = math.lcm(*(v.denominator for v in exact))
-    return [int(v * k) for v in exact], k
+    return [int(v * k) for v in unhurried(exact)], k
 
 
 def polynomial(E, full, xs, ys, degree):
