@@ -657,7 +657,7 @@ def build(ctx):
                 raise E(f"{name}(): the system has a zero at s = j{fmt(clean(w))}, where the gain is minus "
                         "infinity in dB. Choose a frequency range that does not hit it exactly.")
             mags.append(clean(20 * math.log10(abs(top / bottom)), 10))
-                # Phase from each zero and pole separately, so it is continuous (unwrapped).
+            # Phase from each zero and pole separately, so it is continuous (unwrapped).
             phase = 0.0 if gain_sign else -180.0
             for z in zs:
                 phase += angle(z, w)
