@@ -199,7 +199,8 @@ def build(ctx):
             raise Error(f"plot.{name}(): {what} must be an array of numbers, not {type_name(value)}.")
         for i, v in enumerate(value):
             if not _is_number(v):
-                raise Error(f"plot.{name}(): {what}[{i}] is {'null' if v is None else f"{type_name(v)} '{to_text(v)}'"}, but every item must be a number.")
+                found = "null" if v is None else f"{type_name(v)} '{to_text(v)}'"
+                raise Error(f"plot.{name}(): {what}[{i}] is {found}, but every item must be a number.")
             if not math.isfinite(v):
                 raise Error(f"plot.{name}(): {what}[{i}] is {v}; plots need finite numbers.")
         return [float(v) for v in value]
