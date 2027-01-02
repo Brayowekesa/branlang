@@ -1,7 +1,7 @@
 {
   "name": "control",
-  "version": "0.1.0",
-  "description": "Control systems: transfer functions, block diagrams, step and impulse responses, PID controllers, poles, stability and Bode plots. Pure computation.",
+  "version": "0.2.0",
+  "description": "Control systems: transfer functions, block diagrams, step and impulse responses, PID controllers, poles, stability, Bode plots and stability margins. Pure computation.",
   "capabilities": [],
   "requires": [],
   "aliases": {
@@ -14,7 +14,8 @@
     "stable": "is_stable",
     "steady_state_gain": "dc_gain",
     "step_summary": "step_info",
-    "pid_controller": "pid"
+    "pid_controller": "pid",
+    "stability_margins": "margin"
   },
   "reference": [
     {"call": "control.transfer_function(num, den)", "about": "A system G(s) = num(s) / den(s) from coefficient arrays, highest power first: control.tf([1], [1, 2, 1]) is 1 / (s^2 + 2s + 1). Short name: control.tf."},
@@ -43,6 +44,8 @@
     {"call": "control.step_summary(result)", "about": "Rise time (10-90%), settling time (2% band), overshoot (%), peak, peak time and final value of a step result. Also control.step_info."},
     {"call": "control.step_info(result)", "about": "Short name for control.step_summary."},
     {"call": "control.frequency_response(sys, w_min, w_max, points)", "about": "Bode data from w_min to w_max rad/s (log spaced, points optional, default 200); gives {w, magnitude_db, phase_deg}. Also control.bode."},
-    {"call": "control.bode(sys, w_min, w_max, points)", "about": "Short name for control.frequency_response."}
+    {"call": "control.bode(sys, w_min, w_max, points)", "about": "Short name for control.frequency_response."},
+    {"call": "control.stability_margins(sys)", "about": "How far the loop around sys is from unstable: {gain_margin, gain_margin_db, phase_margin, w_phase_180, w_gain_1, stable}. sys is the open loop (controller times plant). Also control.margin."},
+    {"call": "control.margin(sys)", "about": "Short name for control.stability_margins."}
   ]
 }

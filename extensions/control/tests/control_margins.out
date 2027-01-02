@@ -1,0 +1,10 @@
+{"gain_margin": 6.0, "gain_margin_db": 15.56302501, "phase_margin": 53.41078618, "w_phase_180": 1.414213562, "w_gain_1": 0.4457479596, "stable": true}
+{"gain_margin": 0.8571428571, "gain_margin_db": -1.338935793, "phase_margin": -4.091557239, "w_phase_180": 1.414213562, "w_gain_1": 1.525577394, "stable": false}
+--- no gain makes it unstable, and the gain is never 1 ---
+{"gain_margin": null, "gain_margin_db": null, "phase_margin": null, "w_phase_180": null, "w_gain_1": null, "stable": true}
+--- a plant that is unstable without feedback needs enough gain ---
+{"gain_margin": 0.5, "gain_margin_db": -6.020599913, "phase_margin": 60.0, "w_phase_180": 0.0, "w_gain_1": 1.732050808, "stable": true}
+--- mistakes ---
+control.margin() takes one open-loop system: control.margin(sys), but got 0 arguments.
+control.margin(): the system must be a transfer function made with control.tf(num, den) (or a number for a plain gain), not a string ("loop").
+control.margin(): the system is always 0, so it has no margins.

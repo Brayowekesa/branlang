@@ -203,6 +203,34 @@ for member in C:
     if f"control.{member}" not in listed:
         failures.append(f"control.{member} has no reference entry")
 
+# ---- stability margins: every result must be what it says, also for slow, fast and lightly damped systems ----
+def g_at(system, w):
+    top = bottom = 0
+    for c in system["num"]: top = top * 1j * w + c
+    for c in system["den"]: bottom = bottom * 1j * w + c
+    return top / bottom
+
+
+for num, den, gain, phase in (([1], [1, 3, 2, 0], 6, 53.4107862), ([2], [1, -1], 0.5, 60), ([1], [1, 0, 0], None, 0),
+                              ([1], [1, 1], None, None), ([-0.5], [1], 2, None), ([5], [1, 1], None, 101.5369590),
+                              ([3], [1e-9, 3e-6, 3e-3, 1], 8 / 3, 41.6903261), ([1], [1e9, 3e6, 2e3, 0], 6, 53.4107862)):
+    found = call("margin", call("tf", num, den))
+    for what, want in (("gain_margin", gain), ("phase_margin", phase)):
+        if want is None and found[what] is not None:
+            failures.append(f"margin {num} {den}: {what} should be null, not {found[what]}")
+        elif want is not None:
+            near(f"margin {num} {den} {what}", found[what], want, 1e-7)
+    if found["gain_margin"] is not None:
+        near(f"margin {num} {den}: -180 degrees", g_at(call("tf", num, den), found["w_phase_180"]) * found["gain_margin"], -1, 1e-6)
+    if found["phase_margin"] is not None:
+        near(f"margin {num} {den}: gain 1", abs(g_at(call("tf", num, den), found["w_gain_1"])), 1, 1e-7)
+# With the gain margin as extra gain the closed loop is exactly at the limit: poles on the imaginary axis.
+for factor, stable in ((5.99, True), (6.01, False)):
+    if call("margin", call("tf", [factor], [1, 3, 2, 0]))["stable"] is not stable:
+        failures.append(f"margin: a gain of {factor} should be stable: {stable}")
+if "always 0" not in (error("margin of 0", lambda: call("margin", call("tf", [0], [1, 1]))) or ""):
+    failures.append("margin of a system that is always 0: no clear error")
+
 if failures:
     print("control checks FAILED:")
     for f in failures:

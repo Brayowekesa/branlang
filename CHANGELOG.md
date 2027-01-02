@@ -88,6 +88,9 @@ or polynomial at any x.
 **Histograms:** `plot.histogram(data)` draws how often values occur, with steps of round numbers or, for a few different
 whole numbers such as marks or dice, one bar for each. `plot.histogram(data, 20)` makes 20 bars, and a curve can go on top.
 
+**Stability margins:** `control.stability_margins(sys)` (also `control.margin`) in the `control` extension (now 0.2.0) gives
+the gain margin, the phase margin and whether the closed loop is stable.
+
 **Hints for names from Python and MATLAB:** `plot.hist`, `plot.legend`, `plot.xlim`, `plot.subplot`, `math.pow` and others
 say what to write here, and a name that lives in another module says so: `math.mean` is `stats.mean`.
 The same for functions and methods: `input`, `enumerate`, `isinstance`, `append`, `text.toUpperCase()`, `array.contains(2)`.

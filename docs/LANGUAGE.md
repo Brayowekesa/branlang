@@ -1303,6 +1303,7 @@ examples use the plain-English one.
 | `control` | `control.steady_state_gain` | `control.dc_gain` |
 | `control` | `control.step_summary` | `control.step_info` |
 | `control` | `control.pid_controller` | `control.pid` |
+| `control` | `control.stability_margins` | `control.margin` |
 | `daq` | `daq.read` | `daq.value` |
 | `daq` | `daq.acquire` | `daq.record` |
 | `daq` | `daq.mean` | `daq.average` |
@@ -1568,7 +1569,7 @@ Load with `import "genz"`.
 
 ### control (extension)
 
-A bundled extension; load with `import "control"`. Control systems: transfer functions, block diagrams, step and impulse responses, PID controllers, poles, stability and Bode plots. Pure computation.
+A bundled extension; load with `import "control"`. Control systems: transfer functions, block diagrams, step and impulse responses, PID controllers, poles, stability, Bode plots and stability margins. Pure computation.
 
 | Use | What it does | Other names |
 | --- | --- | --- |
@@ -1599,6 +1600,8 @@ A bundled extension; load with `import "control"`. Control systems: transfer fun
 | `control.step_info(result)` | Short name for control.step_summary. | `control.step_summary` |
 | `control.frequency_response(sys, w_min, w_max, points)` | Bode data from w_min to w_max rad/s (log spaced, points optional, default 200); gives {w, magnitude_db, phase_deg}. Also control.bode. | `control.bode` |
 | `control.bode(sys, w_min, w_max, points)` | Short name for control.frequency_response. | `control.frequency_response` |
+| `control.stability_margins(sys)` | How far the loop around sys is from unstable: {gain_margin, gain_margin_db, phase_margin, w_phase_180, w_gain_1, stable}. sys is the open loop (controller times plant). Also control.margin. | `control.margin` |
+| `control.margin(sys)` | Short name for control.stability_margins. | `control.stability_margins` |
 
 ### daq (extension)
 

@@ -16,9 +16,11 @@
 # stable for stiff systems, unlike a fixed-step ODE solver.
 import cmath
 import math
+from fractions import Fraction
 
 from branlang.stdlib import _check as check
 from branlang.stdlib._complex import Complex, clean
+from branlang.stdlib.solve import as_written
 
 MAX_STEPS = 100_000
 MAX_POINTS = 10_000
@@ -667,6 +669,55 @@ def build(ctx):
             phases.append(clean(phase, 10))
         return {"w": [clean(w) for w in ws], "magnitude_db": mags, "phase_deg": phases}
 
+    def crossings(p):
+        """The w >= 0 where p is 0; p[m] is the (exact) coefficient of w^(2m)."""
+        largest = max(map(abs, p), default=0)
+        if not largest:  # 0 everywhere, so nothing crosses
+            return []
+        squares = poly_roots([float(c / largest) for c in reversed(p)])
+        return [math.sqrt(x.real) for x in squares if x.real > 0 and abs(x.imag) <= 1e-9 * abs(x)]
+
+    def _margin(args):
+        """Gain and phase margin from the exact crossings, so that no narrow one is missed between two frequencies."""
+        name = "control.margin"
+        check.count(E, name, args, 1, "one open-loop system: control.margin(sys)")
+        num, den = system(name, args[0])
+        if num == [0]:
+            raise E(f"{name}(): the system is always 0, so it has no margins.")
+        # s = 2^k s' makes the poles about 1 in size; lowest power first, with s replaced by -s in the second of a pair.
+        k = root_size(den) or root_size(num)
+        n, d = ([as_written(c) * Fraction(2) ** (k * i) for i, c in enumerate(reversed(p))] for p in (num, den))
+        n_, d_ = ([-c if i % 2 else c for i, c in enumerate(p)] for p in (n, d))
+        nd, nn, dd = pmul(n, d_), pmul(n, n_), pmul(d, d_)
+        def on_axis(p, first):  # p(jw): the real (first = 0) or imaginary (first = 1, divided by w) part in powers of w^2
+            return [-c if m % 2 else c for m, c in enumerate(p[first::2])]
+        real, imaginary = on_axis(nd, 0), on_axis(nd, 1)
+        size = len(nn) - len(dd)
+        equal = on_axis([a - b for a, b in zip(nn + [0] * -size, dd + [0] * size)], 0)  # |num|^2 - |den|^2
+
+        def response(w):
+            top, bottom = (peval([float(c) for c in reversed(p)], complex(0, w)) for p in (n, d))
+            return top / bottom if bottom else None
+
+        gains, phases = [], []
+        for w in [0.0] + crossings(imaginary):  # where the phase is -180 degrees
+            terms = [float(c) * w ** (2 * m) for m, c in enumerate(real)]
+            g = response(w)
+            if g is not None and sum(terms) < -1e-9 * sum(map(abs, terms)):
+                gains.append((1 / abs(g), w))
+        for w in crossings(equal):  # where the gain is 1
+            g = response(w)
+            if g is not None:
+                phases.append((math.degrees(cmath.phase(-g)), w))
+        gain, gain_w = min(gains, key=lambda found: abs(math.log(found[0])), default=(None, None))
+        phase, phase_w = min(phases, key=lambda found: abs(found[0]), default=(None, None))
+        def tidy(v, scale=1.0):
+            return None if v is None else clean(v * scale, 10)
+        closed = strip(padd(num, den))
+        return {"gain_margin": tidy(gain), "gain_margin_db": None if gain is None else clean(20 * math.log10(gain), 10),
+                "phase_margin": tidy(phase), "w_phase_180": tidy(gain_w, 2.0 ** k), "w_gain_1": tidy(phase_w, 2.0 ** k),
+                "stable": closed != [0] and all(p.real < -1e-9 * abs(p) for p in poly_roots(closed))}
+
     return {
         "tf": _tf,
         "first_order": _first_order,
@@ -685,4 +736,5 @@ def build(ctx):
         "response": _response,
         "step_info": _step_info,
         "bode": _bode,
+        "margin": _margin,
     }

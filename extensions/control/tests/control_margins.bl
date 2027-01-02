@@ -1,0 +1,18 @@
+// control.stability_margins (control.margin)
+import "control"
+fn attempt(f):
+    try:
+        show(f())
+    catch e:
+        show(e)
+mem open = control.tf([1], [1, 3, 2, 0])
+show(control.stability_margins(open))
+show(control.margin(control.series(7, open)))
+show("--- no gain makes it unstable, and the gain is never 1 ---")
+show(control.margin(control.first_order(0.5, 2)))
+show("--- a plant that is unstable without feedback needs enough gain ---")
+show(control.margin(control.tf([2], [1, -1])))
+show("--- mistakes ---")
+attempt(fn() => control.margin())
+attempt(fn() => control.margin("loop"))
+attempt(fn() => control.stability_margins(control.tf([0], [1, 1])))
