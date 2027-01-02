@@ -411,10 +411,13 @@ class Maker:
         return f"{self.place()} = {self.value(None if self.chance(40) else 'number')}"
 
     def do_call(self, depth, loop):
-        if self.chance(15):  # results in straight columns
-            names = self.pick('["x", "y"]', '["x"]', self.simple_array(), self.value(None, 0))
-            rows = self.pick("[[1, 2.5], [-0.001, \"é\"]]", "[[1, 2], [3, 4]]", f"map({self.value('array', 1)}, fn(x) => [x, {self.value(None, 1)}])", self.value("array", 1))
-            return f"show_table({names}, {rows}{self.pick('', ', 2', ', 0', f', {self.value(None, 0)}')})"
+        if self.chance(15):  # results in straight columns, most of the time with as many names as columns
+            cells = lambda: f"[{self.value('number', 1)}, {self.value(None, 1)}]"
+            names, rows = '["x", "y"]', f"[{cells()}, {cells()}]"
+            if self.chance(30): rows = f"map({self.value('array', 1)}, fn(x) => [x, {self.value(None, 1)}])"
+            if self.chance(15): names = self.value(None, 0)
+            if self.chance(15): rows = self.value("array", 1)
+            return f"show_table({names}, {rows}{self.pick('', '', ', 2', ', 0', f', {self.value(None, 0)}')})"
         code = self.call(2)
         if not code.endswith(")"): code = f"push({self.name_to_set('array')}, {code})"
         return self.pick(code, f"map({self.value('array', 1)}, {self.function(1, 2)})", f"vibecheck({self.value('bool')}, {self.value('text', 1)})")
