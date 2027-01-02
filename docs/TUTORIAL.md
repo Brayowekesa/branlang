@@ -865,21 +865,21 @@ F1: 120 N
 F2: 80 N
 ```
 
-**A table of results.** Collect the rows in an array, and `show_table` prints them in straight columns, here with 2 decimals:
+**A table of results.** Collect the rows in an array, and `show_table` prints them in straight columns, here with 1 decimal:
 
 ```branlang
 mem rows = []
 for t from 0 to 3:
     push(rows, [t, 15 * t - 4.905 * t ** 2, 15 - 9.81 * t])
-show_table(["time (s)", "height (m)", "speed (m/s)"], rows, 2)
+show_table(["time (s)", "height (m)", "speed (m/s)"], rows, 1)
 ```
 ```output
 time (s)  height (m)  speed (m/s)
 --------  ----------  -----------
-       0        0.00        15.00
-       1       10.10         5.19
-       2       10.38        -4.62
-       3        0.86       -14.43
+       0         0.0         15.0
+       1        10.1          5.2
+       2        10.4         -4.6
+       3         0.9        -14.4
 ```
 
 You can put objects in an array. That gives you a small table:
