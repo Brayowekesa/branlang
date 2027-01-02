@@ -79,7 +79,10 @@ visitors who read slowly on purpose can still make others wait about a minute (5
 `BRANLANG_PLOT_LIMIT` also raises the memory one run can take on the server (up to about 12 times the limit while
 the reply is read), so give the server more memory if you raise it. For more protection, let
 the proxy limit connections per visitor (nginx: `limit_conn`) and read request bodies before passing them on
-(nginx does by default). Visitors behind one shared address (a school network) share these per-visitor limits:
+(nginx does by default). Gunicorn itself has no time limit for the first lines of a request (its headers), which come
+before BranLang sees it: without a proxy in front, one visitor who opens 8 connections and never finishes those lines
+blocks the whole site, so a public playground needs a proxy that reads the headers first (nginx does:
+`client_header_timeout`). Visitors behind one shared address (a school network) share these per-visitor limits:
 raise them there.
 
 ## Check it
