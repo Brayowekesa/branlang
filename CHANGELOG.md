@@ -85,6 +85,9 @@ decimal. `a[1.5]` is still one, and says to use `round(...)`.
 of a formula of your own. Both give the uncertainty of each constant and `r2`. `stats.predict(fit, x)` gives a fitted line
 or polynomial at any x.
 
+**Stop and the time limit** also work while a value is written as text. `a = [a, a]`, 40 times, has a text of a million
+million characters, and the Stop button could not end a program that was showing it.
+
 **Eigenvalues and eigenvectors**: `matrix.eigenvalues(A)` and `matrix.eigenvectors(A)`, also complex ones.
 
 **Frequencies in a signal:** `stats.spectrum(readings, rate)`, a fast Fourier transform for any number of readings, and

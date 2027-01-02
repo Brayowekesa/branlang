@@ -244,6 +244,7 @@ An extension is a folder named after it ([docs/EXTENSIONS.md](docs/EXTENSIONS.md
     `StopCheck` during a live run that can be stopped (see Live run), or `None`) and calls `tick()` on every loop
     iteration and function call: the VM on `LOOP` and `FOR_STEP` and on each frame push (`CALL`,
     `call_method`), the AST interpreter in `visit_Loop`/`visit_For`/`visit_ForEach` and `BranFunction.__call__`.
+    `common.to_text` ticks for every array and object inside the value it writes.
     `tick()` checks the clock every 1000 ticks and raises `LimitError` ("The program took longer than 5 seconds and
     was stopped."). `LimitError` is a `BranError` that `try/catch` cannot catch, and `describe` prints it without a
     line number, so both engines give identical text. `plot.func` re-raises it instead of skipping the point.

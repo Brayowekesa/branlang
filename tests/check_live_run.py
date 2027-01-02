@@ -114,6 +114,18 @@ while threading.active_count() > before and time.monotonic() < deadline:
     time.sleep(0.05)
 check(threading.active_count() <= before, "[full] the program thread kept running after the stream was closed")
 
+# ... and one that is writing a value with a text that never ends.
+before = threading.active_count()
+stream = liverun.stream_in_process('mem a = [1]\nfor i from 1 to 40:\n    a = [a, a]\nshow("start")\nshow(a)', "")
+for event in stream:
+    if event["kind"] == "output":
+        break
+stream.close()
+deadline = time.monotonic() + 6
+while threading.active_count() > before and time.monotonic() < deadline:
+    time.sleep(0.05)
+check(threading.active_count() <= before, "[full] Stop did not end a program that was writing a huge text")
+
 # Two full-mode live runs at once keep their output apart.
 slow = 'import "monitor"\nmem c = monitor.chart("x")\nfor i from 1 to 30:\n    show("A{i}")\n    monitor.watch(c, fn(t) => t, {"rate": 100, "samples": 2, "real_time": true})\n'
 results = {}

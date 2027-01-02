@@ -62,6 +62,8 @@ CASES = {
                                               False, STOPPED, "", 0),
     "endless recursion inside plot.func stopped": ('import "plot"\nfn g(x):\n    loop (true):\n        mem y = x\n'
                                                    'plot.func(g, 0, 1)', False, STOPPED, "", 0),
+    "a text of a million million characters stopped": ('mem a = [1]\nfor i from 1 to 40:\n    a = [a, a]\n'
+                                                      'try:\n    show(a)\ncatch e:\n    show(e)', False, STOPPED, "", 0),
     # 220,000 characters are printed; the first 100,000 are kept (ending part-way through a line).
     "huge output cut off": ('for i from 1 to 20000:\n    show("0123456789")\nshow("done")', True, None,
                             ("0123456789\n" * 20000)[:100_000] + "\n" + CUT_OFF, 0),
