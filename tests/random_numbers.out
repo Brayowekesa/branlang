@@ -1,0 +1,32 @@
+--- within the limits ---
+true true float
+true true float
+3.0 4 5.0
+1 6 int
+int
+true
+true
+--- the same seed, the same numbers ---
+true [0.134364, 8.474337, 98, 0.462075]
+false
+--- averages ---
+20.0 0.5
+3.5
+0.5
+--- one series for the whole program, imported files too ---
+true
+--- errors ---
+math.random() takes nothing (a number from 0 to 1) or two numbers: math.random(low, high), but got 1 argument. For a whole number, use math.random_int(1, 6).
+math.random(): low (5) is bigger than high (1). Write the smaller number first.
+math.random(): high must be a number, not a string ("9").
+math.random(): low and high must be ordinary numbers, not infinity or nan.
+math.random_int() takes two whole numbers: math.random_int(low, high), but got 1 argument.
+math.random_int(): high must be a whole number, not 2.5.
+math.random_int(): low (6) is bigger than high (1). Write the smaller number first.
+math.random_normal() takes two numbers: math.random_normal(mean, spread), but got 1 argument.
+math.random_normal(): spread can't be negative, but it is -2.
+math.random_normal(): mean must be a number, not null.
+math.random_seed() takes one whole number: math.random_seed(1), but got 0 arguments.
+math.random_seed(): the seed must be a whole number, not a string ("a").
+Undefined variable 'random'. It is in the math module: math.random
+Module 'math' has no member 'randint'. Did you mean 'random_int'?

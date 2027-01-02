@@ -4,15 +4,11 @@ import "math"
 import "stats"
 import "plot"
 
-// Random-looking numbers from 0 to 1. Another seed gives another series.
-mem seed = 12345
-fn random():
-    seed = (1103515245 * seed + 12345) % 2147483648
-    return seed / 2147483648
+math.random_seed(1)   // the same random numbers every time; leave this line out to get new ones
 
 // A part that may be up to `percent` off, both ways
 fn part(value, percent):
-    return value * (1 + (2 * random() - 1) * percent / 100)
+    return value * (1 + math.random(-percent, percent) / 100)
 
 mem outputs = []
 for i from 1 to 2000:

@@ -1402,6 +1402,10 @@ Load with `import "math"`.
 | `math.round_up(x)` | Round up to a whole number. | `math.ceil` |
 | `math.hypot(a, b, ...)` | Length of the hypotenuse: √(a² + b² + ...). |  |
 | `math.linspace(start, stop, n)` | n evenly spaced numbers, both ends included. |  |
+| `math.random()` | A random number from 0 to 1; math.random(low, high) for one between low and high. |  |
+| `math.random_int(low, high)` | A random whole number, both ends included: math.random_int(1, 6) rolls a die. |  |
+| `math.random_normal(mean, spread)` | A random number from a normal (bell curve) distribution, such as a measurement with noise. |  |
+| `math.random_seed(n)` | Make random numbers repeatable: after math.random_seed(1), the program gets the same numbers every time. |  |
 | `math.clamp(x, low, high)` | Keep x between low and high. |  |
 | `math.asin(x)` | Inverse sine, in radians. |  |
 | `math.acos(x)` | Inverse cosine, in radians. |  |

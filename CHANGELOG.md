@@ -78,6 +78,10 @@ scientific libraries, and the installed package was used like a new user would. 
   engines.
 - Error texts: "Expected 1 argument" (not "1 arguments"), and a huge number is shortened (`1e400`, not all its digits).
 
+**Random numbers**, in the `math` module: `math.random()` (from 0 to 1) and `math.random(low, high)`,
+`math.random_int(1, 6)` (whole numbers, both ends included), `math.random_normal(mean, spread)` for noise and tolerances,
+and `math.random_seed(n)` to get the same numbers every time, on every computer. `import "random"` says where they are.
+
 **A cookbook of real engineering programs.** [docs/COOKBOOK.md](docs/COOKBOOK.md) has fifteen worked problems (circuits,
 a truss, a column, pipes and pumps, a heating rod, cruise control, finding frequencies, lab data, fitting a parabola),
 each with its output, its chart and why it works. Six of them are new in `examples/` and in the web IDE's Examples menu.

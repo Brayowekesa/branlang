@@ -4,9 +4,11 @@
 #   show(math.sqrt(16), math.sin(math.pi / 2))   # 4.0 1.0  (angles in radians)
 #   mem z = 4 + 3 * math.j                        # complex number: 4+3j
 #   show(math.mag(z), math.phase_deg(z))          # 5.0 36.869897645844
+#   show(math.random_int(1, 6))                   # a random whole number from 1 to 6
 import cmath
 import math
 
+from .. import stdlib
 from . import _check as check
 from ._complex import Complex, clean
 
@@ -146,6 +148,47 @@ def build(ctx):
             return [float(start)]
         return [start + (stop - start) * i / (n - 1) for i in range(n - 1)] + [float(stop)]
 
+    # ---- random numbers: one series per program run (stdlib.random_numbers) ----
+    def random_range(name, args, kind):
+        """The limits (low, high) of math.random and math.random_int."""
+        low, high = kind(E, name, args[0], "low"), kind(E, name, args[1], "high")
+        if any(isinstance(v, float) and not math.isfinite(v) for v in (low, high)):
+            raise E(f"{name}(): low and high must be ordinary numbers, not infinity or nan.")
+        if low > high:
+            raise E(f"{name}(): low ({check.fmt(low)}) is bigger than high ({check.fmt(high)}). Write the smaller number first.")
+        return low, high
+
+    def _random(args):
+        if not args:
+            return stdlib.random_numbers().random()
+        if len(args) != 2:
+            raise E("math.random() takes nothing (a number from 0 to 1) or two numbers: math.random(low, high), but got "
+                    f"{check.plural(len(args), 'argument')}. For a whole number, use math.random_int(1, 6).")
+        low, high = random_range("math.random", args, check.real)
+        part = stdlib.random_numbers().random()
+        if high - low == math.inf:
+            return low * (1 - part) + high * part
+        return float(low + (high - low) * part)
+
+    def _random_int(args):
+        check.count(E, "math.random_int", args, 2, "two whole numbers: math.random_int(low, high)")
+        low, high = random_range("math.random_int", args, check.integer)
+        return stdlib.random_numbers().randint(low, high)
+
+    def _random_normal(args):
+        check.count(E, "math.random_normal", args, 2, "two numbers: math.random_normal(mean, spread)")
+        mean, spread = (check.real(E, "math.random_normal", v, what) for v, what in zip(args, ("mean", "spread")))
+        if not (math.isfinite(mean) and math.isfinite(spread)):
+            raise E("math.random_normal(): mean and spread must be ordinary numbers, not infinity or nan.")
+        if spread < 0:
+            raise E(f"math.random_normal(): spread can't be negative, but it is {check.fmt(spread)}.")
+        return float(stdlib.random_numbers().gauss(mean, spread))
+
+    def _random_seed(args):
+        check.count(E, "math.random_seed", args, 1, "one whole number: math.random_seed(1)")
+        stdlib.random_numbers().seed(check.integer(E, "math.random_seed", args[0], "the seed"))
+        return None
+
     def _clamp(args):
         check.count(E, "math.clamp", args, 3, "three numbers: math.clamp(x, low, high)")
         x = check.real(E, "math.clamp", args[0], "x")
@@ -244,6 +287,7 @@ def build(ctx):
         "gcd": int_reducer("gcd", math.gcd),
         "lcm": int_reducer("lcm", _lcm),
         "linspace": _linspace,
+        "random": _random, "random_int": _random_int, "random_normal": _random_normal, "random_seed": _random_seed,
         "clamp": _clamp,
         "complex": _complex,
         "re": _re, "im": _im, "mag": _mag, "phase": _phase, "phase_deg": _phase_deg,
