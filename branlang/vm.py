@@ -8,7 +8,7 @@ from . import stdlib
 from .stdlib._complex import Complex
 from .common import BranError, VMError, CompileError, VMThrown, LimitError, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
-from .common import allow_deep_recursion, argument_count_message
+from .common import allow_deep_recursion, argument_count_message, FORMATTING_MESSAGE
 from .bytecode import Op, NativeFunction, Closure, Upvalue, UNSET
 from .compiler import Compiler
 from . import objects
@@ -400,7 +400,9 @@ class VM:
                 elif op == NE:
                     b = pop(); stack[-1] = stack[-1] != b
                 elif op == MOD:
-                    b = pop(); stack[-1] = stack[-1] % b
+                    b = pop()
+                    try: stack[-1] = stack[-1] % b
+                    except KeyError: raise VMError(FORMATTING_MESSAGE) from None  # "%(x)s" % {"a": 1}
                 elif op == DIV:
                     b = pop()
                     if b.__class__ in (int, float, bool, Complex, complex) and b == 0: raise VMError("Division by zero.")

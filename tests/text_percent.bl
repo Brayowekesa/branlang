@@ -1,0 +1,12 @@
+// "text" % value is not the remainder of a division: always a catchable error, also with an object
+mem obj = {"a": 1}
+try:
+    show("%(x)s" % obj)
+catch e:
+    show(e)
+mem t = "%(x)s"
+try:
+    t %= {}
+catch e:
+    show(e)
+show(17 % 5, -7 % 3)

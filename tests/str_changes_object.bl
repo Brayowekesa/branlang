@@ -1,0 +1,8 @@
+// A __str__ method that adds a name to the object that is being written
+class Counter:
+    fn __str__():
+        box["n" + len(box)] = 1
+        return "counter"
+mem box = {"first": new Counter()}
+show(box)
+show(len(box))

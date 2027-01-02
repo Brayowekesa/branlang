@@ -5,7 +5,7 @@ from .lexer import Lexer, TokenType
 from .parser_ast import Parser, VarAccess, MemberAccess
 from .common import InterpreterError, BranError, InterpreterThrown, PYTHON_RUNTIME_ERRORS, from_python_error, note_location
 from .common import undefined_variable_message, undeclared_assignment_message, to_text, MAX_FRAMES, RECURSION_MESSAGE
-from .common import allow_deep_recursion, argument_count_message, LimitError
+from .common import allow_deep_recursion, argument_count_message, LimitError, FORMATTING_MESSAGE
 from .natives import make_builtins, call_string_method, is_untouched_builtin, not_callable_message, not_iterable_message, array_index, string_index_message, member_access_message, member_assign_message
 from .parser_ast import callee_label
 from . import objects, stdlib
@@ -185,7 +185,9 @@ class Interpreter:
         if op == TokenType.DIV:
             if right.__class__ in (int, float, bool, Complex, complex) and right == 0: raise InterpreterError("Division by zero.")
             return left / right
-        if op == TokenType.MOD: return left % right
+        if op == TokenType.MOD:
+            try: return left % right
+            except KeyError: raise InterpreterError(FORMATTING_MESSAGE) from None  # "%(x)s" % {"a": 1}
         if op == TokenType.POW: return left ** right
         if op == TokenType.EQ: return left == right
         if op == TokenType.NE: return left != right

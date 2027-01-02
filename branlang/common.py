@@ -53,7 +53,8 @@ def _nested_text(value, seen):
         # Lists, not generators, for the same reason as bran_text above.
         if isinstance(value, list):
             return "[" + ", ".join([_nested_text(item, seen) for item in value]) + "]"
-        return "{" + ", ".join([f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in value.items()]) + "}"
+        # list(...): a __str__ method may add names to the object while it is being written.
+        return "{" + ", ".join([f"{_nested_text(k, seen)}: {_nested_text(v, seen)}" for k, v in list(value.items())]) + "}"
     return to_text(value)
 
 
