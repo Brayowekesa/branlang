@@ -123,6 +123,7 @@ programs, attacks on the web playground, and 60 programs written as a first-year
 
 - **`solve.ode` gave wrong answers without a warning** when something changes fast within one step: `y' = -1000 y` ended at
   2e245 instead of 0. Such a step is now split inside, and when that is not enough there is an error.
+  `f` is never asked for a time after the end, so it may be a table that stops there.
 - **Very large, very small and nearly equal numbers** in `stats`, `matrix`, `solve`, `math` and `eng`: for example
   `stats.std` of numbers near 1e-200 was 0, and `solve.linear` called a matrix with 1 and 1.0000000000001 singular.
   `solve.root` no longer takes a jump for a root, and `solve.diff` is more exact for large x.
