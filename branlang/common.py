@@ -190,6 +190,7 @@ INFINITIES_MESSAGE = "Infinity and -infinity can't be added up: the sum has no v
 TOO_MANY_DIGITS_MESSAGE = "This whole number has too many digits to be turned into text or back (the most is 4300)."
 NOT_UTF8_MESSAGE = "This text can't be read, because it is not UTF-8 text."
 FILE_NAME_MESSAGE = "This is not a valid file name: it contains a null character."
+UNHASHABLE_MESSAGE = "An array or an object can't be used here, where a name or a number is needed."
 ENCODING_MESSAGE = "This text has a character that can't be written here: the output doesn't use UTF-8."
 
 # What Python says when an operator doesn't fit its values, e.g. "a" - 1, [1] + 1, "a" < 1, -"a".
@@ -257,6 +258,7 @@ def from_python_error(error):
         if "too large to convert to C" in message or "cannot fit" in message: return SIZE_TOO_LARGE_MESSAGE
         if isinstance(error, OverflowError): return TOO_LARGE_MESSAGE
     if isinstance(error, TypeError):
+        if "unhashable type" in message: return UNHASHABLE_MESSAGE  # Python 3.14 words it differently
         operand_message = _operand_message(message)
         if operand_message is not None: return operand_message
     for python_name, bran_name in _PYTHON_TYPE_NAMES.items():
